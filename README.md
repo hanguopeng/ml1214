@@ -5,6 +5,8 @@
 
 纯前端实现（React 19 + TypeScript + Vite + Zustand），可直接作为 H5 网页 / PWA 安装到手机桌面，也可用 WebView 或 Capacitor 打包成 App / 小程序。
 
+> 交接与继续推进请看 [`docs/HANDOVER.md`](docs/HANDOVER.md)（当前进度、关键机制、W2 待办清单、排错手册）；4 周计划与决策依据见 [`docs/ROADMAP_REVIEW.md`](docs/ROADMAP_REVIEW.md)。
+
 ---
 
 ## 一、快速开始
