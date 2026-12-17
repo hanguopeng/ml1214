@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   achievementViews,
   collectionViews,
@@ -11,6 +11,7 @@ import { DAILY_MISSIONS } from '../src/data/daily';
 import { ACHIEVEMENTS } from '../src/data/achievements';
 import { COLLECTION_MILESTONES } from '../src/data/collection';
 import { todayStr } from '../src/game/constants';
+import { resetClock, setClock } from '../src/game/clock';
 
 const NOW = new Date('2026-12-16T10:00:00').getTime();
 
@@ -19,7 +20,12 @@ function reset(now = Date.now()) {
 }
 
 describe('每日任务', () => {
-  beforeEach(() => reset());
+  beforeEach(() => {
+    // 固定时钟，避免测试依赖真实日期（跨日重置用例依赖 NOW 与 NOW+24h 分属两天）
+    setClock(() => NOW);
+    reset(NOW);
+  });
+  afterEach(() => resetClock());
 
   it('战斗、召唤、强化符文会累计到每日计数', () => {
     const s0 = useGame.getState();
@@ -42,7 +48,7 @@ describe('每日任务', () => {
     });
 
     const s = useGame.getState();
-    expect(s.daily.date).toBe(todayStr(Date.now()));
+    expect(s.daily.date).toBe(todayStr(NOW));
     expect(s.daily.counters.summons).toBe(10);
     expect(s.daily.counters.runeUpgrades).toBe(1);
     expect(s.daily.counters.battlesWon).toBe(2);

@@ -1,9 +1,12 @@
+import { useRef } from 'react';
 import { Btn, Icon, Modal, Toggle } from '../components/ui';
 import { useGame } from '../game/store';
 import { useUi } from '../game/uiStore';
 import { AUTO_STRATEGIES, AUTO_STRATEGY_META } from '../game/battle/ai';
 import { SPECIES_LIST } from '../data/species';
 import { playSfx } from '../audio/sfx';
+import { exportDiagnostics, getBuildInfo } from '../game/telemetry';
+import { downloadText } from '../utils/download';
 
 const SPEEDS = [1, 2, 3];
 
@@ -16,11 +19,42 @@ export function SettingsModal() {
   const stats = useGame((s) => s.stats);
   const player = useGame((s) => s.player);
   const discovered = useGame((s) => s.discovered);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const build = getBuildInfo();
 
   if (!open) return null;
 
   const update = (partial: Partial<typeof settings>) => {
     useGame.getState().updateSettings(partial);
+  };
+
+  const handleExportDiag = () => {
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    downloadText(`starbond-diagnostics-${stamp}.json`, exportDiagnostics());
+    toast('诊断数据已导出', 'success');
+  };
+
+  const handleExportSave = () => {
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    downloadText(`starbond-save-${stamp}.json`, useGame.getState().exportSaveData());
+    toast('存档已导出', 'success');
+  };
+
+  const handleImportFile = async (file: File) => {
+    const text = await file.text();
+    openConfirm({
+      title: '导入存档',
+      message: '导入会覆盖当前进度（当前存档会先自动备份到本机）。确定导入吗？',
+      confirmLabel: '确认导入',
+      onConfirm: () => {
+        const res = useGame.getState().importSaveData(text);
+        if (res.ok) {
+          toast('存档已导入', 'success');
+        } else {
+          toast(res.error === 'version' ? '该存档来自更新版本，无法导入' : '存档文件无效或已损坏', 'error');
+        }
+      },
+    });
   };
 
   return (
@@ -127,6 +161,34 @@ export function SettingsModal() {
         </div>
       </div>
 
+      <div className="fs12 t-gold mb6 mt10">存档与诊断</div>
+      <div className="row gap6" style={{ flexWrap: 'wrap' }}>
+        <Btn variant="ghost" size="sm" grow sfx="click" testId="diag-export" onClick={handleExportDiag}>
+          导出诊断数据
+        </Btn>
+        <Btn variant="ghost" size="sm" grow sfx="click" testId="save-export" onClick={handleExportSave}>
+          导出存档
+        </Btn>
+        <Btn variant="ghost" size="sm" grow sfx="click" testId="save-import" onClick={() => fileRef.current?.click()}>
+          导入存档
+        </Btn>
+      </div>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="application/json,.json"
+        data-testid="save-import-file"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (f) void handleImportFile(f);
+        }}
+      />
+      <div className="fs10 t-dim mt4" style={{ lineHeight: 1.6 }}>
+        诊断数据包含埋点事件与错误日志，不含昵称与完整存档；存档导出为 JSON，可跨设备导入。
+      </div>
+
       <div className="mt10">
         <Btn
           variant="red"
@@ -154,7 +216,7 @@ export function SettingsModal() {
       </div>
 
       <div className="fs10 t-dim tc mt10" style={{ lineHeight: 1.6 }}>
-        星契灵兽 v1.0 · 纯本地单机 H5 / PWA
+        星契灵兽 v{build.appVersion} · 内容 v{build.contentVersion} · 构建 {build.buildHash} · 纯本地单机 H5 / PWA
         <br />
         所有美术均为程序生成的像素占位素材
       </div>

@@ -1,30 +1,21 @@
 // 端到端冒烟 / 核心流程测试：node scripts/e2e.mjs
-// 前置：已执行 npm run build（脚本会自动启动 vite preview 并复用已有服务）
-import { chromium } from 'playwright';
-import { spawn } from 'node:child_process';
-import { setTimeout as delay } from 'node:timers/promises';
+// 前置：已执行 npm run build（脚本会自动启动 vite preview 并校验服务与 dist 一致）
+// 环境变量：CI=1 仅用 Playwright 自带 chromium；E2E_URL 指向外部地址；E2E_CHANNEL 指定浏览器通道
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+import { BASE_URL, SHOT_DIR, ensureServer, assertServedDistFresh, launchBrowser, stopServer, expect } from './e2e-common.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const BASE_URL = process.env.E2E_URL || 'http://127.0.0.1:4173/';
-const SHOT_DIR = path.join(ROOT, 'preview', 'e2e');
 fs.mkdirSync(SHOT_DIR, { recursive: true });
 
 const results = [];
-let current = '';
+let page = null;
 
 function log(msg) {
   console.log(msg);
 }
 
-function expect(cond, msg) {
-  if (!cond) throw new Error(msg);
-}
-
 async function step(name, fn) {
-  current = name;
   const t0 = Date.now();
   try {
     await fn();
@@ -41,47 +32,11 @@ async function step(name, fn) {
   }
 }
 
-async function serverAlive() {
-  try {
-    const res = await fetch(BASE_URL, { signal: AbortSignal.timeout(1500) });
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
-
-let serverProc = null;
-async function ensureServer() {
-  if (await serverAlive()) return;
-  log('启动 vite preview ...');
-  serverProc = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], {
-    cwd: ROOT,
-    shell: true,
-    stdio: 'ignore',
-  });
-  for (let i = 0; i < 40; i++) {
-    await delay(500);
-    if (await serverAlive()) return;
-  }
-  throw new Error('vite preview 启动超时，请先执行 npm run build');
-}
-
-async function launchBrowser() {
-  const attempts = [{}, { channel: 'chrome' }, { channel: 'msedge' }];
-  for (const opts of attempts) {
-    try {
-      return await chromium.launch(opts);
-    } catch {
-      /* try next */
-    }
-  }
-  throw new Error('未找到可用的 Chromium 内核浏览器，请执行 npx playwright install chromium');
-}
-
 await ensureServer();
+await assertServedDistFresh();
 const browser = await launchBrowser();
-const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
-const page = await context.newPage();
+const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, acceptDownloads: true });
+page = await context.newPage();
 const runtimeErrors = [];
 page.on('pageerror', (e) => runtimeErrors.push(`pageerror: ${e.message}`));
 page.on('console', (m) => {
@@ -89,11 +44,33 @@ page.on('console', (m) => {
 });
 
 const shot = (name) => page.screenshot({ path: path.join(SHOT_DIR, name) });
+const state = (fn, arg) => page.evaluate(fn, arg);
+const waitState = (fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, { timeout });
+/** 等两帧渲染完成（替代固定 sleep，用于截图/布局稳定） */
+const settleFrames = () =>
+  page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      })
+  );
+
 const lastToast = async () => {
   const loc = page.locator('[data-testid="toast"]').last();
   return (await loc.count()) > 0 ? loc.innerText() : '';
 };
-const state = (fn, arg) => page.evaluate(fn, arg);
+
+/** 轮询等待最近一条提示包含指定文本（替代固定 sleep） */
+async function waitToast(includes, timeout = 6000) {
+  const t0 = Date.now();
+  let last = '';
+  while (Date.now() - t0 < timeout) {
+    last = await lastToast();
+    if (last.includes(includes)) return last;
+    await delay(50);
+  }
+  throw new Error(`等待提示「${includes}」超时，当前提示：${last || '(空)'}`);
+}
 
 try {
   log(`\n== 星契灵兽 E2E（${BASE_URL}）==`);
@@ -169,14 +146,26 @@ try {
       undefined,
       { timeout: 3000 }
     );
-    await page.waitForTimeout(1400);
+    // 等到回到玩家可操作回合（或战斗提前结束），再截图
+    await page.waitForFunction(
+      () =>
+        Boolean(document.querySelector('[data-testid="skill-0"]:not([disabled])')) ||
+        Boolean(document.querySelector('[data-testid="battle-result"]')),
+      undefined,
+      { timeout: 10000 }
+    );
+    await settleFrames();
     await shot('06-battle-action.png');
   });
 
   await step('战斗：切换自动托管并完成结算', async () => {
     await page.click('[data-testid="battle-auto"]');
     await page.waitForSelector('[data-testid="battle-result"]', { timeout: 90000 });
-    await page.waitForTimeout(1300);
+    await waitState(
+      () => (document.querySelector('[data-testid="result-title"]')?.textContent ?? '').includes('战斗胜利'),
+      undefined,
+      10000
+    );
     const title = await page.locator('[data-testid="result-title"]').innerText();
     expect(title.includes('战斗胜利'), `结算标题异常: ${title}`);
     const cleared = await state(() => window.__starbond.game.getState().clearedStages.includes('1-1'));
@@ -186,12 +175,15 @@ try {
     await shot('07-result.png');
     const staminaBefore = await state(() => window.__starbond.game.getState().resources.stamina);
     await page.click('[data-testid="result-retry"]');
-    await page.waitForTimeout(400);
-    expect((await page.locator('[data-testid="battle-result"]').count()) === 0, '再次挑战后结算层应关闭');
+    await page.waitForSelector('[data-testid="battle-result"]', { state: 'detached', timeout: 5000 });
     const staminaAfter = await state(() => window.__starbond.game.getState().resources.stamina);
     expect(staminaAfter === staminaBefore - 4, `再次挑战应再扣 4 体力：${staminaBefore} -> ${staminaAfter}`);
     await page.waitForSelector('[data-testid="battle-result"]', { timeout: 90000 });
-    await page.waitForTimeout(800);
+    await waitState(
+      () => (document.querySelector('[data-testid="result-title"]')?.textContent ?? '').includes('战斗胜利'),
+      undefined,
+      10000
+    );
     expect((await page.locator('[data-testid="result-title"]').innerText()).includes('战斗胜利'), '再次挑战应再次胜利');
     await page.click('[data-testid="result-leave"]');
     await page.waitForSelector('[data-testid="nav-adventure"]', { timeout: 5000 });
@@ -204,7 +196,11 @@ try {
     await page.locator('[data-testid="sweep-dialog"] .chip', { hasText: '×3' }).click();
     await page.click('[data-testid="sweep-confirm"]');
     await page.waitForSelector('[data-testid="sweep-modal"]', { timeout: 30000 });
-    await page.waitForTimeout(300);
+    await waitState(
+      () => (document.querySelector('[data-testid="sweep-modal"]')?.textContent ?? '').includes('挑战次数'),
+      undefined,
+      5000
+    );
     const text = await page.locator('[data-testid="sweep-modal"]').innerText();
     expect(text.includes('挑战次数'), '扫荡结果缺少统计');
     const clearsAfter = await state(() => window.__starbond.game.getState().stats.stageClears['1-1'] ?? 0);
@@ -224,7 +220,7 @@ try {
     });
     await page.click('[data-testid="adv-tab-dungeon"]');
     await page.waitForSelector('[data-testid="floor-1"]');
-    await page.waitForTimeout(200);
+    await settleFrames();
     await shot('08b-dungeon.png');
     await page.click('[data-testid="floor-1"]');
     await page.click('[data-testid="floor-start"]');
@@ -233,7 +229,11 @@ try {
     const autoOn = await page.locator('[data-testid="battle-auto"]').evaluate((el) => el.classList.contains('on'));
     if (!autoOn) await page.click('[data-testid="battle-auto"]');
     await page.waitForSelector('[data-testid="battle-result"]', { timeout: 90000 });
-    await page.waitForTimeout(900);
+    await waitState(
+      () => (document.querySelector('[data-testid="result-title"]')?.textContent ?? '').includes('战斗胜利'),
+      undefined,
+      10000
+    );
     const title = await page.locator('[data-testid="result-title"]').innerText();
     expect(title.includes('战斗胜利'), `秘境结算异常: ${title}`);
     const info = await state(() => {
@@ -251,12 +251,11 @@ try {
     await page.click('[data-testid="nav-adventure"]');
     await page.waitForSelector('[data-testid="adv-tab-story"]');
     await page.click('[data-testid="adv-tab-story"]');
-    await page.waitForTimeout(250);
+    await page.waitForSelector('[data-testid="stage-1-1"]', { timeout: 5000 });
     const ch4 = page.locator('.chip-row .chip', { hasText: '第4章' });
     expect((await ch4.count()) === 1, '未找到第 4 章入口');
     await ch4.click();
-    await page.waitForTimeout(300);
-    const tLock = await lastToast();
+    const tLock = await waitToast('解锁');
     expect(tLock.includes('解锁'), `未解锁章节提示异常: ${tLock}`);
     await state(() => {
       const g = window.__starbond.game;
@@ -274,7 +273,7 @@ try {
     await page.click('[data-testid="adv-tab-dungeon"]');
     await page.waitForSelector('[data-testid="floor-1"]');
     expect((await page.locator('[data-testid="floor-15"]').count()) === 1, '缺少秘境第 15 层');
-    await page.waitForTimeout(200);
+    await settleFrames();
     await shot('08e-dungeon-15.png');
   });
 
@@ -288,13 +287,14 @@ try {
     const monstersBefore = await state(() => window.__starbond.game.getState().monsters.length);
     await page.click('[data-testid="summon-ten"]');
     await page.waitForSelector('[data-testid="gacha-modal"]', { timeout: 8000 });
-    await page.waitForTimeout(1000);
+    await waitState(() => document.querySelectorAll('[data-testid="gacha-grid"] .gacha-card').length === 10, undefined, 8000);
     const cards = await page.locator('[data-testid="gacha-grid"] .gacha-card').count();
     expect(cards === 10, `十连应展示 10 张卡，实际 ${cards}`);
     const high = await page.locator('[data-testid="gacha-grid"] .gacha-card[data-rarity="4"], [data-testid="gacha-grid"] .gacha-card[data-rarity="5"]').count();
     expect(high >= 1, '十连未出现 4★ 以上');
     const monstersAfter = await state(() => window.__starbond.game.getState().monsters.length);
     expect(monstersAfter === monstersBefore + 10, `召唤后灵兽数量异常: ${monstersBefore} -> ${monstersAfter}`);
+    await settleFrames();
     await shot('10-gacha.png');
     await page.click('[data-testid="gacha-close"]');
     await page.waitForSelector('[data-testid="gacha-modal"]', { state: 'detached' });
@@ -307,7 +307,7 @@ try {
     const card = page.locator('[data-testid^="monster-card-"]').filter({ hasText: '赤焰狐' }).first();
     await card.click();
     await page.waitForSelector('[data-testid="monster-modal"]');
-    await page.waitForTimeout(250);
+    await settleFrames();
     await shot('12-monster-detail.png');
     try {
       const lvBefore = await state(() => {
@@ -316,22 +316,25 @@ try {
       });
       // 中灵露 1500 经验足以让 4★ Lv.10 的赤焰狐升至少 2 级
       await page.click('[data-testid="potion-medium"]');
-      await page.waitForTimeout(350);
-      const t1 = await lastToast();
+      const t1 = await waitToast('中灵露');
       expect(t1.includes('中灵露'), `灵露提示异常: ${t1}`);
+      await waitState(
+        (lv) => window.__starbond.game.getState().monsters.find((m) => m.speciesId === 'chiyan').level > lv,
+        lvBefore,
+        5000
+      );
       const lvAfter = await state(() => {
         const g = window.__starbond.game.getState();
         return g.monsters.find((m) => m.speciesId === 'chiyan').level;
       });
       expect(lvAfter > lvBefore, `使用灵露后等级未提升: ${lvBefore} -> ${lvAfter}`);
       await page.click('[data-testid="monster-quick-equip"]');
-      await page.waitForTimeout(300);
-      const t2 = await lastToast();
+      const t2 = await waitToast('符文');
       expect(t2.includes('符文'), `一键配装提示异常: ${t2}`);
     } finally {
       const closeBtn = page.locator('[data-testid="monster-modal"] [data-testid="modal-close"]');
       if ((await closeBtn.count()) > 0) await closeBtn.click().catch(() => {});
-      await page.waitForTimeout(300);
+      await page.waitForSelector('[data-testid="monster-modal"]', { state: 'detached', timeout: 5000 }).catch(() => {});
     }
   });
 
@@ -350,16 +353,19 @@ try {
       return target.id;
     });
     await page.waitForSelector('[data-testid="starup-modal"]');
-    await page.waitForTimeout(300);
+    await page.waitForSelector('[data-testid="starup-auto"]');
+    await settleFrames();
     expect((await page.locator('[data-testid="starup-fodder-only"]').count()) === 1, '缺少狗粮筛选开关');
     await shot('13-starup.png');
     expect(await page.locator('[data-testid="starup-confirm"]').isDisabled(), '未选素材时确认按钮应禁用');
     await page.click('[data-testid="starup-auto"]');
-    await page.waitForTimeout(200);
+    await waitState(() => {
+      const btn = document.querySelector('[data-testid="starup-confirm"]');
+      return btn instanceof HTMLButtonElement && !btn.disabled;
+    }, undefined, 5000);
     expect(!(await page.locator('[data-testid="starup-confirm"]').isDisabled()), '自动选择后确认按钮应可用');
     await page.click('[data-testid="starup-confirm"]');
-    await page.waitForTimeout(450);
-    const t = await lastToast();
+    const t = await waitToast('升星成功');
     expect(t.includes('升星成功'), `升星提示异常: ${t}`);
     const after = await state((id) => {
       const s = window.__starbond.game.getState();
@@ -379,7 +385,7 @@ try {
     await card.click();
     await page.waitForSelector('[data-testid="monster-modal"]');
     await page.waitForSelector('[data-testid="preset-panel"]');
-    await page.waitForTimeout(300);
+    await settleFrames();
     const carryId = await state(() => window.__starbond.game.getState().monsters.find((m) => m.speciesId === 'chiyan').id);
     const runeCount = await state(
       (id) => Object.keys(window.__starbond.game.getState().monsters.find((m) => m.id === id).runes).length,
@@ -387,17 +393,16 @@ try {
     );
     expect(runeCount >= 1, '主力灵兽应已装备符文');
     await page.click('[data-testid="preset-save-a"]');
-    await page.waitForTimeout(300);
+    const tSave = await waitToast('已保存方案 A');
+    expect(tSave.includes('方案 A'), `保存方案提示异常: ${tSave}`);
     const saved = await state((id) => window.__starbond.game.getState().runePresets[id]?.a?.runes ?? null, carryId);
     expect(saved && Object.keys(saved).length === runeCount, `方案 A 保存异常: ${JSON.stringify(saved)}`);
-    const tSave = await lastToast();
-    expect(tSave.includes('方案 A'), `保存方案提示异常: ${tSave}`);
     await page.click('[data-testid="preset-apply-a"]');
-    await page.waitForTimeout(300);
-    const tApply = await lastToast();
+    const tApply = await waitToast('已应用方案 A');
     expect(tApply.includes('方案 A'), `应用方案提示异常: ${tApply}`);
     await page.click('[data-testid="preset-delete-a"]');
-    await page.waitForTimeout(300);
+    await waitToast('已删除方案 A');
+    await waitState((id) => !window.__starbond.game.getState().runePresets[id]?.a, carryId, 5000);
     const left = await state((id) => window.__starbond.game.getState().runePresets[id], carryId);
     expect(!left || !left.a, '删除方案 A 后仍存在');
     await shot('14b-presets.png');
@@ -414,26 +419,31 @@ try {
     const runeId = testId.replace('rune-card-', '');
     await card.click();
     await page.waitForSelector('[data-testid="rune-modal"]');
-    await page.waitForTimeout(250);
+    await settleFrames();
     const lvBefore = await state((id) => window.__starbond.game.getState().runes.find((r) => r.id === id).level, runeId);
     await page.click('[data-testid="rune-upgrade-one"]');
-    await page.waitForTimeout(400);
+    const tUp = await waitToast('强化成功');
+    expect(tUp.includes('强化成功'), `强化提示异常: ${tUp}`);
+    await waitState(
+      (arg) => window.__starbond.game.getState().runes.find((r) => r.id === arg.id).level === arg.lv + 1,
+      { id: runeId, lv: lvBefore },
+      5000
+    );
     const lvAfter = await state((id) => window.__starbond.game.getState().runes.find((r) => r.id === id).level, runeId);
     expect(lvAfter === lvBefore + 1, `强化后等级异常: ${lvBefore} -> ${lvAfter}`);
-    const tUp = await lastToast();
-    expect(tUp.includes('强化成功'), `强化提示异常: ${tUp}`);
 
     await page.click('[data-testid="rune-equip-toggle"]');
     await page.waitForSelector('[data-testid^="rune-equip-btn-"]');
     await page.locator('[data-testid^="rune-equip-btn-"]').first().click();
-    await page.waitForTimeout(350);
-    const ownerAfter = await state((id) => window.__starbond.game.getState().runes.find((r) => r.id === id).equippedBy, runeId);
-    expect(!!ownerAfter, '装备后应有主人');
-    const tEq = await lastToast();
+    const tEq = await waitToast('已将');
     expect(tEq.includes('已将'), `装备提示异常: ${tEq}`);
     await page.waitForSelector('[data-testid="rune-unequip"]');
+    await waitState((id) => !!window.__starbond.game.getState().runes.find((r) => r.id === id).equippedBy, runeId, 5000);
+    const ownerAfter = await state((id) => window.__starbond.game.getState().runes.find((r) => r.id === id).equippedBy, runeId);
+    expect(!!ownerAfter, '装备后应有主人');
     await page.click('[data-testid="rune-unequip"]');
-    await page.waitForTimeout(350);
+    await waitToast('已卸下');
+    await waitState((id) => window.__starbond.game.getState().runes.find((r) => r.id === id).equippedBy === null, runeId, 5000);
     const ownerAfter2 = await state((id) => window.__starbond.game.getState().runes.find((r) => r.id === id).equippedBy, runeId);
     expect(ownerAfter2 === null, '卸下后 equippedBy 应为 null');
     await shot('16-rune-detail.png');
@@ -444,42 +454,43 @@ try {
   await step('任务：一键领取奖励', async () => {
     await page.click('button[title="任务"]');
     await page.waitForSelector('[data-testid="missions-modal"]');
-    await page.waitForTimeout(200);
+    await settleFrames();
     const claimAll = page.locator('[data-testid="claim-all-missions"]');
     const goldBefore = await state(() => window.__starbond.game.getState().resources.gold);
     if (!(await claimAll.isDisabled())) {
       await claimAll.click();
-      await page.waitForTimeout(400);
-      const t = await lastToast();
+      const t = await waitToast('领取');
       expect(t.includes('领取'), `领取提示异常: ${t}`);
       const goldAfter = await state(() => window.__starbond.game.getState().resources.gold);
       expect(goldAfter >= goldBefore, '领取奖励后金币不应减少');
     }
+    await waitState(() => window.__starbond.game.getState().missionsClaimed.length >= 1, undefined, 5000);
     const claimed = await state(() => window.__starbond.game.getState().missionsClaimed.length);
     expect(claimed >= 1, '至少应领取 1 个任务奖励');
     await shot('17-missions.png');
 
     // 每日任务页签
     await page.click('[data-testid="missions-tab-daily"]');
-    await page.waitForTimeout(250);
+    await settleFrames();
     await shot('17b-missions-daily.png');
     const dailyClaimAll = page.locator('[data-testid="claim-all-missions"]');
     if (!(await dailyClaimAll.isDisabled())) {
       await dailyClaimAll.click();
-      await page.waitForTimeout(400);
-      const td = await lastToast();
+      const td = await waitToast('领取');
       expect(td.includes('领取'), `每日任务领取提示异常: ${td}`);
     }
+    await waitState(() => window.__starbond.game.getState().daily.claimed.length >= 1, undefined, 5000);
     const dailyClaimed = await state(() => window.__starbond.game.getState().daily.claimed.length);
     expect(dailyClaimed >= 1, '至少应领取 1 个每日任务奖励');
 
     // 成就页签
     await page.click('[data-testid="missions-tab-achievements"]');
-    await page.waitForTimeout(250);
+    await settleFrames();
     const achItems = await page.locator('[data-testid="missions-modal"] .mission-item').count();
     expect(achItems >= 10, `成就列表数量异常: ${achItems}`);
     await shot('17c-missions-achievements.png');
     await page.locator('[data-testid="missions-modal"] [data-testid="modal-close"]').click();
+    await page.waitForSelector('[data-testid="missions-modal"]', { state: 'detached' });
   });
 
   await step('商店：购买体力包', async () => {
@@ -488,7 +499,7 @@ try {
     const gemsBefore = await state(() => window.__starbond.game.getState().resources.gems);
     const staminaBefore = await state(() => window.__starbond.game.getState().resources.stamina);
     await page.click('[data-testid="buy-stamina"]');
-    await page.waitForTimeout(300);
+    await waitState(() => window.__starbond.game.getState().daily.staminaBought === 1, undefined, 5000);
     const after = await state(() => {
       const s = window.__starbond.game.getState();
       return { gems: s.resources.gems, stamina: s.resources.stamina, bought: s.daily.staminaBought };
@@ -498,6 +509,7 @@ try {
     expect(after.bought === 1, `今日购买计数异常: ${after.bought}`);
     await shot('18-shop.png');
     await page.locator('[data-testid="shop-modal"] [data-testid="modal-close"]').click();
+    await page.waitForSelector('[data-testid="shop-modal"]', { state: 'detached' });
   });
 
   await step('图鉴与设置：里程碑领取、开关与速度切换', async () => {
@@ -512,14 +524,14 @@ try {
     });
     await page.locator('.quick-btn', { hasText: '星契图鉴' }).click();
     await page.waitForSelector('[data-testid="collection-modal"]');
-    await page.waitForTimeout(250);
+    await settleFrames();
     const claimBtn = page.locator('[data-testid="collection-claim-c_5"]');
     if ((await claimBtn.count()) > 0) {
       await claimBtn.click();
-      await page.waitForTimeout(350);
-      const tc = await lastToast();
+      const tc = await waitToast('领取');
       expect(tc.includes('领取'), `图鉴里程碑领取提示异常: ${tc}`);
     }
+    await waitState(() => window.__starbond.game.getState().collectionClaimed.includes('c_5'), undefined, 5000);
     const milestoneClaimed = await state(() => window.__starbond.game.getState().collectionClaimed.includes('c_5'));
     expect(milestoneClaimed, '图鉴里程碑 c_5 应已领取');
     await shot('19-collection.png');
@@ -530,6 +542,7 @@ try {
     await page.waitForSelector('[data-testid="settings-modal"]');
     const settingsText = await page.locator('[data-testid="settings-modal"]').innerText();
     expect(settingsText.includes('/25'), '设置页图鉴总数应为动态 /25');
+    expect(settingsText.includes('内容 v'), '设置页应显示版本与内容版本号');
     await page.click('[data-testid="toggle-sfx"]');
     expect((await state(() => window.__starbond.game.getState().settings.sfx)) === false, '音效开关未生效');
     await page.click('[data-testid="toggle-sfx"]');
@@ -538,32 +551,99 @@ try {
     await page.click('[data-testid="speed-2"]');
     await shot('20-settings.png');
     await page.locator('[data-testid="settings-modal"] [data-testid="modal-close"]').click();
+    await page.waitForSelector('[data-testid="settings-modal"]', { state: 'detached' });
   });
 
   await step('编队：打开编队弹窗并切换上阵', async () => {
     await page.click('[data-testid="nav-monsters"]');
     await page.click('[data-testid="open-team-modal"]');
     await page.waitForSelector('[data-testid="team-modal"]');
-    await page.waitForTimeout(250);
+    await settleFrames();
     await shot('21-team.png');
     const firstRow = page.locator('[data-testid^="team-toggle-"]').first();
     const rowId = (await firstRow.getAttribute('data-testid')).replace('team-toggle-', '');
     const before = await state(() => window.__starbond.game.getState().team.length);
     await firstRow.click();
-    await page.waitForTimeout(250);
+    await waitState((n) => window.__starbond.game.getState().team.length === n - 1, before, 5000);
     const after = await state(() => window.__starbond.game.getState().team.length);
     expect(after === before - 1, `下阵后人数异常: ${before} -> ${after}`);
     await page.locator(`[data-testid="team-toggle-${rowId}"]`).click();
-    await page.waitForTimeout(250);
+    await waitState((n) => window.__starbond.game.getState().team.length === n, before, 5000);
     const after2 = await state(() => window.__starbond.game.getState().team.length);
     expect(after2 === before, `重新上阵后人数异常: ${after2}`);
     await page.locator('[data-testid="team-modal"] [data-testid="modal-close"]').click();
+    await page.waitForSelector('[data-testid="team-modal"]', { state: 'detached' });
+  });
+
+  await step('设置：导出诊断 / 导出存档 / 导入存档', async () => {
+    await page.click('button[title="设置"]');
+    await page.waitForSelector('[data-testid="settings-modal"]');
+
+    // 导出诊断：格式正确、含埋点事件、不含昵称
+    const [diagDl] = await Promise.all([
+      page.waitForEvent('download', { timeout: 10000 }),
+      page.click('[data-testid="diag-export"]'),
+    ]);
+    expect(diagDl.suggestedFilename().startsWith('starbond-diagnostics-'), `诊断文件名异常: ${diagDl.suggestedFilename()}`);
+    const diag = JSON.parse(fs.readFileSync(await diagDl.path(), 'utf8'));
+    expect(diag.format === 'starbond-diagnostics', `诊断导出格式异常: ${diag.format}`);
+    expect(Array.isArray(diag.events) && diag.events.length > 0, '诊断应包含埋点事件');
+    expect(JSON.stringify(diag).includes('测试员') === false, '诊断数据不应包含玩家昵称');
+    await waitToast('诊断数据已导出');
+
+    // 导出存档
+    const [saveDl] = await Promise.all([
+      page.waitForEvent('download', { timeout: 10000 }),
+      page.click('[data-testid="save-export"]'),
+    ]);
+    expect(saveDl.suggestedFilename().startsWith('starbond-save-'), `存档文件名异常: ${saveDl.suggestedFilename()}`);
+    const saveText = fs.readFileSync(await saveDl.path(), 'utf8');
+    const saveObj = JSON.parse(saveText);
+    expect(saveObj.format === 'starbond-save' && saveObj.version >= 1, `存档导出格式异常: ${saveObj.format} v${saveObj.version}`);
+    expect(saveObj.state.player.name === '测试员', '导出存档应包含玩家名');
+    const savedGold = saveObj.state.resources.gold;
+    await waitToast('存档已导出');
+
+    // 改动当前进度后导入刚才的存档，验证覆盖还原
+    await state(() => {
+      const g = window.__starbond.game;
+      const s = g.getState();
+      g.setState({ resources: { ...s.resources, gold: s.resources.gold + 999999 }, player: { ...s.player, name: '被覆盖' } });
+    });
+    await page.setInputFiles('[data-testid="save-import-file"]', {
+      name: 'save.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(saveText, 'utf8'),
+    });
+    await page.waitForSelector('[data-testid="confirm-dialog"]', { timeout: 5000 });
+    await page.click('[data-testid="confirm-ok"]');
+    await waitToast('存档已导入');
+    const restored = await state(() => {
+      const s = window.__starbond.game.getState();
+      return { name: s.player.name, gold: s.resources.gold };
+    });
+    expect(restored.name === '测试员' && restored.gold === savedGold, `导入未还原存档: ${JSON.stringify(restored)}（期望金币 ${savedGold}）`);
+
+    // 更高版本存档应被拒绝且不破坏现有进度
+    await page.setInputFiles('[data-testid="save-import-file"]', {
+      name: 'future.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ format: 'starbond-save', version: 999, state: { onboarded: true } }), 'utf8'),
+    });
+    await page.waitForSelector('[data-testid="confirm-dialog"]', { timeout: 5000 });
+    await page.click('[data-testid="confirm-ok"]');
+    await waitToast('无法导入');
+    const still = await state(() => window.__starbond.game.getState().player.name);
+    expect(still === '测试员', `导入失败不应破坏存档: ${still}`);
+
+    await page.locator('[data-testid="settings-modal"] [data-testid="modal-close"]').click();
+    await page.waitForSelector('[data-testid="settings-modal"]', { state: 'detached' });
   });
 
   await step('刷新页面：本地存档保留进度', async () => {
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForSelector('[data-testid="app"]');
-    await page.waitForTimeout(400);
+    await waitState(() => window.__starbond?.game.getState().onboarded === true, undefined, 5000);
     expect((await page.locator('[data-testid="onboarding"]').count()) === 0, '刷新后不应再次出现引导页');
     const info = await state(() => {
       const s = window.__starbond.game.getState();
@@ -576,13 +656,63 @@ try {
 
   await step('窄屏 360×640：无横向溢出且底栏可见', async () => {
     await page.setViewportSize({ width: 360, height: 640 });
-    await page.waitForTimeout(400);
+    await waitState(() => document.documentElement.scrollWidth - window.innerWidth <= 1, undefined, 5000);
     const overflow = await state(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow <= 1, `存在横向溢出 ${overflow}px`);
     const navBox = await page.locator('.bottom-nav').boundingBox();
     expect(!!navBox && navBox.y + navBox.height <= 641, '底栏超出视口');
     await shot('22-narrow-360.png');
     await page.setViewportSize({ width: 390, height: 844 });
+    await settleFrames();
+  });
+
+  await step('埋点：漏斗事件顺序、统一字段与无错误日志', async () => {
+    const diag = await state(() => ({
+      events: JSON.parse(localStorage.getItem('starbond-telemetry-v1') || '[]'),
+      errs: JSON.parse(localStorage.getItem('starbond-errlog') || '[]'),
+    }));
+    const names = diag.events.map((e) => e.e);
+    const required = [
+      'session_start',
+      'onboarding_step',
+      'onboard',
+      'tutorial_done',
+      'battle_start',
+      'battle_control_toggle',
+      'battle_win',
+      'summon_first',
+      'starup_first',
+      'rune_equip_first',
+    ];
+    for (const r of required) expect(names.includes(r), `缺少埋点事件 ${r}（现有：${names.join(',')}）`);
+    let prev = -1;
+    for (const r of required) {
+      const idx = names.indexOf(r);
+      expect(idx > prev, `埋点顺序异常：${r} 出现在 #${idx}，应晚于 #${prev}（${names.join(',')}）`);
+      prev = idx;
+    }
+    const sid = diag.events[0].sessionId;
+    expect(!!sid, '事件缺少 sessionId');
+    for (const e of diag.events) {
+      const ok =
+        typeof e.ts === 'number' &&
+        typeof e.saveVersion === 'number' &&
+        typeof e.contentVersion === 'string' &&
+        typeof e.buildHash === 'string';
+      expect(ok, `事件缺少统一字段: ${JSON.stringify(e)}`);
+      expect(e.sessionId === sid, '同一会话的 sessionId 应一致');
+      expect(!JSON.stringify(e).includes('测试员'), '埋点不应记录玩家昵称');
+    }
+    const starup = diag.events.find((e) => e.e === 'starup_first');
+    expect(typeof starup.props?.elapsedMs === 'number', `starup_first 缺少 elapsedMs: ${JSON.stringify(starup)}`);
+    const win = diag.events.find((e) => e.e === 'battle_win');
+    expect(win.props && win.props.mode === 'story', `battle_win 缺少 props: ${JSON.stringify(win)}`);
+    const summon = diag.events.find((e) => e.e === 'summon_first');
+    expect(summon.props?.count === 10 && typeof summon.props?.bestRarity === 'number', `summon_first 缺少 props: ${JSON.stringify(summon)}`);
+    const equip = diag.events.find((e) => e.e === 'rune_equip_first');
+    expect(typeof equip.props?.slot === 'number' && typeof equip.props?.grade === 'number', `rune_equip_first 缺少 props: ${JSON.stringify(equip)}`);
+    expect(names.includes('dungeon_1'), '缺少秘境首通埋点 dungeon_1');
+    expect(diag.errs.length === 0, `错误日志应为空，实际 ${diag.errs.length} 条: ${JSON.stringify(diag.errs[0])}`);
   });
 
   await step('重置存档：回到引导页', async () => {
@@ -607,13 +737,7 @@ try {
   log(`\n[FATAL] ${e.message}`);
 } finally {
   await browser.close().catch(() => {});
-  if (serverProc) {
-    try {
-      serverProc.kill();
-    } catch {
-      /* ignore */
-    }
-  }
+  stopServer();
 }
 
 const failed = results.filter((r) => !r.ok);

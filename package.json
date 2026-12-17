@@ -6,11 +6,17 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173",
+    "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "node scripts/e2e.mjs"
+    "budget": "node scripts/check-budget.mjs",
+    "budget:strict": "node scripts/check-budget.mjs --strict",
+    "e2e": "node scripts/e2e.mjs",
+    "e2e:offline": "node scripts/e2e-offline.mjs",
+    "verify": "npm run typecheck && npm test && npm run build && npm run budget",
+    "verify:all": "npm run verify && npm run e2e && npm run e2e:offline"
   },
   "dependencies": {
     "@fontsource/fusion-pixel-12px-proportional-sc": "^5.3.1",
@@ -20,6 +26,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

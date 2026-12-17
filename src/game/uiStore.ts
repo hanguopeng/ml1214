@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { BattleMode, GachaResult } from './types';
 import type { SweepOutcome } from './store';
+import { track } from './telemetry';
 
 export type Tab = 'home' | 'adventure' | 'monsters' | 'summon' | 'runes';
 
@@ -119,7 +120,8 @@ export const useUi = create<UiState>((set, get) => ({
   selectChapter: (selectedChapter) => set({ selectedChapter }),
   selectStage: (selectedStageId) => set({ selectedStageId }),
   selectFloor: (selectedFloor) => set({ selectedFloor }),
-  startBattle: (battleConfig) =>
+  startBattle: (battleConfig) => {
+    track('battle_start', { mode: battleConfig.mode, id: battleConfig.id });
     set((s) => ({
       screen: 'battle',
       battleConfig,
@@ -129,7 +131,8 @@ export const useUi = create<UiState>((set, get) => ({
       starUpId: null,
       runeDetailId: null,
       sweepModal: null,
-    })),
+    }));
+  },
   retryBattle: () => set((s) => ({ battleKey: s.battleKey + 1 })),
   leaveBattle: () => set({ screen: 'main', battleConfig: null }),
   openMonster: (id) => set({ monsterDetailId: id }),

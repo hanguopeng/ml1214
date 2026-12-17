@@ -1,0 +1,13 @@
+{
+  "enforce": false,
+  "note": "W1 先 warn（enforce=false），W2 D5 起转 fail（enforce=true 或 CI 传 --strict）",
+  "firstScreenJsGzipKb": 125,
+  "firstScreenTotalGzipKb": 155,
+  "allJsGzipKb": 180,
+  "cssGzipKb": 32,
+  "maxLazyChunkGzipKb": 60,
+  "singleImageKb": 250,
+  "imagesTotalKb": 800,
+  "spritesJsonKb": 60,
+  "fontWoff2Kb": 700
+}

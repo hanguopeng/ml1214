@@ -6,6 +6,7 @@ import { BattleFxLayer, iconRole, makeFx } from '../components/BattleFx';
 import type { FxItem, FxRole, FxSpec } from '../components/BattleFx';
 import { useGame, teamMonsters } from '../game/store';
 import { useUi } from '../game/uiStore';
+import { track } from '../game/telemetry';
 import { STAGE_MAP, DUNGEON_MAP } from '../data/stages';
 import { STATUS_META, formatNum } from '../game/constants';
 import { BattleEngine } from '../game/battle/engine';
@@ -967,6 +968,7 @@ export function BattleScreen() {
     const next = !auto;
     autoRef.current = next;
     setAuto(next);
+    track('battle_control_toggle', { mode: next ? 'auto' : 'manual' });
     playSfx('click');
     if (next && phase === 'input') {
       setPhase('running');

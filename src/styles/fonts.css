@@ -1,0 +1,23 @@
+/*
+ * 本地字体声明（只引用 woff2，去掉 fontsource 默认 CSS 里的冗余 woff 回退，节省约 1.5MB 产物）
+ * 字体文件来自 @fontsource 包，经 Vite 解析并带 hash 输出到 dist/assets。
+ */
+
+/* Fusion Pixel 12px Proportional SC（中文像素字体） */
+@font-face {
+  font-family: 'Fusion Pixel 12px Proportional SC';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('../../node_modules/@fontsource/fusion-pixel-12px-proportional-sc/files/fusion-pixel-12px-proportional-sc-latin-400-normal.woff2')
+    format('woff2');
+}
+
+/* Press Start 2P（数字与拉丁字母，仅 latin 子集） */
+@font-face {
+  font-family: 'Press Start 2P';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('../../node_modules/@fontsource/press-start-2p/files/press-start-2p-latin-400-normal.woff2') format('woff2');
+}

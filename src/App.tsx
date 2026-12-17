@@ -5,6 +5,8 @@ import { ToastHost, ConfirmHost } from './components/Overlays';
 import { Onboarding } from './modals/Onboarding';
 import { useGame } from './game/store';
 import { useUi } from './game/uiStore';
+import { getSaveLoadStatus } from './game/save';
+import { msSinceFirstSeen, trackOnce } from './game/telemetry';
 import { startMusic, unlockAudio } from './audio/sfx';
 
 // 重型页面与弹窗按需加载，缩小首屏入口体积；首屏依赖组件保持同步加载
@@ -43,6 +45,21 @@ export default function App() {
         s.sweepModal
     )
   );
+
+  // 存档异常提示：损坏（已备份重开）/ 高版本（已备份并锁定写入，提示更新）
+  useEffect(() => {
+    const status = getSaveLoadStatus();
+    if (status === 'corrupted') {
+      useUi.getState().toast('本地存档已损坏，已备份原档并重新开始', 'error');
+    } else if (status === 'newer') {
+      useUi.getState().toast('存档来自更新版本，请更新后再玩（原存档已备份）', 'error');
+    }
+  }, []);
+
+  // 漏斗：完成引导后首次进入主页视为新手引导完成
+  useEffect(() => {
+    if (onboarded) trackOnce('tutorial_done', { ms: msSinceFirstSeen() });
+  }, [onboarded]);
 
   // 体力恢复：每 5 秒结算一次（显示层每秒钟自行推算）
   useEffect(() => {

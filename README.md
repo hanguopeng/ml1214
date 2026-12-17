@@ -10,18 +10,26 @@
 ## 一、快速开始
 
 ```bash
-npm install        # 安装依赖
-npm run dev        # 本地开发：http://127.0.0.1:5173
-npm run build      # 类型检查 + 生产构建，产物在 dist/
-npm run preview    # 预览生产构建：http://127.0.0.1:4173
-npm test           # 单元测试（Vitest，66 项）
-npm run e2e        # 端到端回归（Playwright，20 步）
+npm install          # 安装依赖
+npm run dev          # 本地开发：http://127.0.0.1:5173
+npm run typecheck    # 仅类型检查（tsc --noEmit）
+npm run build        # 类型检查 + 生产构建，产物在 dist/（并生成 dist/sw-manifest.json）
+npm run preview      # 预览生产构建：http://127.0.0.1:4173
+npm test             # 单元测试（Vitest，93 项 / 10 个文件）
+npm run budget       # 体积预算检查（warn 模式；budget:strict 超限即失败）
+npm run e2e          # 端到端回归（Playwright，22 步）
+npm run e2e:offline  # 离线可用性验收（断网后刷新 / 页签 / 战斗 / 弹窗）
+npm run verify       # typecheck + test + build + budget 一键回归
+npm run verify:all   # verify + e2e + e2e:offline 全量回归
 ```
 
 - 构建产物 `dist/` 为纯静态文件，`base: './'`，可直接丢到任意静态托管（Nginx / OSS / GitHub Pages / Vercel / 子路径均可）。
-- 首屏入口已按屏幕拆分懒加载：入口 JS 约 149 KB（gzip 45 KB），React/Zustand 独立 `vendor` chunk 约 221 KB（gzip 69 KB），各页面与弹窗按需加载。
-- 生产环境会注册 `sw.js`（缓存名 `starbond-v2`，上限 80 条）：安装时预缓存应用壳，页面导航网络优先、失败回退 `index.html` 缓存，静态资源缓存优先并后台回填，激活时清理旧缓存，支持离线游玩与「添加到主屏幕」。
-- 存档保存在浏览器 `localStorage`（键 `starbond-save-v1`），`persist` 的 `merge` 会为旧存档补齐新增字段（设置、每日计数、成就、图鉴里程碑、符文方案等），设置页可重置存档。
+- 首屏入口已按屏幕拆分懒加载：首屏 JS（gzip）约 116 KB，全部 JS（gzip）约 156 KB，React/Zustand 独立 `vendor` chunk，各页面与弹窗按需加载；体积阈值见 `budget.json`，由 `scripts/check-budget.mjs` 在构建后校验（当前 warn 模式，后续转严格门禁）。
+- 字体只加载 woff2（`src/styles/fonts.css` 直接声明 `@font-face`，不走 fontsource 默认 CSS 的 woff 回退），省去约 1.47 MB 冗余字体文件。
+- 生产环境会注册 `sw.js`：构建时由 Vite 插件生成 `dist/sw-manifest.json`（列出全部 hashed 资源 + 构建版本），安装时据此预缓存并绑定缓存名 `starbond-<构建版本>`，页面导航网络优先、失败回退 `index.html` 缓存，静态资源缓存优先并后台回填（`ignoreVary` 匹配，兼容带 `Vary: Origin` 的静态服务），激活时清理旧 `starbond-*` 缓存，支持离线游玩与「添加到主屏幕」。
+- 存档保存在浏览器 `localStorage`（键 `starbond-save-v1`，备份键 `starbond-save-v1-backup`），带版本迁移链（`src/game/save/migrations.ts`）：低版本存档迁移前先备份；JSON 损坏或结构非法时备份原档并从初始状态重开；遇到高于当前版本的存档（降级运行）会备份并锁定写入、提示更新；设置页支持导出 / 导入存档 JSON 与重置存档。
+- 运行期诊断：`ErrorBoundary` 崩溃兜底页 + 全局 `error / unhandledrejection / vite:preloadError` 捕获 + 本地埋点 13 个漏斗事件，均写入独立 localStorage 键，设置页可导出诊断 JSON（不含昵称与完整存档）。
+- CI：`.github/workflows/ci.yml` 在 push / PR 时依次执行 typecheck、单测、构建、体积预算、E2E 与离线验收（CI 下只用 Playwright 自带 Chromium）。
 
 ---
 
@@ -95,7 +103,8 @@ npm run e2e        # 端到端回归（Playwright，20 步）
 - **商店**：每日限购体力包、召唤卷、金币。
 - **图鉴**：星契图鉴（25 种灵兽）与符文套装图鉴，展示已收集进度；新增**收集里程碑**（发现 5 / 10 / 15 / 20 / 25 种可领取一次性奖励）。
 - **编队**：推荐编队 / 狗粮队一键上阵。
-- **设置**：音效、音乐开关，默认倍速，自动战斗策略，图鉴总数动态显示，重置存档。
+- **设置**：音效、音乐开关，默认倍速，自动战斗策略，图鉴总数动态显示；「存档与诊断」区支持导出诊断数据、导出存档、导入存档与重置存档；底部展示版本号 / 内容版本 / 构建哈希。
+- **稳定性与诊断**：渲染崩溃时显示 `ErrorBoundary` 兜底页（可刷新、导出诊断、导出存档、重置存档）；未捕获错误与 `vite:preloadError`（发版后旧 chunk 404 自动重载一次）均写入 `starbond-errlog`（环形 30 条，单条 ≤2 KB）。
 - **音频**：WebAudio 实时合成的 17 种 8-bit 音效 + 五声音阶循环 BGM，无任何音频文件。
 - **可访问性**：`prefers-reduced-motion` 压缩动画与过渡、`:focus-visible` 2px 高对比焦点环、`prefers-contrast: more` 提升弱文本对比度。
 
@@ -105,9 +114,11 @@ npm run e2e        # 端到端回归（Playwright，20 步）
 
 ```
 src/
-├── main.tsx                 # 入口：字体、全局样式、调试句柄、SW 注册
-├── App.tsx                  # 顶栏 / 屏幕切换（React.lazy + Suspense 按需加载）/ 底栏 / 弹窗宿主 / 体力轮询 / 音频解锁
+├── main.tsx                 # 入口：字体、全局样式、调试句柄、全局错误钩子、SW 注册、ErrorBoundary 挂载
+├── App.tsx                  # 顶栏 / 屏幕切换（React.lazy + Suspense 按需加载）/ 底栏 / 弹窗宿主 / 体力轮询 / 音频解锁 / 存档状态提示
+├── env.d.ts                 # 构建期常量声明：__APP_VERSION__ / __CONTENT_VERSION__ / __BUILD_HASH__
 ├── styles/
+│   ├── fonts.css            # 字体 @font-face（仅 woff2）
 │   ├── global.css           # 设计变量、像素 UI 组件样式、战斗动画关键帧
 │   ├── systems.css          # 任务/每日/成就页签、收集里程碑、快捷入口角标
 │   ├── convenience.css      # 符文方案、狗粮筛选、召唤保底进度
@@ -115,8 +126,15 @@ src/
 ├── game/                    # ── 纯逻辑层（不依赖 React，可单测）
 │   ├── types.ts             # 领域模型：Species / Monster / Rune / SkillDef / BattleEvent / DailyState / AchievementDef / RunePreset ...
 │   ├── constants.ts         # 元素、定位、状态元数据、等级上限、升星消耗、价格、概率
-│   ├── store.ts             # Zustand 持久化存档（useGame）与全部业务 actions（含每日/成就/图鉴领取、符文方案）
+│   ├── store.ts             # Zustand 持久化存档（useGame）与全部业务 actions（含每日/成就/图鉴领取、符文方案、导出/导入存档）
 │   ├── uiStore.ts           # 非持久化 UI 状态（当前页签、弹窗栈、任务页签、Toast、确认框）
+│   ├── clock.ts             # 可注入时钟 clockNow / setClock / resetClock（单测与埋点统一时间源）
+│   ├── telemetry.ts         # 本地埋点（13 个漏斗事件）、错误日志、会话元信息、诊断导出
+│   ├── save/                # ── 存档层
+│   │   ├── migrations.ts    # 存档版本号、迁移链 MIGRATIONS（n→n+1）、校验与升级
+│   │   ├── storage.ts       # SaveStorage（load/save/clear/sync 预留云存档）、备份、写锁、损坏检测
+│   │   ├── io.ts            # 导出 / 导入存档文件（format: starbond-save）
+│   │   └── index.ts         # 统一出口 + SaveEnvelope / SaveMeta / SaveStorage 接口
 │   ├── stats.ts             # 面板计算：基础 + 等级 + 星级 + 符文 + 套装 + 队长技
 │   ├── runes.ts             # 符文强化 / 出售 / 套装汇总 / 一键配装评分
 │   ├── gacha.ts             # 召唤概率、保底与十连保底
@@ -136,11 +154,15 @@ src/
 │   └── renderer.ts          # 字符矩阵/帧指令 → 离屏 canvas → PNG dataURL 并缓存
 ├── assets/bg/               # 战斗场景背景（256×448 无损 WebP，由 scripts/build_battle_bg.py 生成）
 ├── audio/sfx.ts             # WebAudio 合成音效与 BGM
+├── utils/download.ts        # 文本/JSON 下载（诊断与存档导出）
 ├── components/              # 通用 UI：Sprite/Icon/Btn/Bar/Modal/TopBar/BottomNav/卡片/奖励列表
-│   └── BattleFx.tsx         # 技能特效层：图标→形态（melee/ranged/blast/support）、属性专属粒子与动画节点渲染
+│   ├── BattleFx.tsx         # 技能特效层：图标→形态（melee/ranged/blast/support）、属性专属粒子与动画节点渲染
+│   └── ErrorBoundary.tsx    # 渲染崩溃兜底页（crash-screen：刷新 / 导出诊断 / 导出存档 / 重置存档）
 ├── screens/                 # 5 个主界面 + BattleScreen（战斗演出）
-└── modals/                  # 弹窗：引导、设置、商店、任务（三页签）、图鉴（含里程碑）、编队、召唤、扫荡、升星（狗粮筛选）、灵兽详情（含符文方案）、符文详情、图鉴详情 + ModalHost 宿主
+└── modals/                  # 弹窗：引导、设置（含存档与诊断）、商店、任务（三页签）、图鉴（含里程碑）、编队、召唤、扫荡、升星（狗粮筛选）、灵兽详情（含符文方案）、符文详情、图鉴详情 + ModalHost 宿主
 ```
+
+工程脚本与配置：`scripts/check-budget.mjs` + `budget.json`（体积预算）、`scripts/e2e-common.mjs` / `e2e.mjs` / `e2e-offline.mjs`（Playwright 回归与离线验收）、`vite.config.ts` 中的 `swManifestPlugin`（生成 SW 预缓存清单）、`.github/workflows/ci.yml`（CI）。
 
 ### 关键设计
 
@@ -151,19 +173,26 @@ src/
 - **移动端适配**：竖屏布局，容器最大宽 480px、高度 `100dvh`，360×640 窄屏无横向溢出；安全区与底部导航固定。
 - **按需加载**：`App.tsx` 对 6 个屏幕与 `ModalHost` 使用 `React.lazy` + `Suspense`（回退 `data-testid="screen-loading"`），`vite.config.ts` 用 Rolldown `codeSplitting.groups` 把 React/Zustand 拆为 `vendor`；首屏只同步加载 Onboarding / TopBar / BottomNav / Toast / Confirm。
 - **可访问性**：`a11y.css` 处理 `prefers-reduced-motion`（压缩动画时长、不隐藏 `.fx-layer` 以免影响战斗事件等待）、`:focus-visible` 2px 焦点环、`prefers-contrast: more` 对比度提升；`index.html` 提供 `<noscript>` 提示。
-- **存档兼容**：`persist` 的 `merge` 逐字段合并（设置、统计、每日 `counters/claimed`、成就、图鉴里程碑、符文方案），旧存档缺失字段自动补默认值。
+- **存档兼容**：`persist` 走 `src/game/save/` 的 `SaveStorage`（`load/save/clear`，接口已预留 `sync` 供 P2 云存档），版本号为 `CURRENT_SAVE_VERSION`，迁移链 `MIGRATIONS[n]` 负责 n→n+1；`merge` 逐字段合并并为旧存档补齐默认值（设置、统计、每日 `counters/claimed`、成就、图鉴里程碑、符文方案），同时修复不变量（队伍只保留存在的灵兽且最多 4 人、悬空符文主人置空）。低版本迁移前自动备份到 `starbond-save-v1-backup`；损坏存档备份后从初始状态重开并 toast 提示；高版本存档（降级运行）备份并锁定写入、提示更新。设置页可导出 / 导入 `starbond-save` 格式 JSON（导入前自动备份当前存档，版本更高时拒绝导入）。
+- **埋点与诊断**：`src/game/telemetry.ts` 记录 13 个漏斗事件（`session_start / onboard / onboarding_step / tutorial_done / battle_start / battle_win / battle_control_toggle / summon_first / stage_1_4 / dungeon_1 / starup_first / rune_equip_first / d1_return`），统一字段 `ts / saveVersion / contentVersion / buildHash / sessionId`，不记昵称；事件存 `starbond-telemetry-v1`（环形 500 条），错误存 `starbond-errlog`（环形 30 条、单条 ≤2 KB），会话信息存 `starbond-session-v1`；所有写入失败（隐私模式 / 配额）静默忽略。构建期 `define` 注入 `__APP_VERSION__ / __CONTENT_VERSION__（内容改版手动 +1）/ __BUILD_HASH__`。
+- **体积预算**：`budget.json` 定义首屏 JS（gzip ≤125 KB）、首屏 JS+CSS（≤155 KB）、全部 JS（≤180 KB）、CSS（≤32 KB）、最大懒加载 chunk（≤60 KB）与图片 / `sprites.json` / woff2 的 raw 上限；`scripts/check-budget.mjs` 解析 `dist/index.html` 的入口与 `modulepreload` 计算首屏体积，W1 阶段 `enforce: false` 仅告警，`--strict` 或改为 true 后超限即失败。
+- **离线能力**：`sw.js` 读取 `sw-manifest.json` 预缓存全部 hashed 资源，缓存名绑定构建版本，激活时清理旧缓存；`caches.match` 使用 `ignoreVary: true` 以兼容带 `Vary: Origin` 的静态服务（否则 `crossorigin` 模块脚本会全部 miss）；原生壳（`window.Capacitor`）内跳过 SW 注册。
 - **调试句柄**：`window.__starbond = { game: useGame, ui: useUi }`，供自动化测试读写存档状态。
 
 ---
 
-## 四、测试
+## 四、测试与质量门禁
 
 | 命令 | 覆盖内容 |
 | --- | --- |
-| `npm test` | 66 项单元测试，8 个文件：战斗引擎（ATB、伤害、状态、反击、暴走、多波次、技能冷却与跨波次保留、自动战斗策略加权、伤害/治疗/承伤统计）、符文（强化、套装、配装评分）、召唤（概率、保底、十连）、成长（体力、经验曲线、升星条件）、内容完整性（25 灵兽、5 章 20 关、15 层秘境、技能与掉落合法性、平衡冒烟）、系统（每日计数与跨日重置、每日/成就/图鉴里程碑领取、符文方案保存/应用/删除/升星清理）、帧动画（25 只 × 待机/攻击/受击的尺寸与调色板、专属攻击关键帧唯一性与可见性、补丁叠加规则、首尾归位）、数值平衡观测（各阶段队伍对各关卡与秘境层的胜率与回合数） |
-| `npm run e2e` | Playwright 20 步真实浏览器回归：引导创建角色 → 冒险进战斗（校验扣体力与待机帧循环/呼吸动画）→ 手动选技能选目标（校验攻击/受击帧触发与自动复位）→ 自动托管并结算（校验通关记录、星级、再次挑战）→ 扫荡 ×3 → 符文秘境解锁与通关 → 第 4 章解锁提示与秘境 11~15 层 → 十连保底与保底进度 → 灵兽详情用灵露与一键配装 → 满级升星与素材消耗守恒（校验狗粮筛选）→ 符文方案保存/应用/删除 → 符文强化装备卸下 → 任务/每日/成就页签与一键领取 → 商店购买 → 图鉴里程碑领取与设置（动态 `/25`）→ 编队切换 → 刷新后存档保留 → 360×640 无横向溢出 → 重置存档 → 运行期零 JS 报错 |
+| `npm test` | 93 项单元测试，10 个文件：战斗引擎（ATB、伤害、状态、反击、暴走、多波次、技能冷却与跨波次保留、自动战斗策略加权、伤害/治疗/承伤统计）、符文（强化、套装、配装评分）、召唤（概率、保底、十连）、成长（体力、经验曲线、升星条件）、内容完整性（25 灵兽、5 章 20 关、15 层秘境、技能与掉落合法性、平衡冒烟）、系统（每日计数与跨日重置、每日/成就/图鉴里程碑领取、符文方案保存/应用/删除/升星清理）、帧动画（25 只 × 待机/攻击/受击的尺寸与调色板、专属攻击关键帧唯一性与可见性、补丁叠加规则、首尾归位）、数值平衡观测（各阶段队伍对各关卡与秘境层的胜率与回合数）、**存档迁移**（19 项：版本链顺序、缺版本按 0 处理、幂等、高版本/损坏/结构非法、低版本迁移前备份、高版本写锁、导出导入往返与错误分类、`mergePersisted` 不变量）、**埋点与诊断**（8 项：统一字段与过滤、环形上限、`trackOnce`、错误日志截断、首启/次日回访、诊断导出不含昵称且不动存档） |
+| `npm run budget` | 体积预算检查（首屏 JS/JS+CSS、全部 JS、CSS、最大懒加载 chunk、单图与图片总量、`sprites.json`、woff2 总量），W1 为 warn 模式 |
+| `npm run e2e` | Playwright 22 步真实浏览器回归：引导创建角色 → 冒险进战斗（校验扣体力与待机帧循环/呼吸动画）→ 手动选技能选目标（校验攻击/受击帧触发与自动复位）→ 自动托管并结算（校验通关记录、星级、再次挑战）→ 扫荡 ×3 → 符文秘境解锁与通关 → 第 4 章解锁提示与秘境 11~15 层 → 十连保底与保底进度 → 灵兽详情用灵露与一键配装 → 满级升星与素材消耗守恒（校验狗粮筛选）→ 符文方案保存/应用/删除 → 符文强化装备卸下 → 任务/每日/成就页签与一键领取 → 商店购买 → 图鉴里程碑领取与设置（动态 `/25`、版本号显示）→ 编队切换 → **导出诊断 / 导出存档 / 导入存档还原与拒绝高版本存档** → 刷新后存档保留 → 360×640 无横向溢出 → **埋点漏斗顺序、统一字段、无昵称与错误日志为空** → 重置存档 → 运行期零 JS 报错 |
+| `npm run e2e:offline` | 离线验收 7 步：SW 激活并预缓存清单全部资源（缓存名绑定构建版本）→ 断网后刷新从缓存进入且存档保留 → 离线遍历 5 个页签 → 离线进入 1-1 自动托管通关 → 离线打开任务 / 商店 / 设置弹窗 → 无应用级 JS 报错 |
+| `npm run verify` | `typecheck → test → build → budget` |
+| `npm run verify:all` | `verify → e2e → e2e:offline` |
 
-E2E 脚本会自动拉起 `vite preview`（端口 4173），按 `chrome → msedge` 通道回退查找本机浏览器，失败时截图到 `preview/e2e/FAIL-*.png`。
+E2E 脚本（`scripts/e2e.mjs` / `scripts/e2e-offline.mjs` 复用 `scripts/e2e-common.mjs`）会自动拉起 `vite preview`（端口 4173），并校验 4173 实际提供的页面与当前 `dist` 资源指纹一致（避免复用旧构建的预览进程测到旧产物）；等待一律用轮询（`waitForSelector` / `waitForFunction` / toast 轮询）替代固定 sleep；失败时截图到 `preview/e2e/FAIL-*.png`（离线为 `OFFLINE-FAIL-*.png`）。CI（`CI=1`）下只用 Playwright 自带 Chromium，本地依次尝试 自带 → 系统 Chrome → 系统 Edge（可用 `E2E_CHANNEL` 指定通道，`E2E_URL` 指向外部地址）。GitHub Actions 见 `.github/workflows/ci.yml`。
 
 ---
 
@@ -184,7 +213,7 @@ python scripts/build_battle_bg.py  # 把 art-source/backgrounds/*.png 处理为 
 
 ## 六、部署
 
-- **静态托管 / PWA**：`npm run build` 后上传 `dist/` 全部内容即可；`manifest.webmanifest` 与 `sw.js` 使用相对路径，支持部署在子目录。
+- **静态托管 / PWA**：`npm run build` 后上传 `dist/` 全部内容即可（含构建生成的 `sw-manifest.json`）；`manifest.webmanifest`、`sw.js` 与预缓存清单均使用相对路径，支持部署在子目录。每次发版构建哈希会自动变化，SW 据此更新缓存；内容/数值改版时请手动把 `vite.config.ts` 的 `CONTENT_VERSION` +1（会写入埋点与诊断，便于按内容版本对比漏斗）。
 - **打包成 App**：用 Capacitor 或任意 WebView 壳加载 `dist/index.html`，已在竖屏与窄屏下验证布局。
 - **小程序**：作为 WebView 页面嵌入小程序（`web-view` 组件指向托管地址），或将 `src/game` 逻辑层直接复用到小程序原生渲染层——逻辑层不依赖任何浏览器 API，仅渲染层需要重写。
 
@@ -194,5 +223,5 @@ python scripts/build_battle_bg.py  # 把 art-source/backgrounds/*.png 处理为 
 
 - 在现有帧管线之上继续提升美术：可把高星灵兽的专属攻击补丁扩成多张关键帧（`frames.ts` 已支持任意帧数），或改用 48×48 多帧立绘并保持 `sprites.json` 的 `anims` 结构不变；当前 25 只灵兽的静态立绘仍是 16~20px 占位像素画。
 - 增加更多灵兽、套装与章节：灵兽在 `src/data/species.ts`（并补 `scripts/build_sprites.py` 立绘）、关卡在 `src/data/stages.ts`，新增无需改引擎；任务/每日/成就/里程碑分别在 `src/data/missions.ts`、`daily.ts`、`achievements.ts`、`collection.ts`。
-- 接入后端：当前存档在 localStorage，可把 `useGame` 的持久化层替换为云存档接口。
+- 接入后端：当前存档在 localStorage，`src/game/save/` 已抽象出 `SaveStorage`（含预留的 `sync`）与 `SaveEnvelope / SaveMeta`，可在此之上接入云存档；埋点目前仅本地环形缓存 + 手动导出诊断 JSON，后续可加批量上报。
 - 增加公会、竞技场 PVP、符文重铸等长线玩法，可复用现有引擎与 `simulate.ts` 做数值验证。

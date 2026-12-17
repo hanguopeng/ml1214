@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import type {
   BattleMode,
   BattleResultInfo,
@@ -66,6 +66,18 @@ import {
 } from './progression';
 import { buildAllyUnits, buildEnemyWaves } from './battle/units';
 import { simulateBattle } from './battle/simulate';
+import { clockNow } from './clock';
+import {
+  CURRENT_SAVE_VERSION,
+  SAVE_KEY,
+  allowSaveWrites,
+  backupCurrentSave,
+  createSaveStorage,
+  exportSave,
+  importSave,
+  migrateForPersist,
+} from './save';
+import { msSinceFirstSeen, track, trackOnce } from './telemetry';
 
 export interface GameData {
   version: number;
@@ -191,7 +203,7 @@ function starterRune(
   return rune;
 }
 
-export function createInitialState(now = Date.now()): GameData {
+export function createInitialState(now = clockNow()): GameData {
   const rng = mulberry32(20261215);
   const carry: Monster = {
     id: uid('m'),
@@ -386,6 +398,10 @@ export interface GameStore extends GameData {
   }) => RewardSummary | null;
   sweep: (mode: BattleMode, id: string, runs: number) => SweepOutcome;
   resetSave: () => void;
+  /** 导出存档为 JSON 文本（starbond-save 格式） */
+  exportSaveData: () => string;
+  /** 从导出的 JSON 文本导入存档：先备份当前档，高版本拒绝且不覆盖 */
+  importSaveData: (text: string) => { ok: true } | { ok: false; error: 'parse' | 'version' | 'invalid' };
 }
 
 /** 把一次胜利的奖励应用到数据草稿（供单场结算与连续扫荡共用） */
@@ -475,6 +491,58 @@ function applyWinToDraft(
   return summarizeRewards(rolled, expRes.levelUps, pExp.levelsGained, stars, fodders);
 }
 
+/**
+ * 把持久化数据与当前初始档合并：只做默认值补齐与不变量修复；
+ * 跨版本结构转换在 save/migrations.ts 的迁移链里完成。
+ */
+export function mergePersisted(persisted: unknown, current: GameData): GameData {
+  const p = (persisted && typeof persisted === 'object' ? persisted : {}) as Partial<GameData>;
+  const arr = <T,>(v: unknown, fallback: T[]): T[] => (Array.isArray(v) ? (v as T[]) : fallback);
+  const obj = <T extends object>(v: unknown, fallback: T): T =>
+    v && typeof v === 'object' && !Array.isArray(v) ? (v as T) : fallback;
+  const merged: GameData = {
+    version: typeof p.version === 'number' ? p.version : current.version,
+    onboarded: typeof p.onboarded === 'boolean' ? p.onboarded : current.onboarded,
+    player: { ...current.player, ...obj(p.player, {}) },
+    resources: { ...current.resources, ...obj(p.resources, {}) },
+    items: { ...current.items, ...obj(p.items, {}) },
+    monsters: arr(p.monsters, current.monsters),
+    team: arr(p.team, current.team).filter((id): id is string => typeof id === 'string'),
+    runes: arr(p.runes, current.runes),
+    discovered: arr(p.discovered, current.discovered),
+    summonPity: typeof p.summonPity === 'number' ? p.summonPity : current.summonPity,
+    stats: {
+      ...emptyStats(),
+      ...obj(p.stats, {}),
+      stageClears: { ...(p.stats?.stageClears ?? {}) },
+      dungeonClears: { ...(p.stats?.dungeonClears ?? {}) },
+    },
+    missionsClaimed: arr(p.missionsClaimed, current.missionsClaimed),
+    achievementsClaimed: arr(p.achievementsClaimed, current.achievementsClaimed),
+    collectionClaimed: arr(p.collectionClaimed, current.collectionClaimed),
+    runePresets: obj(p.runePresets, current.runePresets),
+    stageStars: obj(p.stageStars, current.stageStars),
+    clearedStages: arr(p.clearedStages, current.clearedStages),
+    clearedDungeonFloors: arr(p.clearedDungeonFloors, current.clearedDungeonFloors),
+    settings: { ...current.settings, ...obj(p.settings, {}) },
+    staminaTs: typeof p.staminaTs === 'number' ? p.staminaTs : current.staminaTs,
+    daily: {
+      ...current.daily,
+      ...obj(p.daily, {}),
+      counters: { ...current.daily.counters, ...(p.daily?.counters ?? {}) },
+      claimed: arr(p.daily?.claimed, current.daily.claimed),
+    },
+    lastSeen: typeof p.lastSeen === 'number' ? p.lastSeen : current.lastSeen,
+  };
+  // 不变量修复：队伍只能引用已存在的灵兽且最多 4 人；符文主人不存在时卸下
+  const monsterIds = new Set(merged.monsters.filter((m) => m && typeof m.id === 'string').map((m) => m.id));
+  merged.team = merged.team.filter((id) => monsterIds.has(id)).slice(0, 4);
+  merged.runes = merged.runes.map((r) =>
+    r && r.equippedBy && !monsterIds.has(r.equippedBy) ? { ...r, equippedBy: null } : r
+  );
+  return merged;
+}
+
 export const useGame = create<GameStore>()(
   persist(
     (set, get) => ({
@@ -484,9 +552,10 @@ export const useGame = create<GameStore>()(
         get().tickStamina();
         const clean = name.trim().slice(0, 12) || '星契师';
         set({ onboarded: true, player: { ...get().player, name: clean } });
+        track('onboard');
       },
 
-      tickStamina: (now = Date.now()) => {
+      tickStamina: (now = clockNow()) => {
         const s = get();
         const { stamina, ts } = computeStaminaRegen(
           s.resources.stamina,
@@ -513,7 +582,7 @@ export const useGame = create<GameStore>()(
         const s = get();
         if (s.resources.stamina < amount) return false;
         const wasFull = s.resources.stamina >= maxStamina(s.player.level);
-        const now = Date.now();
+        const now = clockNow();
         set({
           resources: { ...s.resources, stamina: s.resources.stamina - amount },
           staminaTs: wasFull ? now : s.staminaTs,
@@ -529,7 +598,7 @@ export const useGame = create<GameStore>()(
         const gemCost = count === 1 ? 100 : 1000;
         let useScrolls = s.resources.scrolls >= scrollCost;
         if (!useScrolls && s.resources.gems < gemCost) return null;
-        const now = Date.now();
+        const now = clockNow();
         const rng = mulberry32((now ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
         const out = performGacha(count, s.summonPity, s.discovered, rng, now);
         const resources: Resources = useScrolls
@@ -558,6 +627,10 @@ export const useGame = create<GameStore>()(
           daily,
           lastSeen: now,
         });
+        if (s.stats.totalSummons === 0) {
+          const bestRarity = out.results.reduce((m, r) => Math.max(m, r.rarity), 0);
+          track('summon_first', { count, bestRarity, pity: out.pityAfter });
+        }
         return out.results;
       },
 
@@ -655,6 +728,9 @@ export const useGame = create<GameStore>()(
             maxStar: Math.max(s.stats.maxStar, newStar),
           },
         });
+        if (s.stats.starUps === 0) {
+          trackOnce('starup_first', { star: newStar, elapsedMs: msSinceFirstSeen() });
+        }
         return newStar;
       },
 
@@ -689,6 +765,7 @@ export const useGame = create<GameStore>()(
           return r;
         });
         set({ monsters, runes });
+        trackOnce('rune_equip_first', { slot, grade: rune.grade });
         return true;
       },
 
@@ -729,7 +806,7 @@ export const useGame = create<GameStore>()(
         const s = get();
         const rune = s.runes.find((r) => r.id === runeId);
         if (!rune || rune.level >= 15) return null;
-        const now = Date.now();
+        const now = clockNow();
         const rng = mulberry32((now ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
         const dailyBase = freshDaily(s.daily, now);
         if (mode === 'one') {
@@ -864,7 +941,7 @@ export const useGame = create<GameStore>()(
         set({
           runePresets: {
             ...s.runePresets,
-            [monsterId]: { ...cur, [slot]: { runes, savedAt: Date.now() } },
+            [monsterId]: { ...cur, [slot]: { runes, savedAt: clockNow() } },
           },
         });
         return true;
@@ -974,10 +1051,21 @@ export const useGame = create<GameStore>()(
         get().tickStamina();
         const s = get();
         const draft = cloneData(s);
-        const now = Date.now();
+        const now = clockNow();
         const rng = mulberry32((now ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
+        const firstClear =
+          mode === 'story' ? !s.clearedStages.includes(id) : !s.clearedDungeonFloors.includes(Number(id));
         const summary = applyWinToDraft(draft, mode, id, survivors, teamIds, rng, now);
         set({ ...draft });
+        track('battle_win', {
+          mode,
+          id,
+          firstClear: firstClear ? 1 : 0,
+          stars: summary.stars,
+          survivors,
+        });
+        if (firstClear && mode === 'story' && id === '1-4') track('stage_1_4', { stars: summary.stars });
+        if (firstClear && mode === 'dungeon' && Number(id) === 1) track('dungeon_1', { stars: summary.stars });
         return summary;
       },
 
@@ -992,7 +1080,7 @@ export const useGame = create<GameStore>()(
         }
         if (s.team.length === 0) return { summary: null, wins: 0, attempts: 0, reason: 'team' };
         const draft = cloneData(s);
-        const now = Date.now();
+        const now = clockNow();
         const rng = mulberry32((now ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
         const stage: StageDef | undefined = mode === 'story' ? STAGE_MAP[id] : undefined;
         const floor: DungeonFloorDef | undefined = mode === 'dungeon' ? DUNGEON_MAP[Number(id)] : undefined;
@@ -1043,39 +1131,32 @@ export const useGame = create<GameStore>()(
       },
 
       resetSave: () => {
+        allowSaveWrites();
         set({ ...createInitialState() });
+      },
+
+      exportSaveData: () => {
+        const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
+        return exportSave(pickData(get()) as unknown as Record<string, unknown>, appVersion, clockNow());
+      },
+
+      importSaveData: (text) => {
+        const res = importSave(text);
+        if (!res.ok) return res;
+        backupCurrentSave();
+        const next = mergePersisted(res.state, createInitialState());
+        allowSaveWrites();
+        set({ ...next });
+        return { ok: true };
       },
     }),
     {
-      name: 'starbond-save-v1',
-      version: 1,
+      name: SAVE_KEY,
+      version: CURRENT_SAVE_VERSION,
+      storage: createJSONStorage(() => createSaveStorage()),
       partialize: (state) => pickData(state),
-      merge: (persisted, current) => {
-        const p = (persisted ?? {}) as Partial<GameData>;
-        return {
-          ...current,
-          ...p,
-          player: { ...current.player, ...(p.player ?? {}) },
-          resources: { ...current.resources, ...(p.resources ?? {}) },
-          items: { ...current.items, ...(p.items ?? {}) },
-          settings: { ...current.settings, ...(p.settings ?? {}) },
-          stats: {
-            ...emptyStats(),
-            ...(p.stats ?? {}),
-            stageClears: { ...(p.stats?.stageClears ?? {}) },
-            dungeonClears: { ...(p.stats?.dungeonClears ?? {}) },
-          },
-          daily: {
-            ...current.daily,
-            ...(p.daily ?? {}),
-            counters: { ...current.daily.counters, ...(p.daily?.counters ?? {}) },
-            claimed: [...(p.daily?.claimed ?? current.daily.claimed)],
-          },
-          achievementsClaimed: [...(p.achievementsClaimed ?? current.achievementsClaimed)],
-          collectionClaimed: [...(p.collectionClaimed ?? current.collectionClaimed)],
-          runePresets: p.runePresets ?? current.runePresets,
-        };
-      },
+      migrate: (persisted, version) => migrateForPersist(persisted, version) as unknown as GameStore,
+      merge: (persisted, current) => ({ ...current, ...mergePersisted(persisted, current) }),
       onRehydrateStorage: () => (state) => {
         if (!state) return;
         state.tickStamina();

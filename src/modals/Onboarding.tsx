@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Btn, Icon, Sprite } from '../components/ui';
 import { useGame } from '../game/store';
 import { playSfx } from '../audio/sfx';
+import { clockNow } from '../game/clock';
+import { track } from '../game/telemetry';
 
 const FEATS: { icon: 'paw' | 'up' | 'rune' | 'sword'; text: string }[] = [
   { icon: 'paw', text: '19 只 Q 版像素灵兽，5 大属性互相克制' },
@@ -13,10 +15,16 @@ const FEATS: { icon: 'paw' | 'up' | 'rune' | 'sword'; text: string }[] = [
 export function Onboarding() {
   const [name, setName] = useState('星契师');
   const [busy, setBusy] = useState(false);
+  const mountedAt = useRef(clockNow());
+
+  useEffect(() => {
+    track('onboarding_step', { step: 'view' });
+  }, []);
 
   const start = () => {
     if (busy) return;
     setBusy(true);
+    track('onboarding_step', { step: 'submit', ms: Math.max(0, clockNow() - mountedAt.current) });
     playSfx('starup');
     useGame.getState().completeOnboarding(name);
     playSfx('confirm');
