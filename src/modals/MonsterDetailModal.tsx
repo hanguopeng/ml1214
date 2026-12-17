@@ -1,0 +1,416 @@
+import type { CSSProperties } from 'react';
+import { Bar, Btn, ElementBadge, Icon, Modal, Sprite, Stars, Tag, elementVars } from '../components/ui';
+import { runeMainShort, runeVars } from '../components/RuneCard';
+import { useGame, monsterStats } from '../game/store';
+import { useUi } from '../game/uiStore';
+import { getSpecies } from '../data/species';
+import { RUNE_SETS, SLOT_NAMES } from '../data/runes';
+import { ELEMENTS, POTION_EXP, POTION_META, ROLES, formatNum } from '../game/constants';
+import { maxLevelOf, runesOfMonster } from '../game/stats';
+import { unitExpProgress } from '../game/progression';
+import { playSfx } from '../audio/sfx';
+import type { PresetSlot } from '../game/types';
+
+/** 配装方案保存时间：MM-DD HH:mm */
+function formatPresetTime(ts: number): string {
+  const d = new Date(ts);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+const PRESET_SLOTS: { slot: PresetSlot; label: string }[] = [
+  { slot: 'a', label: 'A' },
+  { slot: 'b', label: 'B' },
+];
+
+export function MonsterDetailModal() {
+  const id = useUi((s) => s.monsterDetailId);
+  const close = useUi((s) => s.closeMonster);
+  const openRune = useUi((s) => s.openRune);
+  const openStarUp = useUi((s) => s.openStarUp);
+  const toast = useUi((s) => s.toast);
+
+  const monsters = useGame((s) => s.monsters);
+  const team = useGame((s) => s.team);
+  const runes = useGame((s) => s.runes);
+  const items = useGame((s) => s.items);
+  const runePresets = useGame((s) => s.runePresets);
+
+  const monster = monsters.find((m) => m.id === id);
+  if (!monster) return null;
+
+  const sp = getSpecies(monster.speciesId);
+  const el = ELEMENTS[sp.element];
+  const stats = monsterStats({ runes }, monster);
+  const maxLv = maxLevelOf(monster.star);
+  const isMaxLv = monster.level >= maxLv;
+  const exp = unitExpProgress(monster);
+  const inTeam = team.includes(monster.id);
+  const equippedRunes = runesOfMonster(monster, runes);
+
+  const toggleLock = () => {
+    useGame.getState().toggleLock(monster.id);
+    playSfx('click');
+    toast(monster.locked ? '已解除锁定' : '已锁定（不会被自动出售或作为素材）', 'info');
+  };
+
+  const toggleTeam = () => {
+    if (inTeam) {
+      useGame.getState().setTeam(team.filter((x) => x !== monster.id));
+      playSfx('cancel');
+      toast(`${sp.name} 已下阵`, 'info');
+    } else {
+      if (team.length >= 4) {
+        playSfx('error');
+        toast('队伍已满（最多 4 只），请先下阵其他灵兽', 'error');
+        return;
+      }
+      useGame.getState().setTeam([...team, monster.id]);
+      playSfx('confirm');
+      toast(`${sp.name} 已上阵`, 'success');
+    }
+  };
+
+  const quickEquip = () => {
+    const n = useGame.getState().quickEquip(monster.id);
+    playSfx('upgrade');
+    toast(n > 0 ? `已为 ${sp.name} 自动装备 ${n} 件符文` : '背包里没有适合它的闲置符文', n > 0 ? 'success' : 'info');
+  };
+
+  const usePotion = (size: 'small' | 'medium' | 'large') => {
+    const meta = POTION_META[size];
+    const res = useGame.getState().usePotion(monster.id, size);
+    if (!res) {
+      playSfx('error');
+      toast(isMaxLv ? '已达当前星级等级上限，请先升星' : `${meta.name}不足`, 'error');
+      return;
+    }
+    playSfx(res.levelsGained > 0 ? 'upgrade' : 'confirm');
+    toast(
+      res.levelsGained > 0
+        ? `使用${meta.name}：Lv.${res.from} → Lv.${res.to}（+${res.levelsGained} 级）`
+        : `使用${meta.name}：获得 ${POTION_EXP[size]} 经验`,
+      'success'
+    );
+  };
+
+  const monsterPresets = runePresets[monster.id];
+
+  const savePreset = (slot: PresetSlot, label: string) => {
+    const ok = useGame.getState().saveRunePreset(monster.id, slot);
+    if (!ok) {
+      playSfx('error');
+      toast('当前没有可保存的装备', 'error');
+      return;
+    }
+    const saved = useGame.getState().runePresets[monster.id]?.[slot];
+    const n = saved ? Object.keys(saved.runes).length : 0;
+    playSfx('confirm');
+    toast(`已保存方案 ${label}（${n} 件）`, 'success');
+  };
+
+  const applyPreset = (slot: PresetSlot, label: string) => {
+    const n = useGame.getState().applyRunePreset(monster.id, slot);
+    if (n <= 0) {
+      playSfx('error');
+      toast('方案已失效或为空', 'error');
+      return;
+    }
+    playSfx('upgrade');
+    toast(`已应用方案 ${label}（${n} 件）`, 'success');
+  };
+
+  const deletePreset = (slot: PresetSlot, label: string) => {
+    const ok = useGame.getState().deleteRunePreset(monster.id, slot);
+    if (!ok) {
+      playSfx('error');
+      toast('方案已失效或为空', 'error');
+      return;
+    }
+    playSfx('cancel');
+    toast(`已删除方案 ${label}`, 'info');
+  };
+
+  const statCells: [string, string][] = [
+    ['生命', formatNum(stats.hp)],
+    ['攻击', formatNum(stats.atk)],
+    ['防御', formatNum(stats.def)],
+    ['速度', String(stats.spd)],
+    ['暴击率', `${Number(stats.critRate.toFixed(1))}%`],
+    ['暴击伤害', `${Number(stats.critDmg.toFixed(1))}%`],
+    ['效果命中', `${Number(stats.acc.toFixed(1))}%`],
+    ['效果抵抗', `${Number(stats.res.toFixed(1))}%`],
+  ];
+  if (stats.lifesteal > 0) statCells.push(['吸血', `${(stats.lifesteal * 100).toFixed(0)}%`]);
+  if (stats.violentChance > 0) statCells.push(['暴走概率', `${(stats.violentChance * 100).toFixed(0)}%`]);
+  if (stats.counterChance > 0) statCells.push(['反击概率', `${(stats.counterChance * 100).toFixed(0)}%`]);
+
+  return (
+    <Modal
+      title={`${sp.name}「${sp.title}」`}
+      onClose={close}
+      testId="monster-modal"
+      headExtra={
+        <button type="button" className="x-btn" title={monster.locked ? '解除锁定' : '锁定'} onClick={toggleLock} data-testid="monster-lock">
+          <Icon name={monster.locked ? 'lock' : 'unlock'} size={16} />
+        </button>
+      }
+      footer={
+        <>
+          <Btn variant="blue" grow size="sm" sfx={null} testId="monster-quick-equip" onClick={quickEquip}>
+            <Icon name="auto" size={14} /> 一键配装
+          </Btn>
+          <Btn variant="secondary" grow size="sm" sfx="click" testId="monster-starup" onClick={() => openStarUp(monster.id)}>
+            <Icon name="up" size={14} /> 升星
+          </Btn>
+          <Btn variant={inTeam ? 'ghost' : 'green'} grow size="sm" sfx={null} testId="monster-team-toggle" onClick={toggleTeam}>
+            <Icon name={inTeam ? 'down' : 'up'} size={14} /> {inTeam ? '下阵' : '上阵'}
+          </Btn>
+        </>
+      }
+    >
+      {/* 头部 */}
+      <div className="detail-hero mb8" style={elementVars(sp.element, 0.75) as CSSProperties}>
+        <div className="detail-art">
+          <div className="da-el">
+            <ElementBadge element={sp.element} size="lg" />
+          </div>
+          <Sprite speciesId={monster.speciesId} scale={6} size={94} anim="idle" />
+        </div>
+        <div className="detail-info">
+          <div className="detail-name">
+            {sp.name}
+            <small>「{sp.title}」</small>
+          </div>
+          <Stars count={monster.star} max={6} size="lg" />
+          <div className="row wrap gap4 mt4">
+            <Tag color="dark">{el.name}属性</Tag>
+            <Tag color="dark">{ROLES[sp.role].name}型</Tag>
+            {inTeam && <Tag color="gold">出战中</Tag>}
+            {sp.isFodder && <Tag color="green">升星素材</Tag>}
+            {monster.locked && <Tag color="blue">已锁定</Tag>}
+          </div>
+          <div className="row gap6 mt6">
+            <Icon name="sword" size={14} />
+            <span className="fs11 t-muted">战力</span>
+            <span className="t-gold bold">{formatNum(stats.power)}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* 等级 */}
+      <div className="panel tight dark mb8">
+        <div className="row between mb4">
+          <span className="fs12">
+            Lv.<span className="t-gold bold">{monster.level}</span>
+            <span className="t-dim"> / {maxLv}</span>
+            {isMaxLv && <Tag color="gold" className="mt4">已满级</Tag>}
+          </span>
+          <span className="fs11 t-muted">{exp.isMax ? '可升星' : `经验 ${monster.exp}/${exp.need}`}</span>
+        </div>
+        <Bar kind="exp" value={exp.isMax ? 1 : monster.exp} max={exp.isMax ? 1 : exp.need} />
+        {isMaxLv && monster.star < 6 && (
+          <div className="fs11 t-gold mt6">
+            已达到 {monster.star}★ 等级上限，前往「升星」突破到 {monster.star + 1}★（需要 {monster.star + 1} 只同星级素材）
+          </div>
+        )}
+      </div>
+
+      {/* 灵露 */}
+      <div className="fs12 t-gold mb6">使用灵露升级</div>
+      <div className="potion-row mb8">
+        {(['small', 'medium', 'large'] as const).map((size) => {
+          const meta = POTION_META[size];
+          const count = items[meta.key as keyof typeof items];
+          return (
+            <button
+              key={size}
+              type="button"
+              className="potion-btn"
+              disabled={count <= 0 || isMaxLv}
+              data-testid={`potion-${size}`}
+              onClick={() => usePotion(size)}
+            >
+              <Icon name="potion" size={22} />
+              <span style={{ color: meta.color }}>{meta.name}</span>
+              <span className="pb-exp">+{POTION_EXP[size]} EXP</span>
+              <span className="pb-count">持有 {count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 属性 */}
+      <div className="fs12 t-gold mb6">属性面板</div>
+      <div className="stat-grid mb8">
+        {statCells.map(([k, v]) => (
+          <div key={k} className="stat-cell">
+            <span className="k">{k}</span>
+            <span className="v">{v}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* 队长技 */}
+      {sp.leader && (
+        <div className="panel tight dark mb8">
+          <div className="row gap6">
+            <Icon name="crown" size={16} />
+            <span className="fs12 t-gold">队长技</span>
+            <Tag color="purple">队伍第一位生效</Tag>
+          </div>
+          <div className="fs12 mt4">{sp.leader.desc}</div>
+        </div>
+      )}
+
+      {/* 符文 */}
+      <div className="row between mb6">
+        <span className="fs12 t-gold">符文（{equippedRunes.length}/6）</span>
+        {stats.activeSets.length > 0 && (
+          <span className="row gap4 wrap">
+            {stats.activeSets.map((as) => (
+              <Tag key={as.setId} color="gold">
+                {RUNE_SETS[as.setId].name} {as.count}件
+              </Tag>
+            ))}
+          </span>
+        )}
+      </div>
+      <div className="rune-slots mb8">
+        {[1, 2, 3, 4, 5, 6].map((slot) => {
+          const rid = monster.runes[slot];
+          const rune = rid ? runes.find((r) => r.id === rid) : undefined;
+          if (!rune) {
+            return (
+              <div
+                key={slot}
+                className="rune-slot-box"
+                onClick={() => {
+                  playSfx('click');
+                  toast('点击下方「一键配装」可自动装备最优符文，或从符文背包中选择符文装备', 'info');
+                }}
+              >
+                <span className="slot-label">{slot}·{SLOT_NAMES[slot]}</span>
+                <Icon name="plus" size={18} />
+                <span>空槽位</span>
+              </div>
+            );
+          }
+          const set = RUNE_SETS[rune.setId];
+          return (
+            <div
+              key={slot}
+              className="rune-slot-box filled"
+              style={runeVars(rune) as CSSProperties}
+              data-testid={`monster-rune-slot-${slot}`}
+              onClick={() => {
+                playSfx('click');
+                openRune(rune.id);
+              }}
+            >
+              <span className="slot-label">{slot}·{SLOT_NAMES[slot]}</span>
+              <div className="rune-icon" style={{ width: 30, height: 30 }}>
+                <Icon name={set.icon} size={22} />
+              </div>
+              <span className="fs10" style={{ color: set.color, lineHeight: 1.2 }}>{set.name} +{rune.level}</span>
+              <span className="fs10 t-muted" style={{ lineHeight: 1.2 }}>{runeMainShort(rune)}</span>
+            </div>
+          );
+        })}
+      </div>
+      {stats.activeSets.length > 0 && (
+        <div className="panel tight dark mb8">
+          {stats.activeSets.map((as) => (
+            <div key={as.setId} className="set-bonus-line active">
+              [{RUNE_SETS[as.setId].name}] {as.lines.join('；')}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* 配装方案 A/B */}
+      <div className="fs12 t-gold mb6">配装方案</div>
+      <div className="preset-panel mb8" data-testid="preset-panel">
+        {PRESET_SLOTS.map(({ slot, label }) => {
+          const preset = monsterPresets?.[slot];
+          const count = preset ? Object.keys(preset.runes).length : 0;
+          const hasEquipped = equippedRunes.length > 0;
+          return (
+            <div key={slot} className={`preset-card ${preset ? 'saved' : 'empty'}`}>
+              <div className="preset-info">
+                <div className="preset-name">方案 {label}</div>
+                <div className="preset-status fs10">
+                  {preset ? (
+                    <>
+                      <span className="t-gold">已保存 {count} 件</span>
+                      <span className="ps-time"> · {formatPresetTime(preset.savedAt)}</span>
+                    </>
+                  ) : (
+                    <span className="ps-time">空</span>
+                  )}
+                </div>
+              </div>
+              <div className="preset-actions">
+                <Btn
+                  size="xs"
+                  variant="secondary"
+                  sfx={null}
+                  testId={`preset-save-${slot}`}
+                  disabled={!hasEquipped}
+                  title={hasEquipped ? `将当前装备保存为方案 ${label}` : '当前没有可保存的装备'}
+                  onClick={() => savePreset(slot, label)}
+                >
+                  保存
+                </Btn>
+                <Btn
+                  size="xs"
+                  variant="blue"
+                  sfx={null}
+                  testId={`preset-apply-${slot}`}
+                  disabled={!preset}
+                  title={preset ? `一键穿上方案 ${label}` : `方案 ${label} 为空`}
+                  onClick={() => applyPreset(slot, label)}
+                >
+                  应用
+                </Btn>
+                <Btn
+                  size="xs"
+                  variant="red"
+                  sfx={null}
+                  testId={`preset-delete-${slot}`}
+                  disabled={!preset}
+                  title={preset ? `删除方案 ${label}` : `方案 ${label} 为空`}
+                  onClick={() => deletePreset(slot, label)}
+                >
+                  删除
+                </Btn>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* 技能 */}
+      <div className="fs12 t-gold mb6">技能</div>
+      {sp.skills.map((sk, i) => (
+        <div key={sk.id} className="skill-item">
+          <div className="skill-icon">
+            <Icon name={sk.icon} size={22} />
+          </div>
+          <div className="grow">
+            <div className="row gap6">
+              <span className="sk-name">{sk.name}</span>
+              <Tag color={i === 0 ? 'dark' : 'blue'}>{i === 0 ? '普通攻击' : sk.cooldown > 0 ? `冷却 ${sk.cooldown} 回合` : '主动'}</Tag>
+              {sk.aoe && <Tag color="purple">群体</Tag>}
+            </div>
+            <div className="sk-desc">{sk.desc}</div>
+          </div>
+        </div>
+      ))}
+
+      {/* 故事 */}
+      <div className="fs12 t-gold mb6">灵兽档案</div>
+      <div className="fs11 t-muted" style={{ lineHeight: 1.65 }}>{sp.lore}</div>
+    </Modal>
+  );
+}

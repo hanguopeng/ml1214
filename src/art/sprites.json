@@ -1,0 +1,2614 @@
+{
+ "palette": {
+  "k": "#1a1329",
+  "K": "#3b2a55",
+  "w": "#fff8ec",
+  "W": "#e3d6c4",
+  "f": "#f3ecff",
+  "e": "#1a1329",
+  "h": "#fff0b8",
+  "s": "#ffe0c4",
+  "S": "#e9a98a",
+  "r": "#ff6b6b",
+  "R": "#c23b4b",
+  "o": "#ff9f4a",
+  "O": "#d96a2a",
+  "y": "#ffd75e",
+  "Y": "#e0a12d",
+  "g": "#6fe08a",
+  "G": "#2f9e63",
+  "b": "#5bb8ff",
+  "B": "#2b6fd6",
+  "c": "#9ff3ff",
+  "C": "#3fb9d6",
+  "p": "#b98cff",
+  "P": "#6d46c9",
+  "m": "#ff9fd0",
+  "M": "#d65f9e",
+  "n": "#9a6a4a",
+  "N": "#6b4530",
+  "x": "#4a466e",
+  "X": "#2c2948",
+  "l": "#c8d6ff",
+  "L": "#8a9bd6",
+  "t": "#3fbfa0",
+  "T": "#237a6e",
+  "v": "#7a4a2a"
+ },
+ "sprites": {
+  "huomiao": [
+   "................",
+   ".......y........",
+   "......yoy.......",
+   ".....yyoyy......",
+   "......yky.......",
+   "...kkkkmkkkk....",
+   "..kmmmmmmmmmk...",
+   ".kmmkmmmmmkmmk..",
+   ".kmweemmmmeewk..",
+   ".kmmmkmmmmkmmk..",
+   ".kmmsmmmmmssmk..",
+   "..kmmmmmmmmmk...",
+   "..kmmmmmmmmmk...",
+   "...kmmmmmmmk....",
+   "...kmk....kmk...",
+   "...kk......kk..."
+  ],
+  "shuidi": [
+   "................",
+   ".......b........",
+   "......bbb.......",
+   ".....bbbbb......",
+   "....bbbbbbb.....",
+   "...bbbbbbbbb....",
+   "..bbccbbbbbbb...",
+   ".bbbccbbbbbbbb..",
+   ".bbbbbbwkbbwkb..",
+   ".bbbbbbkkbbkkb..",
+   ".bbbbbbbbbbbbb..",
+   ".bbbbbbmmbbbbb..",
+   ".bbbbbbbbbbbbb..",
+   "..bbbbbbbbbbb...",
+   "...kkkkkkkkk....",
+   "................"
+  ],
+  "fengrong": [
+   "................",
+   ".......g........",
+   "......gg........",
+   "...kkkGgkkk.....",
+   "..kggggggggk....",
+   ".kggGgggggggk...",
+   ".kggggggggggk...",
+   "kgggwkgggwkggk..",
+   "kgggkkgggkkggk..",
+   "kggggggggggggk..",
+   "kgggGgggggGggk..",
+   ".kggggmmmmgggk..",
+   ".kggggggggggk...",
+   "..kggggggggk....",
+   "...kkkkkkkk.....",
+   "................"
+  ],
+  "guangying": [
+   "................",
+   "..k..........k..",
+   "...k........k...",
+   "....kkkkkkkk....",
+   "...kyyyyyyyyk...",
+   "..kyykyyyykyyk..",
+   "..kyykyyyykyyk..",
+   "..kyyyyyyyyyyk..",
+   "...kyyysssyyk...",
+   "....kkyyyykk....",
+   ".ccc.kyyyyk.ccc.",
+   "cccc.kyyyyk.cccc",
+   "cccc.kyyyyk.cccc",
+   ".ccc.kyyyyk.ccc.",
+   "......kyyk......",
+   ".......kk......."
+  ],
+  "anmeiqiu": [
+   "................",
+   ".......p........",
+   "......pPp.......",
+   ".....pPpPp......",
+   "....kkkkkkkk....",
+   "...kxxxxxxxxk...",
+   "..kxxXxxxxXxxk..",
+   "..kxwwkxxkwwxk..",
+   "..kxkkkxxkkkxk..",
+   "..kxxxxxxxxxxk..",
+   "..kxxXxxxxXxxk..",
+   "..kxxxxppxxxxk..",
+   "...kxxxxxxxxk...",
+   "....kxxxxxxk....",
+   "...kxk....kxk...",
+   "...kk......kk..."
+  ],
+  "chiyan": [
+   "..................",
+   "..kk..........kk..",
+   ".kOOk........kOOk.",
+   ".kOoOk......kOoOk.",
+   ".kOoOkkkkkkkkOoOk.",
+   "..kOooooooooooOk..",
+   "..kOowkooookwoOk..",
+   "..kOookkookkooOk..",
+   "..kOooossssoooOk..",
+   "...kOooskksooOk...",
+   "...kOoossssooyy...",
+   "..kOooOOOOOOyOOy..",
+   "..kOoOyyyyyyyOoOy.",
+   "..kOoOyyyyyyyOoOy.",
+   "...kOoOyyyyOoyOOy.",
+   "...kOOk....kOOyy..",
+   "...kkk......kkk...",
+   ".................."
+  ],
+  "shuangjing": [
+   "....c........c....",
+   "...ccc......ccc...",
+   "..kccCcc..ccCcck..",
+   ".kcccccccccccccck.",
+   ".kcCccccccccccCck.",
+   ".kcbbbbbbbbbbbbck.",
+   "..kcbbbbbbbbbbck..",
+   "..kcbbssssssbbck..",
+   "c.kcbwksssskwbck.c",
+   "cckcbkksssskkbckcc",
+   ".ckcbssssssssbckc.",
+   "...kcbssmmssbck...",
+   "c...kcbssssbck...c",
+   "cc.kccCccccCcck.cc",
+   ".ckccCccCCccCcckc.",
+   "..kcccccccccccck..",
+   "...kcccc..cccck...",
+   "....kk......kk...."
+  ],
+  "jifeng": [
+   "..g............g..",
+   "...g..........g...",
+   "...kggggggggggk...",
+   ".kggggggggggggggk.",
+   ".kggggggggggggggk.",
+   ".kggwkggggggkwggk.",
+   ".kggkkggggggkkggk.",
+   ".kggggggggggggggk.",
+   ".gGGgssssssssgGGg.",
+   ".gGGggggggggggGGg.",
+   "gGGggGggggggGggGGg",
+   "gGgggGggggggGgggGg",
+   ".ggggGggggggGgggg.",
+   "..gkggggggggggkg..",
+   "...kggggggggggk...",
+   "....kgg....ggk....",
+   "....kgg....ggk....",
+   "....kk......kk...."
+  ],
+  "huiguang": [
+   "....yyyyyyyyyy....",
+   "...y..........y...",
+   "....yyyyyyyyyy....",
+   "....kkkkkkkkkk....",
+   "...khhhhhhhhhhk...",
+   "..khhsssssssshhk..",
+   "..khwksssssskwhk..",
+   "..khkksssssskkhk..",
+   "..khsssssssssshk..",
+   ".llkhsssmmssshkll.",
+   "llllkhsssssshkllll",
+   "llkllwwwwwwwwllkll",
+   "llklwwwwwwwwwwlkll",
+   ".lklwwwwwwwwwwlkl.",
+   "..klwyyywwyyywlk..",
+   "...kwwwwwwwwwwk...",
+   "...kwwww..wwwwk...",
+   "....kww....wwk...."
+  ],
+  "yingren": [
+   "..k............k..",
+   ".kXk..........kXk.",
+   ".kXXk........kXXk.",
+   "..kXXkkkkkkkkXXk..",
+   "..kXXXXXXXXXXXXk..",
+   ".kXXppppppppppXXk.",
+   "..kXXpwXXXXwpXXk..",
+   "..kXXkkXXXXkkXXk..",
+   "..kXXXXXXXXXXXXk..",
+   "..kXXssssssssXwk..",
+   "..kXXssssssssXww..",
+   "RRRXRRRRRRRRRRlwk.",
+   "..kXXXXXXXXXXXlw..",
+   "..kXXpppXXpppXlw..",
+   "...kXXXXXXXXXyyy..",
+   "...kXXXXXXXXXXn...",
+   "....kXX....XXkn...",
+   "....kk......kk...."
+  ],
+  "rongyan": [
+   "...kk........kk...",
+   "..kOOk......kOOk..",
+   ".kOoooOk..kOoooOk.",
+   "..kOoOkkkkkkOoOk..",
+   ".kOooooooooooooOk.",
+   ".kOowkooooookwoOk.",
+   ".kOookooooookooOk.",
+   ".kOooossssssoooOk.",
+   "..kOoossssssooOk..",
+   "..kOOooooooooOOk..",
+   ".kOoOyyyyyyyyyyOk.",
+   ".kOoOyyyyyyyyOOyk.",
+   ".kOoOOOOOOOOyOoOy.",
+   "..kOoooooooooyOOy.",
+   "..kOOkkkkkkkkOyOy.",
+   "..kOOk......kOyy..",
+   "..kkkk......kkkk..",
+   ".................."
+  ],
+  "lushui": [
+   "..................",
+   "......kkkk........",
+   "....kkmmmmkk......",
+   "...kmmwwmmmmk.....",
+   "..kmmwwmmmmmmk....",
+   ".kmmwwmmkkmmmmk...",
+   ".kmmwmmkkwmmmmmk..",
+   ".kmmmmmmmkmmmmmmk.",
+   ".kmmmmmmmmmmmmmmk.",
+   "..kmmMmmmmmmmmmk..",
+   "...kmmmMmmmmmmk...",
+   "....kkmmmmmmkk....",
+   "..b...kmmmmk...b..",
+   ".bbb...kkkk...bbb.",
+   "bbbbb........bbbbb",
+   ".bbb..........bbb.",
+   "..b............b..",
+   ".................."
+  ],
+  "fengling": [
+   "........kk........",
+   ".......kyyk.......",
+   "......kgyygk......",
+   "....kgyyyyyygk....",
+   "...kgyyyyyyyygk...",
+   "..kgyyyyyyyyyygk..",
+   "..kgyyyyyyyyyygk..",
+   "..kggggggggggggk..",
+   "..kggssssssssggk..",
+   "..kgwksssssskwgk..",
+   "..kgkksssssskkyy..",
+   "..kgsssssssssyYYy.",
+   "...kgsssmmsssyYYy.",
+   "...kttttttttttyy..",
+   "..kttgttttttgtYk..",
+   "..kttgttttttgttk..",
+   "...kttttttttttk...",
+   "....kkk....kkk...."
+  ],
+  "guangtuan": [
+   "...kk........kk...",
+   "..kyyk......kyyk..",
+   ".kyyyyk....kyyyyk.",
+   "..kkyyyykkyyyykk..",
+   ".kyyyyyyyyyyyyyyk.",
+   ".kyyyyyyyyyyyyyyk.",
+   ".kyywkyyyyyykwyyk.",
+   ".kyykkyyyyyykkyyk.",
+   ".kyyyyyyyyyyyyyyk.",
+   ".kyyymmyyyymmyyyk.",
+   ".kyyyyyymmyyyyyyk.",
+   ".kyyyyyyyyyyyyyyk.",
+   "..kyyyyyyyyyyyyk..",
+   "...kyyyyyyyyyyk...",
+   "....kkyyyyyykk....",
+   "......kkkkkk......",
+   "..................",
+   ".................."
+  ],
+  "anye": [
+   "..kk..........kk..",
+   ".kppk........kppk.",
+   ".kpppk......kpppk.",
+   "..kpppkkkkkkpppk..",
+   ".kppppppppppppppk.",
+   ".kppwkppppppkwppk.",
+   ".kppkkppppppkkppk.",
+   "pkppppppppppppppkp",
+   "pPkppssssssssppkPp",
+   "pPkppskssssksppkPp",
+   ".pPkppssssssppkPp.",
+   "..kppppppppppppk..",
+   "..kpPppppppppPpk..",
+   "...kppppppppppk...",
+   "...kppppppppppk...",
+   "....kpp....ppk....",
+   "....kk......kk....",
+   ".................."
+  ],
+  "jiuwei": [
+   "...kk..........kk...",
+   "..kOOk........kOOk..",
+   "..kOoOk......kOoOk..",
+   ".kOoOokkkkkkkkoOoOk.",
+   ".kOooooooooooooooOk.",
+   ".kOooyyyyyyyyyyooOk.",
+   ".kOoyyyyyyyyyyyyoOk.",
+   "..kOooossssssoooOk..",
+   ".ykOowksssssskwoOky.",
+   ".ykOooksssssskooOky.",
+   "yOkOooossssssoooOkOy",
+   "yOokOoossmmssooOkoOy",
+   "yOookOoossssooOkooOy",
+   ".ykOoRRRRRRRRRRoOky.",
+   "..kOoRRwRRRRwRRoOk..",
+   "..kOoRyyyyyyyyRoOk..",
+   "...kOoRRRRRRRRoOk...",
+   "....kOoRRRRRRoOk....",
+   "......kwwkkwwky.....",
+   "...................."
+  ],
+  "longji": [
+   "...cc..........cc...",
+   "..cCCc........cCCc..",
+   "..cCCc........cCCc..",
+   ".cCCCCkkkkkkkkCCCCc.",
+   ".cCCbbbbbbbbbbbbCCc.",
+   ".cCbbbbbbbbbbbbbbCc.",
+   ".cCbbbbbbbbbbbbbbCc.",
+   "..kCbbssssssssbbCk..",
+   "..kCbwksssssskwbCk..",
+   "..kCbkksssssskkbCk..",
+   "..kCbbssssssssbbCk..",
+   "...kCbsssmmsssbCk...",
+   "....kCbssssssbCkc...",
+   "..kCwwwwwwwwwwwcCc..",
+   "..kCwbbbbbbbbbcBCc..",
+   "..kCwbbbbbbbbcBBCc..",
+   "...kCwbbbbbbcBBck...",
+   "....kCwbbbbccCCk....",
+   "......kwwkkwwk......",
+   "...................."
+  ],
+  "qingluan": [
+   ".........gg.........",
+   "........gyyg........",
+   ".......gyggggyg.....",
+   "......kggggggk......",
+   "....kggggggggggk....",
+   "...kgyyyyggyyyygk...",
+   "..kgyyyyggggyyyygk..",
+   "..kggssssssssssggk..",
+   "..kggwksssssskwggk..",
+   ".ykggkksssssskkggky.",
+   "ygkggssssssssssggkgy",
+   "yggkgssssmmssssgkggy",
+   "yyggkgssssssssgkggyy",
+   ".ykggwwwwwwwwwwggky.",
+   "..kgwwggwwwwggwwgk..",
+   "..kgwwggwwwwggwwgk..",
+   "...kgwwwwwwwwwwgk...",
+   "....kgwwwwwwwwgk....",
+   "......kwwkkwwk......",
+   "...................."
+  ],
+  "moyao": [
+   "..pp............pp..",
+   ".pPPp..........pPPp.",
+   ".pPPpp........ppPPp.",
+   "..kppppppppppppppk..",
+   ".kppppppppppppppppk.",
+   ".kpPPPppppppppPPPpk.",
+   ".kpPPppppppppppPPpk.",
+   "..kpPPssssssssPPpk..",
+   "..kpPpyyssssyypPpk..",
+   "..kpPpksssssskpPpk..",
+   ".pkpPpsssssssspPpkp.",
+   ".pPkpPpssmmsspPpkPp.",
+   "..pPkpPssssssPpkPp..",
+   "..kXXppppppppppXXk..",
+   "..kXppyyppppyyppXk..",
+   "..kXXppppppppppXXk..",
+   "...kXXppppppppXXk...",
+   "....kXXppppppXXk....",
+   "......kXXkkXXk......",
+   "...................."
+  ],
+  "yaoguang": [
+   "...yy..........yy...",
+   "..yYYy........yYYy..",
+   "..yYYYy......yYYYy..",
+   "..kYYYkkkkkkkkYYYk..",
+   ".kYYYYYYYYYYYYYYYYk.",
+   ".kYYyyyyyyyyyyyyYYk.",
+   ".kYyyyyyyyyyyyyyyYk.",
+   "..kYywwsssssswwyYk..",
+   "..kYywksssssskwyYk..",
+   "..kYyyksssssskyyYk..",
+   ".ykYyyyssmmssyyyYky.",
+   ".ykYyyyssssssyyyYky.",
+   "..kYYppppppppppYYk..",
+   "..kYppPPppppPPppYk..",
+   "..kYpPpYYYYYYpPpYk..",
+   "...kYpYYYYYYYYpYk...",
+   "...kYYppYYYYppYYk...",
+   "....kYYppppppYYk....",
+   "......kwwkkwwk......",
+   "...................."
+  ],
+  "canying": [
+   "..kX............Xk..",
+   ".kXPk..........kPXk.",
+   ".kXPPk........kPPXk.",
+   "..kXPPkkkkkkkkPPXk..",
+   ".kXPPxxxxxxxxxxPPXk.",
+   ".kXPxxXXXXXXXXxxPXk.",
+   ".kXPxXXccccccXXxPXk.",
+   ".kXPxXcccyycccXxPXk.",
+   ".kXPxXcccyycccXxPXk.",
+   ".kXPxXXccccccXXxPXk.",
+   ".kXPPxxXXXXXXxxPPXk.",
+   "..kXPxssssssssxPXk..",
+   "..kXPxsmmssmmsxPXk..",
+   "...kXPxssssssxPXk...",
+   "..kXPPxPPPPPPxPPXk..",
+   ".kXPxxPPxxxxPPxxPXk.",
+   ".kXPxPPxxxxxxPPxPXk.",
+   "..kXXPPxxxxxxPPXXk..",
+   "...kXXPPkkkkPPXXk...",
+   "....kkkk....kkkk...."
+  ],
+  "xuanjia": [
+   "..................",
+   "....kkkkkkkkkk....",
+   "..kBBBBBBBBBBBBk..",
+   ".kBBccccccccccBBk.",
+   ".kBccbbbbbbbbccBk.",
+   ".kBcbwkbbbbkwbcBk.",
+   ".kBcbkkbbbbkkbcBk.",
+   ".kBcbbbbmmbbbbcBk.",
+   ".kBcbbbbbbbbbbcBk.",
+   ".kBBccbbbbbbccBBk.",
+   ".kLBBccccccccBBLk.",
+   ".kLLBBBBBBBBBBLLk.",
+   "..kLLxxxxxxxxLLk..",
+   "..kLLxxLLLLxxLLk..",
+   "...kLLxxxxxxLLk...",
+   "....kLLLkkLLLk....",
+   ".....kkkkkkkk.....",
+   ".................."
+  ],
+  "linghua": [
+   ".......kmmk.......",
+   ".....kkmmmmkk.....",
+   "....kmmMmmMmmk....",
+   "...kmMmmmmmmMmk...",
+   "...kmmMmyymMmmk...",
+   "....kmMmmmmMmk....",
+   ".....kmmkkmmk.....",
+   "....kggggggggk....",
+   "...kgGggggggGgk...",
+   "..kgGgssssssgGgk..",
+   "..kgGgwkssskwgGk..",
+   "..kgGgkssssskgGk..",
+   "..kgGsssmmsssGgk..",
+   "...kttttttttttk...",
+   "..kttgttttttgttk..",
+   "..kttgttttttgttk..",
+   "...kttttttttttk...",
+   "....kkk....kkk...."
+  ],
+  "qingya": [
+   "........kk........",
+   ".......kggk.......",
+   "......kgyygk......",
+   ".....kgyyyygk.....",
+   "....kgyyyygygk....",
+   "...kgyyykkyyygk...",
+   "...kgyyksskyygk...",
+   "...kgyyksskyygk...",
+   "...kgyyykkyyygk...",
+   "....kgyyyyyyyk....",
+   ".....kggyyggk.....",
+   "....kggGgggGgk....",
+   "...kgGgttttgGgk...",
+   "..kgGgttttttgGgk..",
+   "..kgGgttttttgGgk..",
+   "...kgGttttttGgk...",
+   "....kttttttttk....",
+   ".....kkk..kkk....."
+  ],
+  "paopao": [
+   "................",
+   "...b........b...",
+   "..bb...kk...bb..",
+   "..kbkkkbbkkkbk..",
+   ".kbbbbbbbbbbbbk.",
+   ".kbccbbbbbbccbk.",
+   ".kbcwkbbbbkwcbk.",
+   ".kbbbbmmmmbbbbk.",
+   ".kbbbbbbbbbbbbk.",
+   "..kbbbbbbbbbbk..",
+   "..kbBbbbbbbBbk..",
+   "...kbbkbbkbbk...",
+   "..kbbk.kk.kbbk..",
+   "..kbk......kbk..",
+   "...k........k...",
+   "................"
+  ]
+ },
+ "anims": {
+  "huomiao": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": -1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 0,
+     "patch": {
+      "x": 9,
+      "y": 0,
+      "rows": [
+       "....r.r",
+       "...o.o.",
+       "..y.y..",
+       ".y.y.r.",
+       "y.y.o..",
+       ".y.o...",
+       "..y...."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 9,
+      "y": 0,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "shuidi": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": 1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 1,
+     "patch": {
+      "x": 9,
+      "y": 0,
+      "rows": [
+       "....c..",
+       "..c.b..",
+       ".c.bb..",
+       "..bwwb.",
+       ".bb.bb.",
+       "b..b.c.",
+       "..c...."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 9,
+      "y": 0,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "fengrong": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": 1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 1,
+     "patch": {
+      "x": 9,
+      "y": 0,
+      "rows": [
+       "...gg..",
+       "..g..g.",
+       ".g.Gg.g",
+       ".gG.Gg.",
+       ".g.gG.g",
+       "..g..g.",
+       "...gg.."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 9,
+      "y": 0,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "guangying": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": -1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 0,
+     "patch": {
+      "x": 9,
+      "y": 0,
+      "rows": [
+       "...w...",
+       "...y...",
+       "..yyy..",
+       "wyywyyw",
+       "..yyy..",
+       ".y.y.y.",
+       "...w..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 9,
+      "y": 9,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "anmeiqiu": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": -1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 0,
+     "patch": {
+      "x": 0,
+      "y": 0,
+      "rows": [
+       "..pPP..",
+       ".pP..p.",
+       "pP.....",
+       "pP.....",
+       "pP.....",
+       ".pP..p.",
+       "..pPP.."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 9,
+      "y": 0,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "chiyan": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": 1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 1,
+     "patch": {
+      "x": 6,
+      "y": 0,
+      "rows": [
+       ".y...y.",
+       ".y..yo.",
+       "..y.yo.",
+       "..yoyo.",
+       "...yoy.",
+       "..yoyo.",
+       "..y.yo.",
+       ".y..yo.",
+       ".y...y."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 6,
+      "y": 11,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "shuangjing": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": -1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 0,
+     "patch": {
+      "x": 11,
+      "y": 0,
+      "rows": [
+       "...cwc.",
+       "....cwc",
+       ".....bc",
+       "....c.c",
+       "...c..b",
+       "..b...c",
+       ".c....c",
+       "......b"
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 11,
+      "y": 11,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "jifeng": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": -1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 0,
+     "patch": {
+      "x": 11,
+      "y": 0,
+      "rows": [
+       "..gg...",
+       ".g..g..",
+       "g...gg.",
+       ".g.g...",
+       "..g..g.",
+       ".gg...g",
+       "g..g.g.",
+       ".g..g..",
+       "..gg..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 11,
+      "y": 11,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "huiguang": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": -1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 0,
+     "patch": {
+      "x": 11,
+      "y": 0,
+      "rows": [
+       "...y...",
+       "..yyy..",
+       ".y.w.y.",
+       "yywwwyy",
+       ".y.w.y.",
+       "..yyy..",
+       "...y...",
+       "...w...",
+       "..yyy.."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 11,
+      "y": 0,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "yingren": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": -1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 0,
+     "patch": {
+      "x": 0,
+      "y": 0,
+      "rows": [
+       ".....pP",
+       "....pP.",
+       "...pP..",
+       "..pP...",
+       ".pP....",
+       "pP..p..",
+       ".P...p.",
+       "..P....",
+       "...p..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 0,
+      "y": 11,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "rongyan": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": 1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 1,
+     "patch": {
+      "x": 6,
+      "y": 0,
+      "rows": [
+       "..yyo..",
+       ".yoyyo.",
+       "yoyyoyr",
+       "yowwoyr",
+       "yoyyoyr",
+       ".yoyyo.",
+       "..yyo.."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 6,
+      "y": 11,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "lushui": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": 1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 1,
+     "patch": {
+      "x": 11,
+      "y": 0,
+      "rows": [
+       "..bbb..",
+       ".b...b.",
+       "b..c..b",
+       "b.cwc.b",
+       "b..c..b",
+       ".b...b.",
+       "..bbb.."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 7,
+      "y": 11,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "fengling": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": -1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 0,
+     "patch": {
+      "x": 11,
+      "y": 0,
+      "rows": [
+       ".g...g.",
+       "g.g.g.g",
+       ".g...g.",
+       "..ggg..",
+       "...y...",
+       "..yyy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 11,
+      "y": 0,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "guangtuan": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": 1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 1,
+     "patch": {
+      "x": 7,
+      "y": 0,
+      "rows": [
+       "w..y..w",
+       ".w.y.w.",
+       "..yyy..",
+       "yyywyyy",
+       "..yyy..",
+       ".w.y.w.",
+       "w..y..w"
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 11,
+      "y": 11,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "anye": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": 1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 1,
+     "patch": {
+      "x": 6,
+      "y": 0,
+      "rows": [
+       "p..p..p",
+       ".p.p.p.",
+       "..pPp..",
+       ".pPpPp.",
+       "..pPp..",
+       ".p.p.p.",
+       "p..p..p"
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 11,
+      "y": 11,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "jiuwei": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": 1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 1,
+     "patch": {
+      "x": 6,
+      "y": 0,
+      "rows": [
+       "y...y...y",
+       ".y..y..y.",
+       ".y..y..y.",
+       "..y.y.y..",
+       "..yoyoy..",
+       "...oyo...",
+       "...yoy...",
+       "....o....",
+       "...y.y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 0,
+      "y": 13,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "longji": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": 1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 1,
+     "patch": {
+      "x": 7,
+      "y": 0,
+      "rows": [
+       "...cc..",
+       "..c..c.",
+       ".c.bb.c",
+       "c.b..b.",
+       "c.b.b.c",
+       ".c.b.b.",
+       "..c..c.",
+       "...cc..",
+       "....b.."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 13,
+      "y": 13,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "qingluan": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": 1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 1,
+     "patch": {
+      "x": 11,
+      "y": 0,
+      "rows": [
+       "gg....g..",
+       ".gg..g.g.",
+       "..gg.g..g",
+       "...gg...g",
+       "..g.gg.g.",
+       ".g...gg..",
+       "g.....g..",
+       ".g...g...",
+       "..g.g...."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 13,
+      "y": 0,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "moyao": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": 1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 1,
+     "patch": {
+      "x": 7,
+      "y": 0,
+      "rows": [
+       "...p...",
+       "..pPp..",
+       ".pPwPp.",
+       "pP.w.Pp",
+       ".pPwPp.",
+       "..pPp..",
+       "...p...",
+       "..p.p..",
+       ".p...p."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 13,
+      "y": 13,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "yaoguang": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": 1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 1,
+     "patch": {
+      "x": 7,
+      "y": 0,
+      "rows": [
+       "w...y...w",
+       ".w..y..w.",
+       "..y.y.y..",
+       "...yyy...",
+       "yyywwwyyy",
+       "...yyy...",
+       "..y.y.y..",
+       ".w..y..w.",
+       "w...y...w"
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 13,
+      "y": 13,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "canying": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": -1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 0,
+     "patch": {
+      "x": 7,
+      "y": 0,
+      "rows": [
+       "..p...p..",
+       ".p.p.p.p.",
+       "p..pPp..p",
+       ".p.pPp.p.",
+       "..pPwPp..",
+       ".p.pPp.p.",
+       "p..pPp..p",
+       ".p.p.p.p.",
+       "..p...p.."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 13,
+      "y": 13,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "xuanjia": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": 1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 1,
+     "patch": {
+      "x": 11,
+      "y": 0,
+      "rows": [
+       "cbbbbbc",
+       "c.bwb.c",
+       "c.bwb.c",
+       ".c.b.c.",
+       ".c.b.c.",
+       "..cbc..",
+       "...c..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 11,
+      "y": 11,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "linghua": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": -1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 0,
+     "patch": {
+      "x": 0,
+      "y": 0,
+      "rows": [
+       ".m.m...",
+       "m.m.m..",
+       ".mMm...",
+       "..mMm..",
+       ".mMm.m.",
+       "m.m.m..",
+       ".m.m..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 11,
+      "y": 0,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "qingya": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": -1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 0,
+     "patch": {
+      "x": 11,
+      "y": 1,
+      "rows": [
+       "g....g.",
+       ".g..g..",
+       "..g.g..",
+       "...gg..",
+       "..g.g..",
+       ".g..g..",
+       "g....g.",
+       "..g.g..",
+       "...g..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 11,
+      "y": 0,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "paopao": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": 1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 1,
+     "patch": {
+      "x": 9,
+      "y": 0,
+      "rows": [
+       ".c...c.",
+       "..c.c..",
+       ".c.w.c.",
+       "c.w.w.c",
+       ".c.w.c.",
+       "..c.c..",
+       ".c...c."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 5,
+      "y": 9,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  }
+ },
+ "icons": {
+  "sword": [
+   "..........w.",
+   ".........www",
+   "........wwl.",
+   ".......wwl..",
+   "......wwl...",
+   ".....wwl....",
+   "....wwl.....",
+   "...ywy......",
+   "..yyy.......",
+   ".nyn........",
+   ".nn.........",
+   "............"
+  ],
+  "claw": [
+   "............",
+   "...w...w....",
+   "..ww..ww..w.",
+   "..wl..wl.ww.",
+   "...wl..wlww.",
+   "....wl.wlwl.",
+   "....wl.wlwl.",
+   ".....wl.wl..",
+   ".....wl.wl..",
+   "......wl....",
+   "......wl....",
+   "............"
+  ],
+  "flame": [
+   ".....y......",
+   "....yy......",
+   "....yoy.....",
+   "...yooy..y..",
+   "..yooyy.yy..",
+   "..yoyyoyoy..",
+   ".yoyyoyyoy..",
+   ".yoyyoyyoy..",
+   ".yoyoyyoyo..",
+   "..yoyoyyo...",
+   "...yoooy....",
+   "....yyy....."
+  ],
+  "frost": [
+   ".....cc.....",
+   ".c...cc...c.",
+   "..c..cc..c..",
+   "...cccccc...",
+   "....cccc....",
+   "cccccccccccc",
+   "cccccccccccc",
+   "....cccc....",
+   "...cccccc...",
+   "..c..cc..c..",
+   ".c...cc...c.",
+   ".....cc....."
+  ],
+  "wind": [
+   "............",
+   "..gggg......",
+   ".g....g.....",
+   "g......g....",
+   "g..ggggg....",
+   ".g......g...",
+   "..gggg..g...",
+   ".......g....",
+   "..ggggg.....",
+   ".g..........",
+   "..ggggg.....",
+   "............"
+  ],
+  "light": [
+   ".....yy.....",
+   ".y...yy...y.",
+   "..y.yyyy.y..",
+   "...yyyyyy...",
+   "..yyyyyyyy..",
+   "yyyhyyyyhyyy",
+   "yyyhyyyyhyyy",
+   "..yyyyyyyy..",
+   "...yyyyyy...",
+   "..y.yyyy.y..",
+   ".y...yy...y.",
+   ".....yy....."
+  ],
+  "dark": [
+   "....pppp....",
+   "..pppp..p...",
+   ".pppp....p..",
+   ".ppp.....p..",
+   "ppp.........",
+   "ppp.........",
+   "ppp.........",
+   ".ppp.....p..",
+   ".pppp....p..",
+   "..pppp..p...",
+   "....pppp....",
+   "............"
+  ],
+  "heal": [
+   "...gggggg...",
+   "..gwwwwwwg..",
+   ".gwwwwwwwwg.",
+   "gwwwwggwwwwg",
+   "gwwwggggwwwg",
+   "gwwwggggwwwg",
+   "gwwwggggwwwg",
+   "gwwwwggwwwwg",
+   ".gwwwwwwwwg.",
+   "..gwwwwwwg..",
+   "...gggggg...",
+   "............"
+  ],
+  "shield": [
+   "..kkkkkkkk..",
+   ".kbbbbbbbbk.",
+   ".kbccccccbk.",
+   ".kbccwwccbk.",
+   ".kbccwwccbk.",
+   ".kbccccccbk.",
+   "..kbccccbk..",
+   "..kbccccbk..",
+   "...kbccbk...",
+   "....kbbk....",
+   ".....kk.....",
+   "............"
+  ],
+  "buff": [
+   ".....yy.....",
+   "....yyyy....",
+   "...yyyyyy...",
+   "..yyyyyyyy..",
+   ".yyyyyyyyyy.",
+   "...yyyyyy...",
+   "...yyyyyy...",
+   "...yyyyyy...",
+   "...yyyyyy...",
+   "...yyyyyy...",
+   "............",
+   "............"
+  ],
+  "debuff": [
+   "............",
+   "............",
+   "..pppppppp..",
+   "..pppppppp..",
+   "..pppppppp..",
+   "..pppppppp..",
+   ".pppppppppp.",
+   "..pppppppp..",
+   "...pppppp...",
+   "....pppp....",
+   ".....pp.....",
+   "............"
+  ],
+  "star": [
+   ".....yy.....",
+   "....yyyy....",
+   "....yyyy....",
+   "yyyyyyyyyyyy",
+   ".yyyyyyyyyy.",
+   "..yyyyyyyy..",
+   "...yyyyyy...",
+   "..yyyyyyyy..",
+   "..yyyy..yyyy",
+   ".yyy......yy",
+   "............",
+   "............"
+  ],
+  "bolt": [
+   "......yyyy..",
+   ".....yyyy...",
+   "....yyyy....",
+   "...yyyy.....",
+   "..yyyyyyyy..",
+   ".....yyyy...",
+   "....yyyy....",
+   "...yyyy.....",
+   "..yyyy......",
+   ".yyyy.......",
+   ".yyy........",
+   "............"
+  ],
+  "stamina": [
+   "......oooo..",
+   ".....oooo...",
+   "....oooo....",
+   "...oooo.....",
+   "..oooooooo..",
+   ".....oooo...",
+   "....oooo....",
+   "...oooo.....",
+   "..oooo......",
+   ".oooo.......",
+   ".ooo........",
+   "............"
+  ],
+  "poison": [
+   ".....gg.....",
+   "....gggg....",
+   "....gggg....",
+   "...gggggg...",
+   "..gggggggg..",
+   "..ggwggwgg..",
+   ".gggwggwggg.",
+   ".gggggggggg.",
+   ".gggkkkkggg.",
+   "..gggggggg..",
+   "...gggggg...",
+   "............"
+  ],
+  "moon": [
+   "....yyyy....",
+   "..yyyyyy....",
+   ".yyyyyy.....",
+   ".yyyyy......",
+   "yyyyy.......",
+   "yyyyy.......",
+   "yyyyy.......",
+   ".yyyyy......",
+   ".yyyyyy.....",
+   "..yyyyyy....",
+   "....yyyy....",
+   "............"
+  ],
+  "song": [
+   ".......kkkk.",
+   ".......kwwk.",
+   ".......kwwk.",
+   ".......kwkk.",
+   ".......kwk..",
+   ".......kwk..",
+   "..kkkk.kwk..",
+   ".kwwwwkkwk..",
+   "kwwwwwwkwk..",
+   "kwwwwwwkk...",
+   ".kwwwwk.....",
+   "..kkkk......"
+  ],
+  "boom": [
+   ".....y......",
+   ".y...y...y..",
+   "..y.yyy.y...",
+   "...yyyyy....",
+   "..yyooyyy...",
+   "yyyoOOoyyyy.",
+   "yyyoOOoyyyy.",
+   "..yyooyyy...",
+   "...yyyyy....",
+   "..y.yyy.y...",
+   ".y...y...y..",
+   "............"
+  ],
+  "eye": [
+   "............",
+   "...kkkkkk...",
+   "..kppppppk..",
+   ".kppwwwwppk.",
+   "kppwwkkwwppk",
+   "kppwkwwkwppk",
+   "kppwkwwkwppk",
+   "kppwwkkwwppk",
+   ".kppwwwwppk.",
+   "..kppppppk..",
+   "...kkkkkk...",
+   "............"
+  ],
+  "heart": [
+   "..kk....kk..",
+   ".krrk..krrk.",
+   "krrrrkkrrrrk",
+   "krrrrrrrrrrk",
+   "krrrrrrrrrrk",
+   "krrrrrrrrrrk",
+   ".krrrrrrrrk.",
+   "..krrrrrrk..",
+   "...krrrrk...",
+   "....krrk....",
+   ".....kk.....",
+   "............"
+  ],
+  "drop": [
+   ".....bb.....",
+   ".....bb.....",
+   "....bbbb....",
+   "....bbbb....",
+   "...bbbbbb...",
+   "..bbcccbbb..",
+   ".bbcwwccbbb.",
+   ".bbcwcccbbb.",
+   ".bbccccbbbb.",
+   "..bbbbbbbb..",
+   "...bbbbbb...",
+   "............"
+  ],
+  "gem": [
+   "............",
+   "...cccccc...",
+   "..cwwcccCc..",
+   ".cwccccccCc.",
+   "cccccccccccc",
+   ".CccccccCCC.",
+   "..CccccCCC..",
+   "...CccCCC...",
+   "....CcCC....",
+   ".....CC.....",
+   "............",
+   "............"
+  ],
+  "scroll": [
+   "............",
+   ".kkkkkkkkkk.",
+   "kyyyyyyyyyyk",
+   "kywwwwwwwwyk",
+   "kywkkkkkkwyk",
+   "kywwwwwwwwyk",
+   "kywkkkkkkwyk",
+   "kywwwwwwwwyk",
+   "kyyyyyyyyyyk",
+   ".kkkkkkkkkk.",
+   "..nnnnnnnn..",
+   "............"
+  ],
+  "gold": [
+   "............",
+   "...kkkkkk...",
+   "..kyyyyyyk..",
+   ".kyyYyyYyyk.",
+   ".kyYyyyyYyk.",
+   "kyyyYyyYyyyk",
+   "kyyyyYYyyyyk",
+   "kyyyYyyYyyyk",
+   ".kyYyyyyYyk.",
+   ".kyyYyyYyyk.",
+   "..kyyyyyyk..",
+   "...kkkkkk..."
+  ],
+  "home": [
+   ".....kk.....",
+   "....kyyk....",
+   "...kyyyyk...",
+   "..kyyyyyyk..",
+   ".kyyyyyyyyk.",
+   "kyyyyyyyyyyk",
+   "kyyYkkkkYyyk",
+   "kyyykwwkyyyk",
+   "kyyykwwkyyyk",
+   "kyyykwwkyyyk",
+   "kkkkkkkkkkkk",
+   "............"
+  ],
+  "paw": [
+   "..kk....kk..",
+   ".kppk..kppk.",
+   ".kppk..kppk.",
+   "..kk....kk..",
+   "............",
+   "...kkkkkk...",
+   "..kppppppk..",
+   ".kppppppppk.",
+   ".kppppppppk.",
+   ".kppppppppk.",
+   "..kppppppk..",
+   "...kkkkkk..."
+  ],
+  "rune": [
+   ".....pp.....",
+   "....pppp....",
+   "...pppppp...",
+   "..pppwwppp..",
+   ".pppwwwwppp.",
+   "ppppwwwwpppp",
+   "ppppwwwwpppp",
+   ".pppwwwwppp.",
+   "..pppwwppp..",
+   "...pppppp...",
+   "....pppp....",
+   ".....pp....."
+  ],
+  "lock": [
+   "....kkkk....",
+   "...kYYYYk...",
+   "..kYk..kYk..",
+   "..kYk..kYk..",
+   ".kkkkkkkkkk.",
+   ".kyyyyyyyyk.",
+   ".kyyykkkyyyk",
+   ".kyyykkkyyyk",
+   ".kyyykkkyyyk",
+   ".kyyyyyyyyk.",
+   ".kkkkkkkkkk.",
+   "............"
+  ],
+  "unlock": [
+   "....kkkk....",
+   "...kYYYYk...",
+   "..kYk..kYk..",
+   "..kYk.......",
+   ".kkkkkkkkk..",
+   ".kyyyyyyyk..",
+   ".kyyykkkyk..",
+   ".kyyykkkyk..",
+   ".kyyykkkyk..",
+   ".kyyyyyyyk..",
+   ".kkkkkkkkk..",
+   "............"
+  ],
+  "gear": [
+   "....kkkk....",
+   "..kkxxxxkk..",
+   ".kxxkkkkxxk.",
+   ".kxkxxxxkxk.",
+   "kkxkxxxxkxkk",
+   "kkkkxxxxkkkk",
+   "kkkkxxxxkkkk",
+   "kkxkxxxxkxkk",
+   ".kxkxxxxkxk.",
+   ".kxxkkkkxxk.",
+   "..kkxxxxkk..",
+   "....kkkk...."
+  ],
+  "sound": [
+   ".....kk.....",
+   "....kwwk....",
+   "...kwwwk..c.",
+   "..kwwwwk.cc.",
+   "kkkwwwwkc.cc",
+   "kkkwwwwkcc.c",
+   "kkkwwwwkcc.c",
+   "..kwwwwk.cc.",
+   "...kwwwk..c.",
+   "....kwwk....",
+   ".....kk.....",
+   "............"
+  ],
+  "music": [
+   ".......kkkk.",
+   ".......kwwk.",
+   ".......kwwk.",
+   ".......kwkk.",
+   ".......kwk..",
+   ".......kwk..",
+   "..kkkk.kwk..",
+   ".kwwwwkkwk..",
+   "kwwwwwwkwk..",
+   "kwwwwwwkk...",
+   ".kwwwwk.....",
+   "..kkkk......"
+  ],
+  "back": [
+   "............",
+   "....k.......",
+   "...kk.......",
+   "..kwk.......",
+   ".kwwk.......",
+   "kwwwwwwwwwk.",
+   "kwwwwwwwwwk.",
+   ".kwwk.......",
+   "..kwk.......",
+   "...kk.......",
+   "....k.......",
+   "............"
+  ],
+  "close": [
+   "............",
+   "..kk....kk..",
+   ".kwwk..kwwk.",
+   "..kwwkkwwk..",
+   "...kwwwwk...",
+   "....kwwk....",
+   "....kwwk....",
+   "...kwwwwk...",
+   "..kwwkkwwk..",
+   ".kwwk..kwwk.",
+   "..kk....kk..",
+   "............"
+  ],
+  "plus": [
+   "............",
+   ".....ww.....",
+   ".....ww.....",
+   ".....ww.....",
+   ".....ww.....",
+   "wwwwwwwwwwww",
+   "wwwwwwwwwwww",
+   ".....ww.....",
+   ".....ww.....",
+   ".....ww.....",
+   ".....ww.....",
+   "............"
+  ],
+  "check": [
+   "............",
+   "..........gg",
+   ".........ggg",
+   "........ggg.",
+   ".......ggg..",
+   "gg....ggg...",
+   "ggg..ggg....",
+   ".gggggg.....",
+   "..gggg......",
+   "...gg.......",
+   "............",
+   "............"
+  ],
+  "info": [
+   "....llll....",
+   "..llwwwwll..",
+   ".lwwwwwwwwl.",
+   ".lwwwkkwwwl.",
+   "lwwwwkkwwwwl",
+   "lwwwwwkkwwwl",
+   "lwwwwwkkwwwl",
+   "lwwwwwkkwwwl",
+   ".lwwwkkwwwl.",
+   ".lwwwwwwwwl.",
+   "..llwwwwll..",
+   "....llll...."
+  ],
+  "speed": [
+   "............",
+   "..w......w..",
+   "..ww....ww..",
+   "...ww....ww.",
+   "....ww....ww",
+   ".....ww....w",
+   ".....ww....w",
+   "....ww....ww",
+   "...ww....ww.",
+   "..ww....ww..",
+   "..w......w..",
+   "............"
+  ],
+  "auto": [
+   "............",
+   "..gggg......",
+   "..ggggg.....",
+   "..gggggg....",
+   "..ggggggg...",
+   "..gggggggg..",
+   "..gggggggg..",
+   "..ggggggg...",
+   "..gggggg....",
+   "..ggggg.....",
+   "..gggg......",
+   "............"
+  ],
+  "trash": [
+   "....kkkk....",
+   "..kkkkkkkk..",
+   ".kxxxxxxxxk.",
+   ".kxwxxxxwxk.",
+   ".kxxxxxxxxk.",
+   ".kxwxwxwxxk.",
+   ".kxxwxwxwxk.",
+   ".kxwxwxwxxk.",
+   ".kxxwxwxwxk.",
+   ".kxxxxxxxxk.",
+   "..kkkkkkkk..",
+   "............"
+  ],
+  "up": [
+   ".....gg.....",
+   "....gggg....",
+   "...gggggg...",
+   "..gggggggg..",
+   ".gggggggggg.",
+   "....gggg....",
+   "....gggg....",
+   "....gggg....",
+   "....gggg....",
+   "....gggg....",
+   "............",
+   "............"
+  ],
+  "down": [
+   "............",
+   "............",
+   "....pppp....",
+   "....pppp....",
+   "....pppp....",
+   "....pppp....",
+   "....pppp....",
+   ".pppppppppp.",
+   "..pppppppp..",
+   "...pppppp...",
+   "....pppp....",
+   ".....pp....."
+  ],
+  "potion": [
+   ".....nn.....",
+   ".....nn.....",
+   "....kkkk....",
+   "....kwwk....",
+   "...kkkkkk...",
+   "..kggggggk..",
+   ".kgwggggggk.",
+   ".kgwggggggk.",
+   ".kggggggggk.",
+   ".kggggggggk.",
+   "..kggggggk..",
+   "...kkkkkk..."
+  ],
+  "book": [
+   "............",
+   ".kkkkkkkkkk.",
+   ".kwwwwwwwwk.",
+   ".kwkkkkkkwk.",
+   ".kwwwwwwwwk.",
+   ".kwkkkkkkwk.",
+   ".kwwwwwwwwk.",
+   ".kwkkkkkkwk.",
+   ".kwwwwwwwwk.",
+   ".kkkkkkkkkk.",
+   "............",
+   "............"
+  ],
+  "gift": [
+   "....kkkk....",
+   "..kkrrrrkk..",
+   ".krrrrrrrrk.",
+   "kkkkkkkkkkkk",
+   "krrrrrrrrrrk",
+   "krrryyyyrrrk",
+   "kkkkyyyykkkk",
+   "krrryyyyrrrk",
+   "krrryyyyrrrk",
+   "krrryyyyrrrk",
+   "kkkkkkkkkkkk",
+   "............"
+  ],
+  "crown": [
+   "............",
+   "k....kk....k",
+   "kk..kyyk..kk",
+   "kyk.kyyk.kyk",
+   "kyykyyyykyyk",
+   "kyyyyyyyyyyk",
+   "kyyYyyyyYyyk",
+   "kyyyyyyyyyyk",
+   "kYYYYYYYYYYk",
+   "kkkkkkkkkkkk",
+   "............",
+   "............"
+  ],
+  "clock": [
+   "....kkkk....",
+   "..kkwwwwkk..",
+   ".kwwwwwwwwk.",
+   ".kwwwwkwwwk.",
+   "kwwwwwkwwwwk",
+   "kwwwwwkwwwwk",
+   "kwwwwwkkwwwk",
+   "kwwwwwwwwwwk",
+   ".kwwwwwwwwk.",
+   ".kwwwwwwwwk.",
+   "..kkwwwwkk..",
+   "....kkkk...."
+  ],
+  "swap": [
+   "............",
+   "....gg......",
+   "...gggg.....",
+   "..gggggg....",
+   ".gggggggg...",
+   "............",
+   "...pppppppp.",
+   "....pppppp..",
+   ".....pppp...",
+   "......pp....",
+   "............",
+   "............"
+  ]
+ }
+}

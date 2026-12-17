@@ -1,0 +1,32 @@
+{
+  "name": "星契灵兽 · 像素回合制养成RPG",
+  "short_name": "星契灵兽",
+  "description": "Q版像素风回合制灵兽养成RPG：收集灵兽、升星进化、带狗粮、刷符文、策略回合战斗。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d0b21",
+  "theme_color": "#12122b",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

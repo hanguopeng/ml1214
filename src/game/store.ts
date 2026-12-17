@@ -1,0 +1,1234 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import type {
+  BattleMode,
+  BattleResultInfo,
+  CollectionMilestoneDef,
+  ComputedStats,
+  DailyState,
+  GachaResult,
+  GameStats,
+  Items,
+  MissionDef,
+  Monster,
+  MonsterPresets,
+  PlayerInfo,
+  PresetSlot,
+  Resources,
+  RewardSummary,
+  Rune,
+  Settings,
+  StageDef,
+  DungeonFloorDef,
+} from './types';
+import {
+  LEVEL_CAP,
+  MAX_PLAYER_LEVEL,
+  MAX_STAR,
+  POTION_EXP,
+  SHOP_PRICES,
+  STAMINA_REGEN_MS,
+  STAR_UP_COST,
+  UNIT_EXP_NEED,
+  maxStamina,
+  todayStr,
+} from './constants';
+import { SPECIES_MAP, getSpecies } from '../data/species';
+import { RUNE_SETS } from '../data/runes';
+import { MISSION_MAP, MISSIONS } from '../data/missions';
+import { ACHIEVEMENTS, ACHIEVEMENT_MAP } from '../data/achievements';
+import { DAILY_MISSIONS, DAILY_MISSION_MAP } from '../data/daily';
+import { COLLECTION_MILESTONES, COLLECTION_MILESTONE_MAP } from '../data/collection';
+import { CHAPTERS, DUNGEON_FLOORS, DUNGEON_MAP, STAGES, STAGE_MAP, getStage } from '../data/stages';
+import { computeMonsterStats, addMonsterExp, maxLevelOf, computeStats } from './stats';
+import {
+  chooseBestRunes,
+  generateRune,
+  runeSellValue,
+  upgradeRuneMax,
+  upgradeRuneOnce,
+  type UpgradeResult,
+} from './runes';
+import { mulberry32, uid } from './rng';
+import { performGacha } from './gacha';
+import { achievementProgress, dailyMissionProgress, missionProgress } from './missions';
+import {
+  addPlayerExp,
+  calcStars,
+  computeStaminaRegen,
+  emptyRewardSummary,
+  grantTeamExp,
+  mergeRewardSummaries,
+  rollDungeonRewards,
+  rollStageRewards,
+  summarizeRewards,
+  type RolledRewards,
+} from './progression';
+import { buildAllyUnits, buildEnemyWaves } from './battle/units';
+import { simulateBattle } from './battle/simulate';
+
+export interface GameData {
+  version: number;
+  onboarded: boolean;
+  player: PlayerInfo;
+  resources: Resources;
+  items: Items;
+  monsters: Monster[];
+  team: string[];
+  runes: Rune[];
+  discovered: string[];
+  summonPity: number;
+  stats: GameStats;
+  missionsClaimed: string[];
+  achievementsClaimed: string[];
+  collectionClaimed: string[];
+  runePresets: Record<string, MonsterPresets>;
+  stageStars: Record<string, number>;
+  clearedStages: string[];
+  clearedDungeonFloors: number[];
+  settings: Settings;
+  staminaTs: number;
+  daily: DailyState;
+  lastSeen: number;
+}
+
+export interface SweepOutcome {
+  summary: RewardSummary | null;
+  wins: number;
+  attempts: number;
+  reason: '' | 'stamina' | 'defeat' | 'locked' | 'team';
+}
+
+export interface RuneUpgradeOutcome {
+  levelsGained: number;
+  spent: number;
+  rolls: UpgradeResult['rolls'];
+  levels: number[];
+  newLevel: number;
+}
+
+function emptyDaily(date: string): DailyState {
+  return {
+    date,
+    staminaBought: 0,
+    counters: { battlesWon: 0, summons: 0, runeUpgrades: 0, dungeonClears: 0 },
+    claimed: [],
+  };
+}
+
+/** 跨日时把每日状态重置为空白（同日原样返回） */
+function freshDaily(daily: DailyState, now: number): DailyState {
+  const today = todayStr(now);
+  return daily.date === today ? daily : emptyDaily(today);
+}
+
+function clonePresets(src: Record<string, MonsterPresets>): Record<string, MonsterPresets> {
+  const out: Record<string, MonsterPresets> = {};
+  for (const [k, v] of Object.entries(src)) {
+    const p: MonsterPresets = {};
+    if (v.a) p.a = { runes: { ...v.a.runes }, savedAt: v.a.savedAt };
+    if (v.b) p.b = { runes: { ...v.b.runes }, savedAt: v.b.savedAt };
+    out[k] = p;
+  }
+  return out;
+}
+
+function rewardOutcome(r: MissionDef['reward']): Partial<RewardSummary> {
+  return {
+    gold: r.gold ?? 0,
+    gems: r.gems ?? 0,
+    scrolls: r.scrolls ?? 0,
+    potionSmall: r.potionSmall ?? 0,
+    potionMedium: r.potionMedium ?? 0,
+    potionLarge: r.potionLarge ?? 0,
+  };
+}
+
+function applyReward(s: GameData, r: MissionDef['reward']): Pick<GameData, 'resources' | 'items'> {
+  return {
+    resources: {
+      ...s.resources,
+      gold: s.resources.gold + (r.gold ?? 0),
+      gems: s.resources.gems + (r.gems ?? 0),
+      scrolls: s.resources.scrolls + (r.scrolls ?? 0),
+    },
+    items: {
+      ...s.items,
+      potionSmall: s.items.potionSmall + (r.potionSmall ?? 0),
+      potionMedium: s.items.potionMedium + (r.potionMedium ?? 0),
+      potionLarge: s.items.potionLarge + (r.potionLarge ?? 0),
+    },
+  };
+}
+
+function emptyStats(): GameStats {
+  return {
+    totalSummons: 0,
+    tenPulls: 0,
+    stageClears: {},
+    dungeonClears: {},
+    runeUpgrades: 0,
+    starUps: 0,
+    maxStar: 2,
+    battlesWon: 0,
+  };
+}
+
+function starterRune(
+  setId: Rune['setId'],
+  slot: number,
+  grade: number,
+  targetLevel: number,
+  rng: () => number,
+  id: string
+): Rune {
+  let rune = generateRune(setId, slot, grade, rng, id);
+  for (let i = 0; i < targetLevel; i++) {
+    const res = upgradeRuneOnce(rune, rng);
+    if (!res) break;
+    rune = res.rune;
+  }
+  return rune;
+}
+
+export function createInitialState(now = Date.now()): GameData {
+  const rng = mulberry32(20261215);
+  const carry: Monster = {
+    id: uid('m'),
+    speciesId: 'chiyan',
+    star: 4,
+    level: 10,
+    exp: 0,
+    runes: {},
+    locked: true,
+    createdAt: now,
+  };
+  const healer: Monster = {
+    id: uid('m'),
+    speciesId: 'lushui',
+    star: 3,
+    level: 8,
+    exp: 0,
+    runes: {},
+    locked: false,
+    createdAt: now + 1,
+  };
+  const fodder1: Monster = {
+    id: uid('m'),
+    speciesId: 'huomiao',
+    star: 2,
+    level: 1,
+    exp: 0,
+    runes: {},
+    locked: false,
+    createdAt: now + 2,
+  };
+  const fodder2: Monster = {
+    id: uid('m'),
+    speciesId: 'shuidi',
+    star: 2,
+    level: 1,
+    exp: 0,
+    runes: {},
+    locked: false,
+    createdAt: now + 3,
+  };
+
+  // 新手礼装：4 件猛攻 + 2 件守护（3★ +3），直接穿在赤焰狐身上
+  const starterRunes: Rune[] = [];
+  const fatalSlots = [1, 2, 3, 4];
+  const guardSlots = [5, 6];
+  fatalSlots.forEach((slot, i) => {
+    const r = starterRune('fatal', slot, 3, 3, rng, `r_starter_f${i}`);
+    r.equippedBy = carry.id;
+    carry.runes[slot] = r.id;
+    starterRunes.push(r);
+  });
+  guardSlots.forEach((slot, i) => {
+    const r = starterRune('guard', slot, 3, 3, rng, `r_starter_g${i}`);
+    r.equippedBy = carry.id;
+    carry.runes[slot] = r.id;
+    starterRunes.push(r);
+  });
+
+  // 背包里的额外符文
+  const extraRunes: Rune[] = [
+    generateRune('blade', 4, 2, rng, 'r_starter_e1'),
+    generateRune('blade', 4, 2, rng, 'r_starter_e2'),
+    generateRune('swift', 2, 2, rng, 'r_starter_e3'),
+    generateRune('focus', 6, 2, rng, 'r_starter_e4'),
+    generateRune('fatal', 1, 2, rng, 'r_starter_e5'),
+    generateRune('guard', 5, 2, rng, 'r_starter_e6'),
+  ];
+
+  return {
+    version: 1,
+    onboarded: false,
+    player: { name: '星契师', level: 1, exp: 0 },
+    resources: { stamina: 80, gems: 1500, scrolls: 30, gold: 30000 },
+    items: { potionSmall: 10, potionMedium: 3, potionLarge: 0 },
+    monsters: [carry, healer, fodder1, fodder2],
+    team: [carry.id, healer.id, fodder1.id, fodder2.id],
+    runes: [...starterRunes, ...extraRunes],
+    discovered: ['chiyan', 'lushui', 'huomiao', 'shuidi'],
+    summonPity: 0,
+    stats: { ...emptyStats(), maxStar: 4 },
+    missionsClaimed: [],
+    achievementsClaimed: [],
+    collectionClaimed: [],
+    runePresets: {},
+    stageStars: {},
+    clearedStages: [],
+    clearedDungeonFloors: [],
+    settings: { sfx: true, music: true, autoBattle: false, speed: 2, autoStrategy: 'default' },
+    staminaTs: now,
+    daily: emptyDaily(todayStr(now)),
+    lastSeen: now,
+  };
+}
+
+function cloneData(s: GameData): GameData {
+  return {
+    version: s.version,
+    onboarded: s.onboarded,
+    player: { ...s.player },
+    resources: { ...s.resources },
+    items: { ...s.items },
+    monsters: s.monsters.map((m) => ({ ...m, runes: { ...m.runes } })),
+    team: [...s.team],
+    runes: s.runes.map((r) => ({
+      ...r,
+      main: { ...r.main },
+      subs: r.subs.map((x) => ({ ...x })),
+    })),
+    discovered: [...s.discovered],
+    summonPity: s.summonPity,
+    stats: {
+      ...s.stats,
+      stageClears: { ...s.stats.stageClears },
+      dungeonClears: { ...s.stats.dungeonClears },
+    },
+    missionsClaimed: [...s.missionsClaimed],
+    achievementsClaimed: [...s.achievementsClaimed],
+    collectionClaimed: [...s.collectionClaimed],
+    runePresets: clonePresets(s.runePresets),
+    stageStars: { ...s.stageStars },
+    clearedStages: [...s.clearedStages],
+    clearedDungeonFloors: [...s.clearedDungeonFloors],
+    settings: { ...s.settings },
+    staminaTs: s.staminaTs,
+    daily: { ...s.daily, counters: { ...s.daily.counters }, claimed: [...s.daily.claimed] },
+    lastSeen: s.lastSeen,
+  };
+}
+
+function pickData(s: GameData): GameData {
+  return {
+    version: s.version,
+    onboarded: s.onboarded,
+    player: s.player,
+    resources: s.resources,
+    items: s.items,
+    monsters: s.monsters,
+    team: s.team,
+    runes: s.runes,
+    discovered: s.discovered,
+    summonPity: s.summonPity,
+    stats: s.stats,
+    missionsClaimed: s.missionsClaimed,
+    achievementsClaimed: s.achievementsClaimed,
+    collectionClaimed: s.collectionClaimed,
+    runePresets: s.runePresets,
+    stageStars: s.stageStars,
+    clearedStages: s.clearedStages,
+    clearedDungeonFloors: s.clearedDungeonFloors,
+    settings: s.settings,
+    staminaTs: s.staminaTs,
+    daily: s.daily,
+    lastSeen: s.lastSeen,
+  };
+}
+
+export interface GameStore extends GameData {
+  completeOnboarding: (name: string) => void;
+  tickStamina: (now?: number) => void;
+  spendStamina: (amount: number) => boolean;
+  summon: (count: 1 | 10) => GachaResult[] | null;
+  toggleLock: (monsterId: string) => void;
+  usePotion: (monsterId: string, size: 'small' | 'medium' | 'large') => { levelsGained: number; from: number; to: number } | null;
+  setTeam: (ids: string[]) => void;
+  autoTeamFodder: () => void;
+  recommendTeam: () => void;
+  starUp: (monsterId: string, materialIds: string[]) => number | null;
+  equipRune: (runeId: string, monsterId: string) => boolean;
+  unequipRune: (runeId: string) => void;
+  quickEquip: (monsterId: string) => number;
+  upgradeRune: (runeId: string, mode: 'one' | 'max') => RuneUpgradeOutcome | null;
+  sellRune: (runeId: string) => number;
+  cleanupRunes: () => { count: number; gold: number };
+  claimMission: (missionId: string) => Partial<RewardSummary> | null;
+  claimDailyMission: (missionId: string) => Partial<RewardSummary> | null;
+  claimAchievement: (achievementId: string) => Partial<RewardSummary> | null;
+  claimCollectionReward: (milestoneId: string) => Partial<RewardSummary> | null;
+  saveRunePreset: (monsterId: string, slot: PresetSlot) => boolean;
+  /** 把方案符文穿到灵兽身上（会从其他灵兽处取下同符文并卸下当前装备）；返回成功装备的件数 */
+  applyRunePreset: (monsterId: string, slot: PresetSlot) => number;
+  deleteRunePreset: (monsterId: string, slot: PresetSlot) => boolean;
+  buyStamina: () => boolean;
+  buyScroll: () => boolean;
+  buyGold: () => boolean;
+  updateSettings: (partial: Partial<Settings>) => void;
+  resolveBattleRewards: (info: {
+    mode: BattleMode;
+    id: string;
+    survivors: number;
+    teamIds: string[];
+  }) => RewardSummary | null;
+  sweep: (mode: BattleMode, id: string, runs: number) => SweepOutcome;
+  resetSave: () => void;
+}
+
+/** 把一次胜利的奖励应用到数据草稿（供单场结算与连续扫荡共用） */
+function applyWinToDraft(
+  draft: GameData,
+  mode: BattleMode,
+  id: string,
+  survivors: number,
+  teamIds: string[],
+  rng: () => number,
+  now: number
+): RewardSummary {
+  let rolled: RolledRewards;
+  let stars = 0;
+  const validTeamIds = teamIds.filter((tid) => draft.monsters.some((m) => m.id === tid));
+  const totalAllies = Math.max(1, validTeamIds.length);
+
+  if (mode === 'story') {
+    const stage = getStage(id);
+    const firstClear = !draft.clearedStages.includes(id);
+    rolled = rollStageRewards(stage, firstClear, rng, now);
+    stars = calcStars(survivors, totalAllies);
+    if (firstClear) draft.clearedStages.push(id);
+    draft.stageStars[id] = Math.max(draft.stageStars[id] ?? 0, stars);
+    draft.stats.stageClears[id] = (draft.stats.stageClears[id] ?? 0) + 1;
+  } else {
+    const floor = DUNGEON_MAP[Number(id)];
+    if (!floor) throw new Error(`Unknown dungeon floor ${id}`);
+    const firstClear = !draft.clearedDungeonFloors.includes(floor.floor);
+    rolled = rollDungeonRewards(floor, firstClear, rng, now);
+    stars = calcStars(survivors, totalAllies);
+    if (firstClear) {
+      draft.clearedDungeonFloors.push(floor.floor);
+      draft.clearedDungeonFloors.sort((a, b) => a - b);
+    }
+    draft.stats.dungeonClears[String(floor.floor)] = (draft.stats.dungeonClears[String(floor.floor)] ?? 0) + 1;
+  }
+
+  draft.resources.gold += rolled.gold;
+  draft.resources.gems += rolled.gems;
+  draft.resources.scrolls += rolled.scrolls;
+  draft.items.potionSmall += rolled.potionSmall;
+  draft.items.potionMedium += rolled.potionMedium;
+  draft.items.potionLarge += rolled.potionLarge;
+
+  const fodders: { speciesId: string; monsterId: string }[] = [];
+  rolled.fodderSpecies.forEach((sp, i) => {
+    const m: Monster = {
+      id: uid('m'),
+      speciesId: sp,
+      star: 2,
+      level: 1,
+      exp: 0,
+      runes: {},
+      locked: false,
+      createdAt: now + i,
+    };
+    draft.monsters.push(m);
+    if (!draft.discovered.includes(sp)) draft.discovered.push(sp);
+    fodders.push({ speciesId: sp, monsterId: m.id });
+  });
+
+  draft.runes.push(...rolled.runes);
+
+  // 上阵灵兽（含狗粮）获得经验
+  const expRes = grantTeamExp(draft.monsters, validTeamIds, rolled.unitExp);
+  draft.monsters = expRes.monsters;
+
+  const pExp = addPlayerExp(draft.player.level, draft.player.exp, rolled.playerExp);
+  draft.player = { ...draft.player, level: pExp.level, exp: pExp.exp };
+  if (pExp.levelsGained > 0) {
+    draft.resources.stamina = Math.min(maxStamina(pExp.level), draft.resources.stamina + pExp.staminaGain);
+    draft.staminaTs = now;
+  }
+  draft.stats.battlesWon += 1;
+  const daily = freshDaily(draft.daily, now);
+  draft.daily = {
+    ...daily,
+    counters: {
+      ...daily.counters,
+      battlesWon: daily.counters.battlesWon + 1,
+      dungeonClears: daily.counters.dungeonClears + (mode === 'dungeon' ? 1 : 0),
+    },
+  };
+  draft.lastSeen = now;
+
+  return summarizeRewards(rolled, expRes.levelUps, pExp.levelsGained, stars, fodders);
+}
+
+export const useGame = create<GameStore>()(
+  persist(
+    (set, get) => ({
+      ...createInitialState(),
+
+      completeOnboarding: (name) => {
+        get().tickStamina();
+        const clean = name.trim().slice(0, 12) || '星契师';
+        set({ onboarded: true, player: { ...get().player, name: clean } });
+      },
+
+      tickStamina: (now = Date.now()) => {
+        const s = get();
+        const { stamina, ts } = computeStaminaRegen(
+          s.resources.stamina,
+          s.player.level,
+          s.staminaTs,
+          now,
+          STAMINA_REGEN_MS
+        );
+        const today = todayStr(now);
+        const dailyChanged = s.daily.date !== today;
+        const daily = dailyChanged ? emptyDaily(today) : s.daily;
+        if (stamina !== s.resources.stamina || ts !== s.staminaTs || dailyChanged) {
+          set({
+            resources: { ...s.resources, stamina },
+            staminaTs: ts,
+            daily,
+            lastSeen: now,
+          });
+        }
+      },
+
+      spendStamina: (amount) => {
+        get().tickStamina();
+        const s = get();
+        if (s.resources.stamina < amount) return false;
+        const wasFull = s.resources.stamina >= maxStamina(s.player.level);
+        const now = Date.now();
+        set({
+          resources: { ...s.resources, stamina: s.resources.stamina - amount },
+          staminaTs: wasFull ? now : s.staminaTs,
+          lastSeen: now,
+        });
+        return true;
+      },
+
+      summon: (count) => {
+        get().tickStamina();
+        const s = get();
+        const scrollCost = count === 1 ? SHOP_PRICES.scroll.amount : 10;
+        const gemCost = count === 1 ? 100 : 1000;
+        let useScrolls = s.resources.scrolls >= scrollCost;
+        if (!useScrolls && s.resources.gems < gemCost) return null;
+        const now = Date.now();
+        const rng = mulberry32((now ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
+        const out = performGacha(count, s.summonPity, s.discovered, rng, now);
+        const resources: Resources = useScrolls
+          ? { ...s.resources, scrolls: s.resources.scrolls - scrollCost }
+          : { ...s.resources, gems: s.resources.gems - gemCost };
+        const discovered = [...s.discovered];
+        for (const r of out.results) {
+          if (!discovered.includes(r.speciesId)) discovered.push(r.speciesId);
+        }
+        const stats: GameStats = {
+          ...s.stats,
+          totalSummons: s.stats.totalSummons + count,
+          tenPulls: s.stats.tenPulls + (count === 10 ? 1 : 0),
+        };
+        const dailyBase = freshDaily(s.daily, now);
+        const daily: DailyState = {
+          ...dailyBase,
+          counters: { ...dailyBase.counters, summons: dailyBase.counters.summons + count },
+        };
+        set({
+          resources,
+          monsters: [...s.monsters, ...out.monsters],
+          discovered,
+          summonPity: out.pityAfter,
+          stats,
+          daily,
+          lastSeen: now,
+        });
+        return out.results;
+      },
+
+      toggleLock: (monsterId) => {
+        set({
+          monsters: get().monsters.map((m) => (m.id === monsterId ? { ...m, locked: !m.locked } : m)),
+        });
+      },
+
+      usePotion: (monsterId, size) => {
+        const s = get();
+        const key = size === 'small' ? 'potionSmall' : size === 'medium' ? 'potionMedium' : 'potionLarge';
+        const count = s.items[key];
+        const monster = s.monsters.find((m) => m.id === monsterId);
+        if (!monster || count <= 0) return null;
+        if (monster.level >= maxLevelOf(monster.star)) return null;
+        const res = addMonsterExp(monster, POTION_EXP[size]);
+        if (res.levelsGained === 0 && res.wasted) return null;
+        set({
+          items: { ...s.items, [key]: count - 1 },
+          monsters: s.monsters.map((m) => (m.id === monsterId ? res.monster : m)),
+        });
+        return { levelsGained: res.levelsGained, from: monster.level, to: res.monster.level };
+      },
+
+      setTeam: (ids) => {
+        const s = get();
+        const valid = ids.filter((id, i) => ids.indexOf(id) === i && s.monsters.some((m) => m.id === id)).slice(0, 4);
+        set({ team: valid });
+      },
+
+      autoTeamFodder: () => {
+        const s = get();
+        const power = (m: Monster) => computeMonsterStats(m, getSpecies(m.speciesId), s.runes).power;
+        const sorted = [...s.monsters].sort((a, b) => power(b) - power(a));
+        if (sorted.length === 0) return;
+        const leader = sorted[0];
+        const fodders = s.monsters
+          .filter((m) => m.id !== leader.id && !m.locked && SPECIES_MAP[m.speciesId]?.isFodder)
+          .sort((a, b) => a.star - b.star || a.level - b.level || a.createdAt - b.createdAt);
+        const team = [leader.id, ...fodders.slice(0, 3).map((m) => m.id)];
+        if (team.length < 4) {
+          const extras = sorted.filter((m) => !team.includes(m.id) && !m.locked && m.id !== leader.id);
+          for (const m of extras) {
+            if (team.length >= 4) break;
+            team.push(m.id);
+          }
+        }
+        set({ team });
+      },
+
+      recommendTeam: () => {
+        const s = get();
+        const sorted = [...s.monsters].sort(
+          (a, b) =>
+            computeMonsterStats(b, getSpecies(b.speciesId), s.runes).power -
+            computeMonsterStats(a, getSpecies(a.speciesId), s.runes).power
+        );
+        set({ team: sorted.slice(0, 4).map((m) => m.id) });
+      },
+
+      starUp: (monsterId, materialIds) => {
+        const s = get();
+        const target = s.monsters.find((m) => m.id === monsterId);
+        if (!target) return null;
+        if (target.star >= MAX_STAR) return null;
+        if (target.level < maxLevelOf(target.star)) return null;
+        const need = STAR_UP_COST[target.star];
+        if (!need || materialIds.length !== need) return null;
+        const unique = Array.from(new Set(materialIds));
+        if (unique.length !== need || unique.includes(monsterId)) return null;
+        const mats: Monster[] = [];
+        for (const id of unique) {
+          const m = s.monsters.find((x) => x.id === id);
+          if (!m || m.star !== target.star || m.locked || s.team.includes(m.id)) return null;
+          mats.push(m);
+        }
+        const matSet = new Set(unique);
+        const runes = s.runes.map((r) =>
+          r.equippedBy && matSet.has(r.equippedBy) ? { ...r, equippedBy: null } : r
+        );
+        const newStar = target.star + 1;
+        const monsters = s.monsters
+          .filter((m) => !matSet.has(m.id))
+          .map((m) => (m.id === monsterId ? { ...m, star: newStar, exp: 0 } : m));
+        const runePresets = { ...s.runePresets };
+        for (const id of unique) delete runePresets[id];
+        set({
+          monsters,
+          runes,
+          runePresets,
+          stats: {
+            ...s.stats,
+            starUps: s.stats.starUps + 1,
+            maxStar: Math.max(s.stats.maxStar, newStar),
+          },
+        });
+        return newStar;
+      },
+
+      equipRune: (runeId, monsterId) => {
+        const s = get();
+        const rune = s.runes.find((r) => r.id === runeId);
+        const monster = s.monsters.find((m) => m.id === monsterId);
+        if (!rune || !monster) return false;
+        const slot = rune.slot;
+        const prevOwnerId = rune.equippedBy;
+        const oldRuneId = monster.runes[slot];
+        if (prevOwnerId === monsterId && oldRuneId === runeId) return true;
+
+        const monsters = s.monsters.map((m) => {
+          if (m.id === monsterId) {
+            const nextRunes = { ...m.runes };
+            nextRunes[slot] = runeId;
+            return { ...m, runes: nextRunes };
+          }
+          if (prevOwnerId && m.id === prevOwnerId) {
+            const nextRunes = { ...m.runes };
+            for (const k of Object.keys(nextRunes)) {
+              if (nextRunes[Number(k)] === runeId) delete nextRunes[Number(k)];
+            }
+            return { ...m, runes: nextRunes };
+          }
+          return m;
+        });
+        const runes = s.runes.map((r) => {
+          if (r.id === runeId) return { ...r, equippedBy: monsterId };
+          if (oldRuneId && r.id === oldRuneId) return { ...r, equippedBy: null };
+          return r;
+        });
+        set({ monsters, runes });
+        return true;
+      },
+
+      unequipRune: (runeId) => {
+        const s = get();
+        const rune = s.runes.find((r) => r.id === runeId);
+        if (!rune || !rune.equippedBy) return;
+        const ownerId = rune.equippedBy;
+        const monsters = s.monsters.map((m) => {
+          if (m.id !== ownerId) return m;
+          const nextRunes = { ...m.runes };
+          for (const k of Object.keys(nextRunes)) {
+            if (nextRunes[Number(k)] === runeId) delete nextRunes[Number(k)];
+          }
+          return { ...m, runes: nextRunes };
+        });
+        const runes = s.runes.map((r) => (r.id === runeId ? { ...r, equippedBy: null } : r));
+        set({ monsters, runes });
+      },
+
+      quickEquip: (monsterId) => {
+        const s = get();
+        const monster = s.monsters.find((m) => m.id === monsterId);
+        if (!monster) return 0;
+        const sp = getSpecies(monster.speciesId);
+        const tempRunes = s.runes.map((r) => (r.equippedBy === monsterId ? { ...r, equippedBy: null } : r));
+        const tempMonster: Monster = { ...monster, runes: {} };
+        const chosen = chooseBestRunes(tempMonster, tempRunes, sp.role);
+        const chosenIds = new Set(Object.values(chosen));
+        const runes = tempRunes.map((r) => (chosenIds.has(r.id) ? { ...r, equippedBy: monsterId } : r));
+        const monsters = s.monsters.map((m) => (m.id === monsterId ? { ...m, runes: chosen } : m));
+        set({ runes, monsters });
+        return Object.keys(chosen).length;
+      },
+
+      upgradeRune: (runeId, mode) => {
+        get().tickStamina();
+        const s = get();
+        const rune = s.runes.find((r) => r.id === runeId);
+        if (!rune || rune.level >= 15) return null;
+        const now = Date.now();
+        const rng = mulberry32((now ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
+        const dailyBase = freshDaily(s.daily, now);
+        if (mode === 'one') {
+          const res = upgradeRuneOnce(rune, rng);
+          if (!res) return null;
+          if (s.resources.gold < res.cost) return null;
+          set({
+            resources: { ...s.resources, gold: s.resources.gold - res.cost },
+            runes: s.runes.map((r) => (r.id === runeId ? res.rune : r)),
+            stats: { ...s.stats, runeUpgrades: s.stats.runeUpgrades + 1 },
+            daily: {
+              ...dailyBase,
+              counters: { ...dailyBase.counters, runeUpgrades: dailyBase.counters.runeUpgrades + 1 },
+            },
+          });
+          return {
+            levelsGained: 1,
+            spent: res.cost,
+            rolls: res.rolls,
+            levels: res.levels,
+            newLevel: res.rune.level,
+          };
+        }
+        const res = upgradeRuneMax(rune, s.resources.gold, rng);
+        if (res.levelsGained === 0) return null;
+        set({
+          resources: { ...s.resources, gold: s.resources.gold - res.spent },
+          runes: s.runes.map((r) => (r.id === runeId ? res.rune : r)),
+          stats: { ...s.stats, runeUpgrades: s.stats.runeUpgrades + res.levelsGained },
+          daily: {
+            ...dailyBase,
+            counters: {
+              ...dailyBase.counters,
+              runeUpgrades: dailyBase.counters.runeUpgrades + res.levelsGained,
+            },
+          },
+        });
+        return {
+          levelsGained: res.levelsGained,
+          spent: res.spent,
+          rolls: res.rolls,
+          levels: res.levels,
+          newLevel: res.rune.level,
+        };
+      },
+
+      sellRune: (runeId) => {
+        const s = get();
+        const rune = s.runes.find((r) => r.id === runeId);
+        if (!rune || rune.equippedBy) return 0;
+        const gold = runeSellValue(rune);
+        set({
+          runes: s.runes.filter((r) => r.id !== runeId),
+          resources: { ...s.resources, gold: s.resources.gold + gold },
+        });
+        return gold;
+      },
+
+      cleanupRunes: () => {
+        const s = get();
+        const junk = s.runes.filter((r) => !r.equippedBy && r.grade <= 2);
+        if (junk.length === 0) return { count: 0, gold: 0 };
+        const gold = junk.reduce((sum, r) => sum + runeSellValue(r), 0);
+        const junkIds = new Set(junk.map((r) => r.id));
+        set({
+          runes: s.runes.filter((r) => !junkIds.has(r.id)),
+          resources: { ...s.resources, gold: s.resources.gold + gold },
+        });
+        return { count: junk.length, gold };
+      },
+
+      claimMission: (missionId) => {
+        const s = get();
+        const def = MISSION_MAP[missionId];
+        if (!def || s.missionsClaimed.includes(missionId)) return null;
+        if (missionProgress(def, s.stats) < def.target) return null;
+        set({
+          missionsClaimed: [...s.missionsClaimed, missionId],
+          ...applyReward(s, def.reward),
+        });
+        return rewardOutcome(def.reward);
+      },
+
+      claimDailyMission: (missionId) => {
+        get().tickStamina();
+        const s = get();
+        const def = DAILY_MISSION_MAP[missionId];
+        if (!def || s.daily.claimed.includes(missionId)) return null;
+        if (dailyMissionProgress(def.metric, s.daily.counters) < def.target) return null;
+        set({
+          daily: { ...s.daily, claimed: [...s.daily.claimed, missionId] },
+          ...applyReward(s, def.reward),
+        });
+        return rewardOutcome(def.reward);
+      },
+
+      claimAchievement: (achievementId) => {
+        const s = get();
+        const def = ACHIEVEMENT_MAP[achievementId];
+        if (!def || s.achievementsClaimed.includes(achievementId)) return null;
+        if (achievementProgress(def, s) < def.target) return null;
+        set({
+          achievementsClaimed: [...s.achievementsClaimed, achievementId],
+          ...applyReward(s, def.reward),
+        });
+        return rewardOutcome(def.reward);
+      },
+
+      claimCollectionReward: (milestoneId) => {
+        const s = get();
+        const def = COLLECTION_MILESTONE_MAP[milestoneId];
+        if (!def || s.collectionClaimed.includes(milestoneId)) return null;
+        if (s.discovered.length < def.need) return null;
+        set({
+          collectionClaimed: [...s.collectionClaimed, milestoneId],
+          ...applyReward(s, def.reward),
+        });
+        return rewardOutcome(def.reward);
+      },
+
+      saveRunePreset: (monsterId, slot) => {
+        const s = get();
+        const monster = s.monsters.find((m) => m.id === monsterId);
+        if (!monster) return false;
+        const validIds = new Set(s.runes.map((r) => r.id));
+        const runes: Record<number, string> = {};
+        for (const [k, id] of Object.entries(monster.runes)) {
+          if (validIds.has(id)) runes[Number(k)] = id;
+        }
+        if (Object.keys(runes).length === 0) return false;
+        const cur = s.runePresets[monsterId] ?? {};
+        set({
+          runePresets: {
+            ...s.runePresets,
+            [monsterId]: { ...cur, [slot]: { runes, savedAt: Date.now() } },
+          },
+        });
+        return true;
+      },
+
+      applyRunePreset: (monsterId, slot) => {
+        const s = get();
+        const monster = s.monsters.find((m) => m.id === monsterId);
+        const preset = s.runePresets[monsterId]?.[slot];
+        if (!monster || !preset) return 0;
+        const runeById = new Map(s.runes.map((r) => [r.id, r]));
+        const entries = Object.entries(preset.runes)
+          .map(([slotKey, runeId]) => [Number(slotKey), runeId] as const)
+          .filter(([slotNum, runeId]) => {
+            const r = runeById.get(runeId);
+            return !!r && r.slot === slotNum;
+          });
+        if (entries.length === 0) return 0;
+        const targetRuneIds = new Set(entries.map(([, id]) => id));
+
+        // 目标灵兽当前装备全部卸下；方案符文从原主人身上取下
+        const nextRunes = s.runes.map((r) =>
+          r.equippedBy === monsterId && !targetRuneIds.has(r.id) ? { ...r, equippedBy: null } : { ...r }
+        );
+        const runeMap = new Map(nextRunes.map((r) => [r.id, r]));
+        const stripped = s.monsters.map((m) => {
+          if (m.id === monsterId) return { ...m, runes: {} as Record<number, string> };
+          let changed = false;
+          const next = { ...m.runes };
+          for (const k of Object.keys(next)) {
+            if (targetRuneIds.has(next[Number(k)])) {
+              delete next[Number(k)];
+              changed = true;
+            }
+          }
+          return changed ? { ...m, runes: next } : m;
+        });
+        const applied: Record<number, string> = {};
+        for (const [slotNum, runeId] of entries) {
+          const r = runeMap.get(runeId);
+          if (!r) continue;
+          r.equippedBy = monsterId;
+          applied[slotNum] = runeId;
+        }
+        const monsters = stripped.map((m) => (m.id === monsterId ? { ...m, runes: applied } : m));
+        set({ runes: nextRunes, monsters });
+        return Object.keys(applied).length;
+      },
+
+      deleteRunePreset: (monsterId, slot) => {
+        const s = get();
+        const cur = s.runePresets[monsterId];
+        if (!cur || !cur[slot]) return false;
+        const next: MonsterPresets = { ...cur };
+        delete next[slot];
+        const runePresets = { ...s.runePresets };
+        if (next.a || next.b) runePresets[monsterId] = next;
+        else delete runePresets[monsterId];
+        set({ runePresets });
+        return true;
+      },
+
+      buyStamina: () => {
+        get().tickStamina();
+        const s = get();
+        const price = SHOP_PRICES.staminaPack;
+        const cap = maxStamina(s.player.level);
+        if (s.daily.staminaBought >= price.dailyLimit) return false;
+        if (s.resources.gems < price.gems) return false;
+        if (s.resources.stamina >= cap) return false;
+        set({
+          resources: {
+            ...s.resources,
+            gems: s.resources.gems - price.gems,
+            stamina: Math.min(cap, s.resources.stamina + price.stamina),
+          },
+          daily: { ...s.daily, staminaBought: s.daily.staminaBought + 1 },
+        });
+        return true;
+      },
+
+      buyScroll: () => {
+        const s = get();
+        const price = SHOP_PRICES.scroll;
+        if (s.resources.gems < price.gems) return false;
+        set({
+          resources: { ...s.resources, gems: s.resources.gems - price.gems, scrolls: s.resources.scrolls + price.amount },
+        });
+        return true;
+      },
+
+      buyGold: () => {
+        const s = get();
+        const price = SHOP_PRICES.goldPack;
+        if (s.resources.gems < price.gems) return false;
+        set({
+          resources: { ...s.resources, gems: s.resources.gems - price.gems, gold: s.resources.gold + price.gold },
+        });
+        return true;
+      },
+
+      updateSettings: (partial) => {
+        set({ settings: { ...get().settings, ...partial } });
+      },
+
+      resolveBattleRewards: ({ mode, id, survivors, teamIds }) => {
+        get().tickStamina();
+        const s = get();
+        const draft = cloneData(s);
+        const now = Date.now();
+        const rng = mulberry32((now ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
+        const summary = applyWinToDraft(draft, mode, id, survivors, teamIds, rng, now);
+        set({ ...draft });
+        return summary;
+      },
+
+      sweep: (mode, id, runs) => {
+        get().tickStamina();
+        const s = get();
+        if (mode === 'story') {
+          if ((s.stageStars[id] ?? 0) <= 0) return { summary: null, wins: 0, attempts: 0, reason: 'locked' };
+        } else {
+          const floor = Number(id);
+          if (!s.clearedDungeonFloors.includes(floor)) return { summary: null, wins: 0, attempts: 0, reason: 'locked' };
+        }
+        if (s.team.length === 0) return { summary: null, wins: 0, attempts: 0, reason: 'team' };
+        const draft = cloneData(s);
+        const now = Date.now();
+        const rng = mulberry32((now ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
+        const stage: StageDef | undefined = mode === 'story' ? STAGE_MAP[id] : undefined;
+        const floor: DungeonFloorDef | undefined = mode === 'dungeon' ? DUNGEON_MAP[Number(id)] : undefined;
+        const def = stage ?? floor;
+        if (!def) return { summary: null, wins: 0, attempts: 0, reason: 'locked' };
+
+        let wins = 0;
+        let attempts = 0;
+        let reason: SweepOutcome['reason'] = '';
+        let total: RewardSummary | null = null;
+
+        for (let i = 0; i < runs; i++) {
+          if (draft.resources.stamina < def.cost) {
+            reason = 'stamina';
+            break;
+          }
+          const cap = maxStamina(draft.player.level);
+          const wasFull = draft.resources.stamina >= cap;
+          draft.resources.stamina -= def.cost;
+          if (wasFull) draft.staminaTs = now;
+          attempts++;
+
+          const teamMonsters = draft.team
+            .map((tid) => draft.monsters.find((m) => m.id === tid))
+            .filter((m): m is Monster => !!m);
+          if (teamMonsters.length === 0) {
+            reason = 'team';
+            break;
+          }
+          const allies = buildAllyUnits(teamMonsters, draft.runes);
+          const waves = buildEnemyWaves(def.waves);
+          const sim = simulateBattle({ allies, waves, seed: Math.floor(rng() * 0x7fffffff) });
+          if (!sim.victory) {
+            reason = 'defeat';
+            break;
+          }
+          const sum = applyWinToDraft(draft, mode, id, sim.survivors, draft.team, rng, now);
+          total = total ? mergeRewardSummaries(total, sum) : sum;
+          wins++;
+        }
+
+        if (attempts > 0) {
+          draft.lastSeen = now;
+          set({ ...draft });
+        }
+        if (total) total.runs = wins;
+        return { summary: total, wins, attempts, reason };
+      },
+
+      resetSave: () => {
+        set({ ...createInitialState() });
+      },
+    }),
+    {
+      name: 'starbond-save-v1',
+      version: 1,
+      partialize: (state) => pickData(state),
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<GameData>;
+        return {
+          ...current,
+          ...p,
+          player: { ...current.player, ...(p.player ?? {}) },
+          resources: { ...current.resources, ...(p.resources ?? {}) },
+          items: { ...current.items, ...(p.items ?? {}) },
+          settings: { ...current.settings, ...(p.settings ?? {}) },
+          stats: {
+            ...emptyStats(),
+            ...(p.stats ?? {}),
+            stageClears: { ...(p.stats?.stageClears ?? {}) },
+            dungeonClears: { ...(p.stats?.dungeonClears ?? {}) },
+          },
+          daily: {
+            ...current.daily,
+            ...(p.daily ?? {}),
+            counters: { ...current.daily.counters, ...(p.daily?.counters ?? {}) },
+            claimed: [...(p.daily?.claimed ?? current.daily.claimed)],
+          },
+          achievementsClaimed: [...(p.achievementsClaimed ?? current.achievementsClaimed)],
+          collectionClaimed: [...(p.collectionClaimed ?? current.collectionClaimed)],
+          runePresets: p.runePresets ?? current.runePresets,
+        };
+      },
+      onRehydrateStorage: () => (state) => {
+        if (!state) return;
+        state.tickStamina();
+        // 每日重置在 tickStamina 中处理
+      },
+    }
+  )
+);
+
+// ============ 选择器与辅助函数 ============
+
+export function monsterStats(state: Pick<GameData, 'runes'>, monster: Monster): ComputedStats {
+  return computeMonsterStats(monster, getSpecies(monster.speciesId), state.runes);
+}
+
+export function teamMonsters(state: Pick<GameData, 'monsters' | 'team'>): Monster[] {
+  return state.team
+    .map((id) => state.monsters.find((m) => m.id === id))
+    .filter((m): m is Monster => !!m);
+}
+
+export function teamPower(state: Pick<GameData, 'monsters' | 'team' | 'runes'>): number {
+  return teamMonsters(state).reduce((sum, m) => sum + monsterStats(state, m).power, 0);
+}
+
+export function isDungeonUnlocked(state: Pick<GameData, 'clearedStages'>): boolean {
+  return state.clearedStages.includes('1-4');
+}
+
+export function isStageUnlocked(state: Pick<GameData, 'clearedStages'>, stage: StageDef): boolean {
+  const flatIndex = STAGES.findIndex((s) => s.id === stage.id);
+  if (flatIndex <= 0) return true;
+  const prev = STAGES[flatIndex - 1];
+  return state.clearedStages.includes(prev.id);
+}
+
+export function isFloorUnlocked(state: Pick<GameData, 'clearedDungeonFloors'>, floor: number): boolean {
+  if (floor <= 1) return true;
+  return state.clearedDungeonFloors.includes(floor - 1);
+}
+
+export function eligibleStarUpMaterials(state: Pick<GameData, 'monsters' | 'team'>, monsterId: string): Monster[] {
+  const target = state.monsters.find((m) => m.id === monsterId);
+  if (!target) return [];
+  return state.monsters.filter(
+    (m) =>
+      m.id !== monsterId &&
+      m.star === target.star &&
+      !m.locked &&
+      !state.team.includes(m.id)
+  );
+}
+
+export function autoSelectStarUpMaterials(
+  state: Pick<GameData, 'monsters' | 'team'>,
+  monsterId: string
+): string[] {
+  const target = state.monsters.find((m) => m.id === monsterId);
+  if (!target) return [];
+  const need = STAR_UP_COST[target.star] ?? 0;
+  const candidates = eligibleStarUpMaterials(state, monsterId).sort((a, b) => {
+    const af = SPECIES_MAP[a.speciesId]?.isFodder ? 0 : 1;
+    const bf = SPECIES_MAP[b.speciesId]?.isFodder ? 0 : 1;
+    return af - bf || a.star - b.star || a.level - b.level || a.createdAt - b.createdAt;
+  });
+  return candidates.slice(0, need).map((m) => m.id);
+}
+
+export interface MissionView {
+  def: MissionDef;
+  progress: number;
+  complete: boolean;
+  claimed: boolean;
+}
+
+export function missionViews(state: Pick<GameData, 'stats' | 'missionsClaimed'>): MissionView[] {
+  return MISSIONS.map((def) => {
+    const progress = Math.min(def.target, missionProgress(def, state.stats));
+    return {
+      def,
+      progress,
+      complete: progress >= def.target,
+      claimed: state.missionsClaimed.includes(def.id),
+    };
+  });
+}
+
+export function dailyMissionViews(state: Pick<GameData, 'daily'>): MissionView[] {
+  return DAILY_MISSIONS.map((def) => {
+    const progress = Math.min(def.target, dailyMissionProgress(def.metric, state.daily.counters));
+    return {
+      def,
+      progress,
+      complete: progress >= def.target,
+      claimed: state.daily.claimed.includes(def.id),
+    };
+  });
+}
+
+export type AchievementViewState = Pick<
+  GameData,
+  'stats' | 'discovered' | 'clearedStages' | 'clearedDungeonFloors' | 'achievementsClaimed'
+>;
+
+export function achievementViews(state: AchievementViewState): MissionView[] {
+  return ACHIEVEMENTS.map((def) => {
+    const progress = Math.min(def.target, achievementProgress(def, state));
+    return {
+      def,
+      progress,
+      complete: progress >= def.target,
+      claimed: state.achievementsClaimed.includes(def.id),
+    };
+  });
+}
+
+export interface CollectionView {
+  def: CollectionMilestoneDef;
+  progress: number;
+  complete: boolean;
+  claimed: boolean;
+}
+
+export function collectionViews(
+  state: Pick<GameData, 'discovered' | 'collectionClaimed'>
+): CollectionView[] {
+  return COLLECTION_MILESTONES.map((def) => {
+    const progress = Math.min(def.need, state.discovered.length);
+    return {
+      def,
+      progress,
+      complete: state.discovered.length >= def.need,
+      claimed: state.collectionClaimed.includes(def.id),
+    };
+  });
+}
+
+export function getNextStage(state: Pick<GameData, 'clearedStages'>): StageDef {
+  for (const ch of CHAPTERS) {
+    for (const st of ch.stages) {
+      if (!state.clearedStages.includes(st.id)) return st;
+    }
+  }
+  return STAGES[STAGES.length - 1];
+}
+
+export function getNextFloor(state: Pick<GameData, 'clearedDungeonFloors'>): DungeonFloorDef {
+  for (const f of DUNGEON_FLOORS) {
+    if (!state.clearedDungeonFloors.includes(f.floor)) return f;
+  }
+  return DUNGEON_FLOORS[DUNGEON_FLOORS.length - 1];
+}
+
+export function runeSetSummary(rune: Rune): string {
+  return RUNE_SETS[rune.setId].name;
+}

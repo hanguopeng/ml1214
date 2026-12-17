@@ -1,0 +1,208 @@
+/* 任务 / 每日 / 成就 / 图鉴里程碑 样式（systems-ui 填充） */
+
+/* ============ 任务弹窗页签 ============ */
+
+.missions-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  margin-bottom: 8px;
+  background: #14102e;
+  border: 2px solid var(--line);
+}
+
+.missions-tab {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 4px;
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--muted);
+  background: transparent;
+  border: 2px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.1s, background 0.1s;
+}
+
+.missions-tab:active {
+  transform: translateY(1px);
+}
+
+.missions-tab.active {
+  color: #241604;
+  background: linear-gradient(180deg, #ffe08a, #ffcf5c);
+  border-color: var(--ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 0 1px var(--gold-d);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.missions-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-family: var(--font-num);
+  font-size: 7px;
+  line-height: 1;
+  color: #fff;
+  background: var(--red);
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+  flex-shrink: 0;
+}
+
+.daily-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  margin-bottom: 8px;
+  font-size: 11px;
+  color: var(--cyan);
+  background: rgba(111, 227, 255, 0.08);
+  border: 1px solid #2a4a6e;
+  border-left: 3px solid var(--cyan);
+  line-height: 1.4;
+}
+
+/* ============ 成就等级标签 ============ */
+
+.ach-tier {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  padding: 1px 4px;
+  font-size: 10px;
+  line-height: 1.3;
+  border: 1px solid var(--ink);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.ach-tier.bronze {
+  color: #ffd9b0;
+  background: #6b3f1e;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.ach-tier.silver {
+  color: #e8f0ff;
+  background: #4a5578;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.ach-tier.gold {
+  color: #ffeab0;
+  background: #7a5a14;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+/* ============ 图鉴收集里程碑 ============ */
+
+.milestone-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.milestone-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  background: #1e1844;
+  border: 2px solid #352b68;
+  min-width: 0;
+}
+
+.milestone-item.complete {
+  border-color: #6b57c9;
+  background: linear-gradient(180deg, #2c2560, #1e1844);
+}
+
+.milestone-item.claimed {
+  opacity: 0.55;
+}
+
+.milestone-item .ms-icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #14102e;
+  border: 2px solid #4b3d8f;
+}
+
+.milestone-item .ms-title {
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.3;
+}
+
+.milestone-item .ms-desc {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.milestone-item .ms-reward {
+  font-size: 10px;
+  color: var(--gold);
+  margin-top: 2px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.milestone-item .grow {
+  min-width: 0;
+}
+
+/* ============ 首页快捷入口角标 ============ */
+
+.quick-badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-family: var(--font-num);
+  font-size: 7px;
+  line-height: 1;
+  color: #fff;
+  background: var(--red);
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+@media (max-width: 360px) {
+  .missions-tab {
+    font-size: 12px;
+    padding: 6px 2px;
+  }
+  .milestone-item {
+    gap: 6px;
+    padding: 6px;
+  }
+  .milestone-item .ms-icon {
+    width: 28px;
+    height: 28px;
+  }
+}

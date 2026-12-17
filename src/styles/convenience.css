@@ -1,0 +1,328 @@
+/* ============================================================
+   便利性 UI：符文配装方案 / 升星狗粮筛选 / 召唤卡池与保底进度
+   （仅新增带前缀的类名，不覆盖 global.css 的全局样式）
+   ============================================================ */
+
+/* ============ 灵兽详情 · 配装方案 A/B ============ */
+
+.preset-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.preset-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 7px;
+  background: linear-gradient(180deg, #221b4a 0%, #1a143c 100%);
+  border: 2px solid #352b68;
+  box-shadow: 0 0 0 1px var(--ink), 0 2px 0 rgba(0, 0, 0, 0.35);
+  min-height: 46px;
+}
+
+.preset-card.saved {
+  border-color: var(--gold-d);
+  background: linear-gradient(180deg, #2e2550 0%, #1f1840 100%);
+}
+
+.preset-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.preset-name {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--text);
+  text-shadow: 1px 1px 0 var(--ink);
+}
+
+.preset-card.saved .preset-name {
+  color: var(--gold);
+}
+
+.preset-status {
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.preset-status .ps-time {
+  color: var(--dim);
+}
+
+.preset-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.preset-actions .btn.xs {
+  min-width: 38px;
+  padding: 4px 6px;
+}
+
+@media (max-width: 370px) {
+  .preset-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .preset-actions {
+    justify-content: flex-end;
+  }
+}
+
+/* ============ 升星 · 素材筛选与排序 ============ */
+
+.starup-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 7px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid #352b68;
+}
+
+.starup-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.starup-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted);
+  background: #1a1438;
+  border: 2px solid #352b68;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.starup-filter-toggle.on {
+  color: var(--gold);
+  border-color: var(--gold-d);
+  background: #2b2140;
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+.starup-filter-toggle:active {
+  transform: translateY(1px);
+}
+
+.starup-filter-box {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #120e2c;
+  border: 2px solid #5a4bb0;
+}
+
+.starup-filter-toggle.on .starup-filter-box {
+  background: var(--gold);
+  border-color: var(--ink);
+}
+
+.starup-filter-count {
+  font-family: var(--font-num);
+  font-size: 7px;
+  line-height: 1;
+  color: var(--dim);
+}
+
+.starup-filter-toggle.on .starup-filter-count {
+  color: var(--gold);
+}
+
+.starup-filter .starup-sort-row {
+  gap: 4px;
+  min-width: 0;
+}
+
+.starup-filter .chip {
+  padding: 3px 7px;
+  font-size: 11px;
+  border-width: 2px;
+  box-shadow: none;
+}
+
+.starup-filter-note {
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--orange);
+}
+
+.starup-empty-reset {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 4px 9px;
+  font-size: 11px;
+  color: var(--gold);
+  background: #2b2140;
+  border: 2px solid var(--gold-d);
+  cursor: pointer;
+}
+
+.starup-empty-reset:active {
+  transform: translateY(1px);
+}
+
+/* ============ 召唤 · 保底进度强化 ============ */
+
+.pity-progress {
+  position: relative;
+  padding: 2px;
+  background: #0d0a22;
+  border: 2px solid var(--ink);
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.5), 0 0 0 1px #352b68;
+}
+
+.pity-progress.full {
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.5), 0 0 0 2px var(--gold), 0 0 10px rgba(255, 207, 92, 0.55);
+}
+
+.pity-track {
+  position: relative;
+  height: 14px;
+  background: linear-gradient(180deg, #171235, #100d26);
+  overflow: hidden;
+}
+
+.pity-track > i {
+  position: relative;
+  display: block;
+  height: 100%;
+  background: linear-gradient(180deg, #ffe9a8 0%, #ffcf5c 48%, #e8a93c 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  transition: width 0.25s;
+}
+
+/* 每 10 抽一个刻度：用斜纹分隔条表示保底节点 */
+.pity-progress:not(.full) .pity-track > i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0,
+    transparent 10px,
+    rgba(0, 0, 0, 0.28) 10px,
+    rgba(0, 0, 0, 0.28) 12px
+  );
+  pointer-events: none;
+}
+
+.pity-progress.full .pity-track > i {
+  background: linear-gradient(180deg, #fff3c9 0%, #ffcf5c 40%, #ff7aa8 100%);
+  animation: pityPulse 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes pityPulse {
+  from {
+    filter: brightness(1);
+  }
+  to {
+    filter: brightness(1.28);
+  }
+}
+
+.pity-pct {
+  position: absolute;
+  inset: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-num);
+  font-size: 7px;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;
+  pointer-events: none;
+}
+
+.pity-remain-full {
+  text-shadow: 0 0 8px rgba(255, 207, 92, 0.75), 1px 1px 0 var(--ink);
+}
+
+.pity-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.pity-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--muted);
+  background: #171235;
+  border: 1px solid #352b68;
+  white-space: nowrap;
+}
+
+.pity-pill.gold {
+  color: var(--gold);
+  border-color: #6b4a12;
+  background: #2a200f;
+}
+
+.pity-pill.purple {
+  color: #dcc9ff;
+  border-color: #3f2a80;
+  background: #241a4a;
+}
+
+/* ============ 召唤 · 卡池数量动态统计 ============ */
+
+.pool-summary {
+  padding: 6px 7px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid #352b68;
+}
+
+.pool-total {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--gold);
+  text-shadow: 1px 1px 0 var(--ink);
+}
+
+.pool-rarity-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.pool-rarity-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  font-size: 10px;
+  line-height: 1.6;
+  background: #14102e;
+  border: 1px solid #352b68;
+  white-space: nowrap;
+}

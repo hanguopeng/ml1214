@@ -1,0 +1,354 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Btn, ElementBadge, Icon, Modal, Sprite, Stars, Tag } from '../components/ui';
+import { useGame, eligibleStarUpMaterials, autoSelectStarUpMaterials, monsterStats } from '../game/store';
+import { useUi } from '../game/uiStore';
+import { SPECIES_MAP, getSpecies } from '../data/species';
+import { MAX_STAR, STAR_UP_COST, formatNum } from '../game/constants';
+import { previewStarUp, maxLevelOf, runesOfMonster } from '../game/stats';
+import { playSfx } from '../audio/sfx';
+
+type StarUpSort = 'fodder' | 'star' | 'level';
+
+const SORT_OPTIONS: { id: StarUpSort; label: string }[] = [
+  { id: 'fodder', label: '狗粮优先' },
+  { id: 'star', label: '低星优先' },
+  { id: 'level', label: '低等级优先' },
+];
+
+const fodderRank = (speciesId: string) => (SPECIES_MAP[speciesId]?.isFodder ? 0 : 1);
+
+export function StarUpModal() {
+  const id = useUi((s) => s.starUpId);
+  const close = useUi((s) => s.closeStarUp);
+  const toast = useUi((s) => s.toast);
+  const monsters = useGame((s) => s.monsters);
+  const team = useGame((s) => s.team);
+  const runes = useGame((s) => s.runes);
+
+  const [selected, setSelected] = useState<string[]>([]);
+  const [fodderOnly, setFodderOnly] = useState(true);
+  const [sortMode, setSortMode] = useState<StarUpSort>('fodder');
+  const monster = monsters.find((m) => m.id === id);
+  const star = monster?.star ?? 0;
+
+  useEffect(() => {
+    setSelected([]);
+  }, [id, star]);
+
+  const eligible = useMemo(() => {
+    if (!id) return [];
+    const list = eligibleStarUpMaterials({ monsters, team }, id);
+    return list.sort((a, b) => {
+      const af = getSpecies(a.speciesId).isFodder ? 0 : 1;
+      const bf = getSpecies(b.speciesId).isFodder ? 0 : 1;
+      return af - bf || a.level - b.level || a.createdAt - b.createdAt;
+    });
+  }, [id, monsters, team]);
+
+  const visible = useMemo(() => {
+    const list = fodderOnly ? eligible.filter((m) => SPECIES_MAP[m.speciesId]?.isFodder) : eligible;
+    const sorted = [...list];
+    if (sortMode === 'star') {
+      sorted.sort(
+        (a, b) =>
+          a.star - b.star ||
+          fodderRank(a.speciesId) - fodderRank(b.speciesId) ||
+          a.level - b.level ||
+          a.createdAt - b.createdAt
+      );
+    } else if (sortMode === 'level') {
+      sorted.sort(
+        (a, b) =>
+          a.level - b.level ||
+          fodderRank(a.speciesId) - fodderRank(b.speciesId) ||
+          a.star - b.star ||
+          a.createdAt - b.createdAt
+      );
+    } else {
+      sorted.sort(
+        (a, b) =>
+          fodderRank(a.speciesId) - fodderRank(b.speciesId) ||
+          a.star - b.star ||
+          a.level - b.level ||
+          a.createdAt - b.createdAt
+      );
+    }
+    return sorted;
+  }, [eligible, fodderOnly, sortMode]);
+
+  if (!monster) return null;
+
+  const sp = getSpecies(monster.speciesId);
+  const isMaxStar = monster.star >= MAX_STAR;
+  const need = STAR_UP_COST[monster.star] ?? 0;
+  const maxLv = maxLevelOf(monster.star);
+  const isFullLevel = monster.level >= maxLv;
+  const validSelected = selected.filter((sid) => eligible.some((e) => e.id === sid));
+  const hiddenSelected = validSelected.filter((sid) => !visible.some((m) => m.id === sid)).length;
+  const fodderCount = eligible.filter((m) => SPECIES_MAP[m.speciesId]?.isFodder).length;
+  const preview = previewStarUp(sp, monster, runesOfMonster(monster, runes));
+
+  const toggle = (mid: string) => {
+    if (validSelected.includes(mid)) {
+      playSfx('cancel');
+      setSelected(validSelected.filter((x) => x !== mid));
+    } else if (validSelected.length >= need) {
+      playSfx('error');
+      toast(`升星需要 ${need} 只同星级素材，已选满`, 'info');
+    } else {
+      playSfx('click');
+      setSelected([...validSelected, mid]);
+    }
+  };
+
+  const autoSelect = () => {
+    const auto = autoSelectStarUpMaterials({ monsters, team }, monster.id);
+    setSelected(auto);
+    playSfx(auto.length > 0 ? 'confirm' : 'error');
+    if (auto.length === 0) toast('没有可用的同星级素材', 'error');
+  };
+
+  const confirm = () => {
+    if (isMaxStar || !isFullLevel || validSelected.length !== need) return;
+    const newStar = useGame.getState().starUp(monster.id, validSelected);
+    if (newStar === null) {
+      playSfx('error');
+      toast('升星失败：请确认素材未锁定、未上阵且数量正确', 'error');
+      return;
+    }
+    playSfx('starup');
+    toast(`升星成功！${sp.name} 升至 ${newStar}★，等级上限提升至 ${maxLevelOf(newStar)} 级`, 'reward');
+  };
+
+  const statRows: [string, number, number][] = [
+    ['生命', preview.before.hp, preview.after.hp],
+    ['攻击', preview.before.atk, preview.after.atk],
+    ['防御', preview.before.def, preview.after.def],
+    ['速度', preview.before.spd, preview.after.spd],
+    ['战力', preview.before.power, preview.after.power],
+  ];
+
+  return (
+    <Modal
+      title={`升星 · ${sp.name}`}
+      onClose={close}
+      testId="starup-modal"
+      footer={
+        <>
+          <Btn variant="ghost" grow onClick={close}>
+            取消
+          </Btn>
+          <Btn
+            grow
+            sfx={null}
+            disabled={isMaxStar || !isFullLevel || validSelected.length !== need}
+            testId="starup-confirm"
+            onClick={confirm}
+          >
+            <Icon name="up" size={16} /> 确认升星
+          </Btn>
+        </>
+      }
+    >
+      {/* 目标 */}
+      <div className="row gap8 mb8">
+        <Sprite speciesId={monster.speciesId} scale={5} size={72} />
+        <div className="grow">
+          <div className="row gap6">
+            <span className="fs16 bold">{sp.name}</span>
+            <ElementBadge element={sp.element} size="sm" />
+          </div>
+          <div className="row gap6 mt4">
+            <Stars count={monster.star} max={6} size="lg" />
+            {!isMaxStar && (
+              <>
+                <span className="t-gold">→</span>
+                <Stars count={monster.star + 1} max={6} size="lg" />
+              </>
+            )}
+          </div>
+          <div className="fs11 t-muted mt4">
+            Lv.{monster.level}/{maxLv}
+            {isMaxStar ? ' · 已达最高星级' : ` · 升星后等级上限 ${maxLv} → ${preview.capAfter}`}
+          </div>
+        </div>
+      </div>
+
+      {isMaxStar ? (
+        <div className="panel tc" style={{ padding: '18px 10px' }}>
+          <Icon name="crown" size={32} style={{ margin: '0 auto 6px' }} />
+          <div className="fs14 t-gold">已达最高星级（6★）</div>
+          <div className="fs11 t-muted mt4">继续升级、强化符文，让它成为队伍的核心战力吧！</div>
+        </div>
+      ) : (
+        <>
+          {/* 属性预览 */}
+          <div className="fs12 t-gold mb6">升星属性预览</div>
+          <div className="starup-preview mb8">
+            <div className="starup-col">
+              <span className="sc-title">当前 {monster.star}★</span>
+              {statRows.map(([k, b]) => (
+                <span key={k} className="row between">
+                  <span className="t-muted">{k}</span>
+                  <span>{formatNum(b)}</span>
+                </span>
+              ))}
+              <span className="row between">
+                <span className="t-muted">等级上限</span>
+                <span>{preview.capBefore}</span>
+              </span>
+            </div>
+            <div className="arrow">▶</div>
+            <div className="starup-col">
+              <span className="sc-title t-gold">升星后 {monster.star + 1}★</span>
+              {statRows.map(([k, b, a]) => (
+                <span key={k} className="row between">
+                  <span className="t-muted">{k}</span>
+                  <span className="t-green">
+                    {formatNum(a)}
+                    {a > b ? ` (+${formatNum(a - b)})` : ''}
+                  </span>
+                </span>
+              ))}
+              <span className="row between">
+                <span className="t-muted">等级上限</span>
+                <span className="t-green">{preview.capAfter}</span>
+              </span>
+            </div>
+          </div>
+
+          {/* 条件 */}
+          <div className="fs12 t-gold mb6">升星条件</div>
+          <div className="panel tight dark mb8">
+            <div className="row gap6" style={{ padding: '3px 0' }}>
+              <Icon name={isFullLevel ? 'check' : 'close'} size={14} />
+              <span className={`fs12 ${isFullLevel ? 't-green' : 't-red'}`}>
+                等级达到上限：Lv.{monster.level}/{maxLv}
+              </span>
+              {!isFullLevel && <span className="fs10 t-dim">（使用灵露或出战升级）</span>}
+            </div>
+            <div className="row gap6" style={{ padding: '3px 0' }}>
+              <Icon name={eligible.length >= need ? 'check' : 'close'} size={14} />
+              <span className={`fs12 ${eligible.length >= need ? 't-green' : 't-red'}`}>
+                同星级素材：可用 {eligible.length} 只 / 需要 {need} 只（{monster.star}★，未锁定且未上阵）
+              </span>
+            </div>
+          </div>
+
+          {/* 素材选择 */}
+          <div className="row between mb6">
+            <span className="fs12 t-gold">
+              选择素材 · 已选 {validSelected.length}/{need}
+            </span>
+            <Btn size="xs" variant="secondary" sfx={null} testId="starup-auto" onClick={autoSelect}>
+              <Icon name="auto" size={12} /> 智能填充
+            </Btn>
+          </div>
+
+          {eligible.length > 0 && (
+            <div className="starup-filter mb8">
+              <div className="starup-filter-row">
+                <button
+                  type="button"
+                  className={`starup-filter-toggle ${fodderOnly ? 'on' : ''}`}
+                  data-testid="starup-fodder-only"
+                  aria-pressed={fodderOnly}
+                  onClick={() => {
+                    playSfx('click');
+                    setFodderOnly((v) => !v);
+                  }}
+                >
+                  <span className="starup-filter-box">{fodderOnly && <Icon name="check" size={10} />}</span>
+                  仅显示狗粮
+                  <span className="starup-filter-count">
+                    {fodderCount}/{eligible.length}
+                  </span>
+                </button>
+                <div className="chip-row grow starup-sort-row">
+                  {SORT_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={`chip ${sortMode === opt.id ? 'active' : ''}`}
+                      data-testid={`starup-sort-${opt.id}`}
+                      aria-pressed={sortMode === opt.id}
+                      onClick={() => {
+                        playSfx('click');
+                        setSortMode(opt.id);
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {hiddenSelected > 0 && (
+                <div className="starup-filter-note mt6">
+                  已选素材中有 {hiddenSelected} 只被当前筛选隐藏，仍会计入升星消耗
+                </div>
+              )}
+            </div>
+          )}
+
+          {eligible.length === 0 ? (
+            <div className="empty">
+              没有可用的 {monster.star}★ 素材。
+              <br />
+              可让 2★ 狗粮随队出战升到满级，或通过召唤获得更多同星级灵兽。
+            </div>
+          ) : visible.length === 0 ? (
+            <div className="empty">
+              当前筛选下没有可用的 {monster.star}★ 素材。
+              <br />
+              <button
+                type="button"
+                className="starup-empty-reset"
+                onClick={() => {
+                  playSfx('click');
+                  setFodderOnly(false);
+                }}
+              >
+                显示全部素材（{eligible.length} 只）
+              </button>
+            </div>
+          ) : (
+            <div className="picker-list">
+              {visible.map((m) => {
+                const msp = getSpecies(m.speciesId);
+                const on = validSelected.includes(m.id);
+                const full = !on && validSelected.length >= need;
+                const p = monsterStats({ runes }, m).power;
+                return (
+                  <div
+                    key={m.id}
+                    className={`picker-row ${on ? 'selected' : ''} ${full ? 'disabled' : ''}`}
+                    data-testid={`starup-mat-${m.id}`}
+                    onClick={() => toggle(m.id)}
+                  >
+                    <div className={`picker-check ${on ? 'on' : ''}`}>{on && <Icon name="check" size={12} />}</div>
+                    <Sprite speciesId={m.speciesId} scale={4} size={38} />
+                    <div className="grow">
+                      <div className="row gap4">
+                        <span className="fs13">{msp.name}</span>
+                        {msp.isFodder && <Tag color="green">狗粮</Tag>}
+                      </div>
+                      <div className="row gap4 fs10 t-muted">
+                        <Stars count={m.star} max={6} size="sm" />
+                        <span>Lv.{m.level}/{maxLevelOf(m.star)}</span>
+                        <span className="t-gold">战力 {formatNum(p)}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="fs10 t-dim mt8" style={{ lineHeight: 1.5 }}>
+            升星后素材会被消耗，素材身上的符文会自动卸下回到背包。升星会重置当前经验，但等级保留。
+          </div>
+        </>
+      )}
+    </Modal>
+  );
+}

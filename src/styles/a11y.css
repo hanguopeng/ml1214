@@ -1,0 +1,52 @@
+/* ============================================================
+   星契灵兽 · 可访问性增强（在 global.css 之后加载）
+   仅补充动效偏好、键盘焦点与高对比度，不改布局
+   ============================================================ */
+
+/* 1. 减少动态效果：压缩装饰性动画与过渡时长（保留动画事件完成时机，避免影响战斗流程） */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 2. 键盘焦点可见：仅 :focus-visible 生效，不影响鼠标/触摸点击观感 */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role='button']:focus-visible,
+.chip:focus-visible,
+.skill-btn:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+/* 3. 高对比度偏好：提升弱文本可读性与面板边框对比，不改布局 */
+@media (prefers-contrast: more) {
+  :root {
+    --muted: #d9d2ff;
+    --dim: #b9b0e6;
+    --line: #8c7ce0;
+    --line-soft: #6f5fbd;
+  }
+
+  .t-muted {
+    color: #d9d2ff;
+  }
+
+  .t-dim {
+    color: #c4bbf0;
+  }
+
+  .panel,
+  .modal {
+    border-color: var(--line);
+  }
+}

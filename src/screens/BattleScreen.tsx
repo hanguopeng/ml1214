@@ -1,0 +1,1452 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
+import { Btn, Icon, Sprite, Stars, elementVars } from '../components/ui';
+import { RewardList } from '../components/RewardList';
+import { BattleFxLayer, iconRole, makeFx } from '../components/BattleFx';
+import type { FxItem, FxRole, FxSpec } from '../components/BattleFx';
+import { useGame, teamMonsters } from '../game/store';
+import { useUi } from '../game/uiStore';
+import { STAGE_MAP, DUNGEON_MAP } from '../data/stages';
+import { STATUS_META, formatNum } from '../game/constants';
+import { BattleEngine } from '../game/battle/engine';
+import { buildAllyUnits, buildEnemyWaves } from '../game/battle/units';
+import { AUTO_STRATEGIES, AUTO_STRATEGY_META } from '../game/battle/ai';
+import type { BattleEvent, BattleStatLine, BattleUnitInput } from '../game/battle/types';
+import type { AutoStrategy, BattleMode, Element, RewardSummary, SkillDef, SkillIcon, StatusId } from '../game/types';
+import { playSfx, type SfxName } from '../audio/sfx';
+import bgMeadow from '../assets/bg/meadow.webp';
+import bgVolcano from '../assets/bg/volcano.webp';
+import bgTemple from '../assets/bg/temple.webp';
+import bgCave from '../assets/bg/cave.webp';
+
+// 帧动画：攻击/受击播完后回到待机（略长于 CSS 前冲/抖动时长，保证最后一个关键帧可见）
+const FX_ANIM_HOLD_MS: Record<'hit' | 'act', number> = { hit: 380, act: 440 };
+
+// ==================== 视图模型 ====================
+
+interface UnitView {
+  id: string;
+  side: 'ally' | 'enemy';
+  speciesId: string;
+  name: string;
+  element: Element;
+  star: number;
+  level: number;
+  isBoss?: boolean;
+  maxHp: number;
+  hp: number;
+  shield: number;
+  alive: boolean;
+  statuses: { id: StatusId; turns: number }[];
+  atb: number;
+}
+
+interface FloatText {
+  key: number;
+  unitId: string;
+  text: string;
+  kind: string;
+  offset: number;
+  delay: number;
+  /** 可选：伤害类浮字带属性色 */
+  element?: Element;
+}
+
+interface BannerState {
+  key: number;
+  title: string;
+  sub?: string;
+  kind: 'wave' | 'skill' | 'extra';
+  icon?: SkillIcon;
+  element?: Element;
+}
+
+interface InputState {
+  actorId: string;
+  skills: SkillDef[];
+  cooldowns: number[];
+}
+
+interface TargetMode {
+  skillIndex: number;
+  side: 'enemy' | 'ally';
+}
+
+interface ResultState {
+  victory: boolean;
+  turns: number;
+  survivors: number;
+  totalAllies: number;
+  summary: RewardSummary | null;
+  mvp?: { unitId: string; speciesId: string; name: string; damage: number };
+  stats: BattleStatLine[];
+  stars: number;
+}
+
+function allyViewFromInput(input: BattleUnitInput): UnitView {
+  return {
+    id: input.id,
+    side: 'ally',
+    speciesId: input.speciesId,
+    name: input.name,
+    element: input.element,
+    star: input.star,
+    level: input.level,
+    maxHp: input.maxHp,
+    hp: input.maxHp,
+    shield: 0,
+    alive: true,
+    statuses: [],
+    atb: 0,
+  };
+}
+
+function updateUnit(
+  views: Record<string, UnitView>,
+  id: string,
+  fn: (u: UnitView) => UnitView
+): Record<string, UnitView> {
+  const u = views[id];
+  if (!u) return views;
+  return { ...views, [id]: fn(u) };
+}
+
+function withStatus(list: { id: StatusId; turns: number }[], id: StatusId, turns: number) {
+  return [...list.filter((s) => s.id !== id), { id, turns }];
+}
+
+type BattleTheme = 'meadow' | 'volcano' | 'temple' | 'cave';
+
+const BATTLE_BG: Record<BattleTheme, string> = {
+  meadow: bgMeadow,
+  volcano: bgVolcano,
+  temple: bgTemple,
+  cave: bgCave,
+};
+
+interface AmbParticle {
+  left: number;
+  top: number;
+  size: number;
+  dur: number;
+  delay: number;
+  drift: number;
+  kind: number;
+}
+
+/** 确定性生成环境粒子（花粉 / 火星 / 星屑 / 荧光），按主题区分 */
+function makeAmbient(theme: BattleTheme): AmbParticle[] {
+  let s = 977 + theme.length * 7919;
+  const rnd = () => {
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    return s / 0x7fffffff;
+  };
+  const count = theme === 'temple' ? 22 : theme === 'volcano' ? 20 : 16;
+  const out: AmbParticle[] = [];
+  for (let i = 0; i < count; i++) {
+    out.push({
+      left: Math.round(rnd() * 980) / 10 + 1,
+      top: Math.round((8 + rnd() * 66) * 10) / 10,
+      size: 2 + Math.floor(rnd() * 4),
+      dur: 4200 + Math.floor(rnd() * 5200),
+      delay: -Math.floor(rnd() * 7000),
+      drift: Math.round((rnd() * 2 - 1) * 34),
+      kind: i % 3,
+    });
+  }
+  return out;
+}
+
+function stageTheme(mode: BattleMode, id: string): BattleTheme {
+  if (mode === 'story') return STAGE_MAP[id]?.theme ?? 'meadow';
+  return 'cave';
+}
+
+function stageCost(mode: BattleMode, id: string): number {
+  if (mode === 'story') return STAGE_MAP[id]?.cost ?? 0;
+  return DUNGEON_MAP[Number(id)]?.cost ?? 0;
+}
+
+function stageTitle(mode: BattleMode, id: string): string {
+  if (mode === 'story') {
+    const st = STAGE_MAP[id];
+    return st ? `${st.id} ${st.name}` : id;
+  }
+  return DUNGEON_MAP[Number(id)]?.name ?? `第${id}层`;
+}
+
+export function BattleScreen() {
+  const battleKey = useUi((s) => s.battleKey);
+  const leaveBattle = useUi((s) => s.leaveBattle);
+  const retryBattle = useUi((s) => s.retryBattle);
+  const openConfirm = useUi((s) => s.openConfirm);
+  const toast = useUi((s) => s.toast);
+
+  const settings = useGame((s) => s.settings);
+
+  const [views, setViews] = useState<Record<string, UnitView>>({});
+  const [floats, setFloats] = useState<FloatText[]>([]);
+  const [banner, setBanner] = useState<BannerState | null>(null);
+  const [actingId, setActingId] = useState<string | null>(null);
+  const [fxKeys, setFxKeys] = useState<Record<string, number>>({});
+  const [fxType, setFxType] = useState<Record<string, 'hit' | 'act'>>({});
+  const [phase, setPhase] = useState<'running' | 'input' | 'ended'>('running');
+  const [inputState, setInputState] = useState<InputState | null>(null);
+  const [targetMode, setTargetMode] = useState<TargetMode | null>(null);
+  const [descIndex, setDescIndex] = useState(0);
+  const [auto, setAuto] = useState(settings.autoBattle);
+  const [autoStrategy, setAutoStrategy] = useState<AutoStrategy>(settings.autoStrategy ?? 'default');
+  const [speed, setSpeed] = useState(settings.speed);
+  const [waveInfo, setWaveInfo] = useState<{ wave: number; total: number; boss: boolean }>({ wave: 1, total: 1, boss: false });
+  const [result, setResult] = useState<ResultState | null>(null);
+  const [meta, setMeta] = useState<{ mode: BattleMode; id: string } | null>(null);
+  const [orderTick, setOrderTick] = useState(0);
+  const [fx, setFx] = useState<FxItem[]>([]);
+  const [shakeKey, setShakeKey] = useState(0);
+
+  const theme = meta ? stageTheme(meta.mode, meta.id) : 'meadow';
+  const ambient = useMemo(() => makeAmbient(theme), [theme]);
+
+  const engineRef = useRef<BattleEngine | null>(null);
+  const runTokenRef = useRef(0);
+  const autoRef = useRef(auto);
+  const strategyRef = useRef<AutoStrategy>(autoStrategy);
+  const speedRef = useRef(speed);
+  const teamIdsRef = useRef<string[]>([]);
+  const rewardGrantedRef = useRef(false);
+  const floatSeqRef = useRef(0);
+  const bannerSeqRef = useRef(0);
+  const sfxGateRef = useRef<Record<string, number>>({});
+  const retryBusyRef = useRef(false);
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const fxSeqRef = useRef(0);
+  const fxTimersRef = useRef<number[]>([]);
+  const fxResetTimersRef = useRef<Record<string, number>>({});
+  const lastSkillRef = useRef<{ icon: SkillIcon; element: Element; role: FxRole } | null>(null);
+
+  autoRef.current = auto;
+  strategyRef.current = autoStrategy;
+  speedRef.current = speed;
+
+  // 音效节流（多段攻击 / 群体治疗时避免叠音）
+  const sfx = useCallback((name: SfxName, minGap = 70) => {
+    const now = performance.now();
+    const last = sfxGateRef.current[name] ?? 0;
+    if (now - last < minGap) return;
+    sfxGateRef.current[name] = now;
+    playSfx(name);
+  }, []);
+
+  const addFloat = useCallback((unitId: string, text: string, kind: string, delay = 0, element?: Element) => {
+    const key = ++floatSeqRef.current;
+    const offset = Math.round((Math.random() * 26 - 13) * 10) / 10;
+    setFloats((prev) => [...prev.slice(-16), { key, unitId, text, kind, offset, delay, element }]);
+    window.setTimeout(() => {
+      setFloats((prev) => prev.filter((f) => f.key !== key));
+    }, 1150 + delay);
+  }, []);
+
+  const markFx = useCallback((unitId: string, type: 'hit' | 'act') => {
+    setFxKeys((prev) => ({ ...prev, [unitId]: (prev[unitId] ?? 0) + 1 }));
+    setFxType((prev) => ({ ...prev, [unitId]: type }));
+    const timers = fxResetTimersRef.current;
+    if (timers[unitId]) window.clearTimeout(timers[unitId]);
+    timers[unitId] = window.setTimeout(() => {
+      delete timers[unitId];
+      setFxType((prev) => {
+        if (prev[unitId] !== type) return prev;
+        const next = { ...prev };
+        delete next[unitId];
+        return next;
+      });
+    }, FX_ANIM_HOLD_MS[type]);
+  }, []);
+
+  // ==================== 技能特效 ====================
+
+  const triggerShake = useCallback(() => {
+    setShakeKey((k) => k + 1);
+  }, []);
+
+  useEffect(() => {
+    if (shakeKey === 0) return;
+    const el = fieldRef.current;
+    if (!el) return;
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+    const t = window.setTimeout(() => el.classList.remove('shake'), 380);
+    return () => window.clearTimeout(t);
+  }, [shakeKey]);
+
+  useEffect(
+    () => () => {
+      for (const t of fxTimersRef.current) window.clearTimeout(t);
+      fxTimersRef.current = [];
+      for (const t of Object.values(fxResetTimersRef.current)) window.clearTimeout(t);
+      fxResetTimersRef.current = {};
+    },
+    []
+  );
+
+  /** 取单位精灵中心在战场容器内的坐标 */
+  const unitPoint = useCallback((unitId: string): { x: number; y: number } | null => {
+    const field = fieldRef.current;
+    if (!field) return null;
+    const el = field.querySelector(`[data-testid="unit-${unitId}"] .unit-sprite img`);
+    if (!el) return null;
+    const fr = field.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2 - fr.left, y: r.top + r.height / 2 - fr.top };
+  }, []);
+
+  const pushFx = useCallback((specs: FxSpec[]) => {
+    if (specs.length === 0) return;
+    const items = specs.map((sp) => makeFx(++fxSeqRef.current, sp));
+    setFx((prev) => [...prev.slice(-70), ...items]);
+    for (const it of items) {
+      const life = it.delay + it.dur * 1.7 + 180;
+      const t = window.setTimeout(() => {
+        setFx((prev) => prev.filter((f) => f.id !== it.id));
+      }, life);
+      fxTimersRef.current.push(t);
+      if (fxTimersRef.current.length > 200) fxTimersRef.current.splice(0, 100);
+    }
+  }, []);
+
+  const clearFx = useCallback(() => {
+    for (const t of fxTimersRef.current) window.clearTimeout(t);
+    fxTimersRef.current = [];
+    setFx([]);
+  }, []);
+
+  const sleep = useCallback((ms: number, token: number) => {
+    return new Promise<boolean>((resolve) => {
+      window.setTimeout(() => resolve(runTokenRef.current === token), Math.max(0, ms));
+    });
+  }, []);
+
+  // ==================== 事件播放 ====================
+
+  const playEvents = useCallback(
+    async (events: BattleEvent[], token: number) => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      const delay = (base: number) => base / speedRef.current;
+
+      for (const ev of events) {
+        if (runTokenRef.current !== token) return;
+        switch (ev.type) {
+          case 'waveStart': {
+            setViews((prev) => {
+              const next: Record<string, UnitView> = {};
+              for (const [k, u] of Object.entries(prev)) {
+                if (u.side === 'ally') next[k] = { ...u, statuses: [], shield: 0, atb: 0 };
+              }
+              for (const e of ev.enemies) {
+                const bu = engine.getUnit(e.id);
+                next[e.id] = {
+                  id: e.id,
+                  side: 'enemy',
+                  speciesId: e.speciesId,
+                  name: e.name,
+                  element: e.element,
+                  star: e.star,
+                  level: e.level,
+                  isBoss: e.isBoss,
+                  maxHp: bu?.maxHp ?? 1,
+                  hp: bu?.maxHp ?? 1,
+                  shield: 0,
+                  alive: true,
+                  statuses: [],
+                  atb: 0,
+                };
+              }
+              return next;
+            });
+            setWaveInfo({ wave: ev.wave + 1, total: ev.totalWaves, boss: ev.boss });
+            setBanner({
+              key: ++bannerSeqRef.current,
+              title: `第 ${ev.wave + 1} / ${ev.totalWaves} 波`,
+              sub: ev.boss ? '首领出现了！' : '敌人出现了',
+              kind: 'wave',
+            });
+            if (ev.wave === 0) sfx('gacha', 200);
+            await sleep(delay(720), token);
+            break;
+          }
+          case 'waveClear': {
+            setBanner({ key: ++bannerSeqRef.current, title: '波次清除！', sub: '乘胜追击', kind: 'wave' });
+            sfx('confirm', 200);
+            await sleep(delay(520), token);
+            break;
+          }
+          case 'battleEnd': {
+            // 由 runLoop 统一处理
+            break;
+          }
+          case 'turnStart': {
+            setActingId(ev.unitId);
+            await sleep(delay(130), token);
+            break;
+          }
+          case 'skipTurn': {
+            const label = ev.reason === 'STUN' ? '眩晕' : '冰冻';
+            addFloat(ev.unitId, `${label}·无法行动`, 'debuff');
+            const sp0 = unitPoint(ev.unitId);
+            if (sp0) {
+              pushFx([
+                {
+                  shape: 'debuff',
+                  element: ev.reason === 'FREEZE' ? 'water' : 'light',
+                  x: sp0.x,
+                  y: sp0.y,
+                  delay: 0,
+                  dur: Math.max(180, 420 / speedRef.current),
+                },
+              ]);
+            }
+            sfx('debuff');
+            await sleep(delay(540), token);
+            break;
+          }
+          case 'dot': {
+            const meta2 = STATUS_META[ev.status];
+            addFloat(ev.unitId, `${meta2.name} -${ev.amount}`, 'dot', 0, ev.status === 'BURN' ? 'fire' : 'dark');
+            const dp = unitPoint(ev.unitId);
+            if (dp) {
+              pushFx([
+                {
+                  shape: 'impact',
+                  element: ev.status === 'BURN' ? 'fire' : 'dark',
+                  x: dp.x,
+                  y: dp.y,
+                  delay: 0,
+                  dur: Math.max(140, 340 / speedRef.current),
+                  seed: ev.amount + 11,
+                },
+              ]);
+            }
+            setViews((prev) => updateUnit(prev, ev.unitId, (u) => ({ ...u, hp: ev.hpAfter, alive: !ev.killed })));
+            markFx(ev.unitId, 'hit');
+            sfx('hit');
+            await sleep(delay(360), token);
+            break;
+          }
+          case 'skill': {
+            const actor = engine.getUnit(ev.actorId);
+            const role = iconRole(ev.icon);
+            const sp = speedRef.current;
+            lastSkillRef.current = { icon: ev.icon, element: ev.element, role };
+            setBanner({
+              key: ++bannerSeqRef.current,
+              title: ev.skillName,
+              sub: `${actor?.name ?? ''}${ev.counter ? ' · 反击' : ''}`,
+              kind: 'skill',
+              icon: ev.icon,
+              element: ev.element,
+            });
+            setActingId(ev.actorId);
+            markFx(ev.actorId, 'act');
+            sfx(ev.side === 'enemy' ? 'hit' : 'confirm', 90);
+
+            const from = unitPoint(ev.actorId);
+            if (from) {
+              const specs: FxSpec[] = [
+                {
+                  shape: 'cast',
+                  element: ev.element,
+                  x: from.x,
+                  y: from.y,
+                  delay: 0,
+                  dur: Math.max(160, 440 / sp),
+                  big: ev.aoe,
+                },
+              ];
+              const targets = ev.targetIds
+                .map((id) => ({ id, p: unitPoint(id) }))
+                .filter((t): t is { id: string; p: { x: number; y: number } } => !!t.p)
+                .slice(0, 6);
+              const ranged = role === 'ranged';
+              if (ev.aoe && targets.length > 0) {
+                specs.push({
+                  shape: 'flash',
+                  element: ev.element,
+                  x: 0,
+                  y: 0,
+                  delay: Math.round(120 / sp),
+                  dur: Math.max(180, 500 / sp),
+                });
+              }
+              if (ranged) {
+                targets.forEach((t, i) => {
+                  const dx = t.p.x - from.x;
+                  const dy = t.p.y - from.y;
+                  const dist = Math.hypot(dx, dy);
+                  const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+                  specs.push({
+                    shape: 'orb',
+                    element: ev.element,
+                    x: from.x,
+                    y: from.y,
+                    dx,
+                    dy,
+                    dist,
+                    angle,
+                    delay: Math.round((70 + i * 30) / sp),
+                    dur: Math.max(120, 250 / sp),
+                  });
+                });
+              }
+              pushFx(specs);
+            }
+
+            await sleep(delay(290), token);
+            break;
+          }
+          case 'damage': {
+            const kind = ev.crit ? 'crit' : ev.advantage === 'up' ? 'adv' : ev.advantage === 'down' ? 'weak' : 'dmg';
+            const prefix = ev.crit ? '暴击 ' : ev.advantage === 'up' ? '克制 ' : ev.advantage === 'down' ? '被克 ' : '';
+            addFloat(ev.targetId, `${prefix}-${ev.amount}`, kind, 0, ev.element);
+            if (ev.absorbed > 0) addFloat(ev.targetId, `护盾 -${ev.absorbed}`, 'shield', 110);
+            setViews((prev) =>
+              updateUnit(prev, ev.targetId, (u) => ({
+                ...u,
+                hp: ev.hpAfter,
+                shield: ev.shieldAfter,
+                alive: !ev.killed,
+              }))
+            );
+            markFx(ev.targetId, 'hit');
+            sfx(ev.crit ? 'crit' : 'hit', 60);
+
+            const hitAt = unitPoint(ev.targetId);
+            if (hitAt) {
+              const sp = speedRef.current;
+              const last = lastSkillRef.current;
+              const hitShape = last?.role === 'blast' ? 'boom' : last?.role === 'melee' ? 'melee' : 'impact';
+              const specs: FxSpec[] = [
+                {
+                  shape: hitShape,
+                  element: ev.element,
+                  x: hitAt.x,
+                  y: hitAt.y,
+                  delay: 0,
+                  dur: Math.max(150, (ev.crit ? 480 : 380) / sp),
+                  big: ev.crit,
+                  seed: ev.amount + ev.targetId.length * 13,
+                },
+              ];
+              if (ev.crit) {
+                specs.push({
+                  shape: 'flash',
+                  element: ev.element,
+                  x: 0,
+                  y: 0,
+                  delay: 0,
+                  dur: Math.max(120, 280 / sp),
+                  big: true,
+                });
+                triggerShake();
+              }
+              pushFx(specs);
+            }
+
+            await sleep(delay(ev.crit ? 240 : 160), token);
+            break;
+          }
+          case 'heal': {
+            addFloat(ev.targetId, `+${ev.amount}`, 'heal');
+            setViews((prev) => updateUnit(prev, ev.targetId, (u) => ({ ...u, hp: ev.hpAfter })));
+            const hp = unitPoint(ev.targetId);
+            if (hp) {
+              pushFx([
+                {
+                  shape: 'heal',
+                  element: 'wind',
+                  x: hp.x,
+                  y: hp.y,
+                  delay: 0,
+                  dur: Math.max(200, 520 / speedRef.current),
+                  seed: ev.amount + 7,
+                },
+              ]);
+            }
+            sfx('heal', 90);
+            await sleep(delay(200), token);
+            break;
+          }
+          case 'shield': {
+            addFloat(ev.targetId, `护盾 +${ev.amount}`, 'shield');
+            setViews((prev) =>
+              updateUnit(prev, ev.targetId, (u) => ({
+                ...u,
+                shield: u.shield + ev.amount,
+                statuses: withStatus(u.statuses, 'SHIELD', ev.turns),
+              }))
+            );
+            const shp = unitPoint(ev.targetId);
+            if (shp) {
+              pushFx([
+                {
+                  shape: 'shield',
+                  element: 'water',
+                  x: shp.x,
+                  y: shp.y,
+                  delay: 0,
+                  dur: Math.max(200, 520 / speedRef.current),
+                },
+              ]);
+            }
+            sfx('shield', 90);
+            await sleep(delay(190), token);
+            break;
+          }
+          case 'status': {
+            const st = STATUS_META[ev.status];
+            if (ev.applied) {
+              addFloat(ev.targetId, st.name, st.kind === 'buff' ? 'buff' : 'debuff');
+              setViews((prev) =>
+                updateUnit(prev, ev.targetId, (u) => ({
+                  ...u,
+                  statuses: withStatus(u.statuses, ev.status, ev.turns),
+                }))
+              );
+              const stp = unitPoint(ev.targetId);
+              if (stp) {
+                const isBuff = st.kind === 'buff';
+                pushFx([
+                  {
+                    shape: isBuff ? 'buff' : 'debuff',
+                    element: 'wind',
+                    x: stp.x,
+                    y: stp.y,
+                    delay: 0,
+                    dur: Math.max(200, 460 / speedRef.current),
+                    seed: ev.status.length * 17,
+                  },
+                ]);
+              }
+              sfx(st.kind === 'buff' ? 'buff' : 'debuff', 90);
+            } else {
+              addFloat(ev.targetId, '抵抗', 'miss');
+            }
+            await sleep(delay(120), token);
+            break;
+          }
+          case 'statusExpire': {
+            setViews((prev) =>
+              updateUnit(prev, ev.targetId, (u) => ({
+                ...u,
+                statuses: u.statuses.filter((s) => s.id !== ev.status),
+                shield: ev.status === 'SHIELD' ? 0 : u.shield,
+              }))
+            );
+            await sleep(delay(50), token);
+            break;
+          }
+          case 'cleanse': {
+            if (ev.removed.length > 0) {
+              addFloat(ev.targetId, '净化', 'buff');
+              const cp = unitPoint(ev.targetId);
+              if (cp) {
+                pushFx([
+                  {
+                    shape: 'heal',
+                    element: 'wind',
+                    x: cp.x,
+                    y: cp.y,
+                    delay: 0,
+                    dur: Math.max(200, 480 / speedRef.current),
+                    seed: ev.removed.length * 19,
+                  },
+                ]);
+              }
+            }
+            setViews((prev) =>
+              updateUnit(prev, ev.targetId, (u) => ({
+                ...u,
+                statuses: u.statuses.filter((s) => !ev.removed.includes(s.id)),
+              }))
+            );
+            sfx('buff', 90);
+            await sleep(delay(150), token);
+            break;
+          }
+          case 'strip': {
+            if (ev.removed.length > 0) {
+              addFloat(ev.targetId, '驱散', 'debuff');
+              const sp2 = unitPoint(ev.targetId);
+              if (sp2) {
+                pushFx([
+                  {
+                    shape: 'debuff',
+                    element: 'dark',
+                    x: sp2.x,
+                    y: sp2.y,
+                    delay: 0,
+                    dur: Math.max(200, 440 / speedRef.current),
+                    seed: ev.removed.length * 23,
+                  },
+                ]);
+              }
+            }
+            setViews((prev) =>
+              updateUnit(prev, ev.targetId, (u) => ({
+                ...u,
+                statuses: u.statuses.filter((s) => !ev.removed.includes(s.id)),
+              }))
+            );
+            await sleep(delay(150), token);
+            break;
+          }
+          case 'atb': {
+            if (ev.applied) {
+              const pct = Math.round(Math.abs(ev.delta) * 100);
+              addFloat(ev.targetId, ev.delta > 0 ? `拉条 +${pct}%` : `击退 -${pct}%`, 'atb');
+            }
+            setViews((prev) => updateUnit(prev, ev.targetId, (u) => ({ ...u, atb: ev.atbAfter })));
+            await sleep(delay(110), token);
+            break;
+          }
+          case 'death': {
+            const deadAt = unitPoint(ev.unitId);
+            if (deadAt) {
+              pushFx([
+                {
+                  shape: 'death',
+                  element: 'dark',
+                  x: deadAt.x,
+                  y: deadAt.y,
+                  delay: 0,
+                  dur: Math.max(200, 480 / speedRef.current),
+                },
+              ]);
+            }
+            setViews((prev) => updateUnit(prev, ev.unitId, (u) => ({ ...u, alive: false, hp: 0 })));
+            sfx('cancel', 120);
+            await sleep(delay(160), token);
+            break;
+          }
+          case 'extraTurn': {
+            const u = engine.getUnit(ev.unitId);
+            setBanner({
+              key: ++bannerSeqRef.current,
+              title: '暴走！额外回合',
+              sub: `${u?.name ?? ''} 再次行动`,
+              kind: 'extra',
+              icon: 'bolt',
+              element: 'light',
+            });
+            const ep = unitPoint(ev.unitId);
+            if (ep) {
+              pushFx([
+                {
+                  shape: 'extra',
+                  element: 'light',
+                  x: ep.x,
+                  y: ep.y,
+                  delay: 0,
+                  dur: Math.max(200, 520 / speedRef.current),
+                  big: true,
+                },
+              ]);
+            }
+            sfx('buff', 120);
+            await sleep(delay(520), token);
+            break;
+          }
+        }
+        setOrderTick((t) => t + 1);
+      }
+    },
+    [addFloat, markFx, pushFx, sfx, sleep, triggerShake, unitPoint]
+  );
+
+  // ==================== 战斗流程 ====================
+
+  const metaRef = useRef<{ mode: BattleMode; id: string } | null>(null);
+
+  const finishBattle = useCallback(
+    (victory: boolean, turns: number, token: number) => {
+      if (runTokenRef.current !== token) return;
+      const engine = engineRef.current;
+      const m = metaRef.current;
+      if (!engine || !m) return;
+      const survivors = engine.aliveUnits('ally').length;
+      const mvp = engine.getMvp();
+      let summary: RewardSummary | null = null;
+      if (victory && !rewardGrantedRef.current) {
+        rewardGrantedRef.current = true;
+        summary = useGame.getState().resolveBattleRewards({
+          mode: m.mode,
+          id: m.id,
+          survivors,
+          teamIds: teamIdsRef.current,
+        });
+      }
+      setPhase('ended');
+      setInputState(null);
+      setTargetMode(null);
+      setActingId(null);
+      setBanner(null);
+      playSfx(victory ? 'victory' : 'defeat');
+      setResult({
+        victory,
+        turns,
+        survivors,
+        totalAllies: Math.max(1, teamIdsRef.current.length),
+        summary,
+        mvp,
+        stats: engine.getAllyStats(),
+        stars: summary?.stars ?? 0,
+      });
+    },
+    []
+  );
+
+  const runLoop = useCallback(
+    async (token: number) => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      let guard = 0;
+      while (runTokenRef.current === token && guard < 3000) {
+        guard++;
+        const { actorId, events } = engine.nextTurn();
+        await playEvents(events, token);
+        if (runTokenRef.current !== token) return;
+        const endEv = events.find((e) => e.type === 'battleEnd') as
+          | Extract<BattleEvent, { type: 'battleEnd' }>
+          | undefined;
+        if (endEv) {
+          finishBattle(endEv.victory, endEv.turns, token);
+          return;
+        }
+        if (!actorId) {
+          if (events.length === 0) break; // 防御：无事件且无行动者时避免空转
+          continue;
+        }
+        const actor = engine.getUnit(actorId);
+        if (!actor) continue;
+        if (autoRef.current || actor.side === 'enemy') {
+          await sleep(actor.side === 'enemy' ? 240 : 160, token);
+          if (runTokenRef.current !== token) return;
+          // 策略只作用于我方自动托管；敌方始终使用默认策略
+          const action = engine.autoAction(actorId, actor.side === 'ally' ? strategyRef.current : 'default');
+          const evs = engine.execute(actorId, action.skillIndex, action.targetIds);
+          await playEvents(evs, token);
+          if (runTokenRef.current !== token) return;
+          continue;
+        }
+        // 轮到玩家手动操作
+        setActingId(actorId);
+        setDescIndex(0);
+        setTargetMode(null);
+        setInputState({
+          actorId,
+          skills: actor.skills.map((s) => ({ ...s, effects: [...s.effects] })),
+          cooldowns: [...actor.cooldowns],
+        });
+        setPhase('input');
+        setOrderTick((t) => t + 1);
+        return;
+      }
+    },
+    [finishBattle, playEvents, sleep]
+  );
+
+  // 初始化 / 重开
+  useEffect(() => {
+    const ui = useUi.getState();
+    const cfg = ui.battleConfig;
+    if (!cfg) return;
+    const game = useGame.getState();
+    const team = teamMonsters(game);
+    if (team.length === 0) {
+      ui.leaveBattle();
+      ui.toast('队伍为空，请先编队上阵', 'error');
+      return;
+    }
+    const allies = buildAllyUnits(team, game.runes);
+    const waves =
+      cfg.mode === 'story'
+        ? buildEnemyWaves(STAGE_MAP[cfg.id].waves)
+        : buildEnemyWaves(DUNGEON_MAP[Number(cfg.id)].waves);
+    const engine = new BattleEngine({
+      allies,
+      waves,
+      seed: (Date.now() ^ (ui.battleKey * 7919)) >>> 0,
+    });
+    engineRef.current = engine;
+    metaRef.current = { mode: cfg.mode, id: cfg.id };
+    teamIdsRef.current = team.map((m) => m.id);
+    rewardGrantedRef.current = false;
+
+    const initial: Record<string, UnitView> = {};
+    for (const a of allies) initial[a.id] = allyViewFromInput(a);
+
+    setMeta({ mode: cfg.mode, id: cfg.id });
+    setViews(initial);
+    setFloats([]);
+    setBanner(null);
+    setActingId(null);
+    for (const t of Object.values(fxResetTimersRef.current)) window.clearTimeout(t);
+    fxResetTimersRef.current = {};
+    setFxKeys({});
+    setFxType({});
+    clearFx();
+    lastSkillRef.current = null;
+    setResult(null);
+    setInputState(null);
+    setTargetMode(null);
+    setPhase('running');
+    setWaveInfo({ wave: 1, total: waves.length, boss: false });
+    retryBusyRef.current = false;
+
+    const token = ++runTokenRef.current;
+    void runLoop(token);
+
+    return () => {
+      runTokenRef.current++;
+    };
+  }, [battleKey, runLoop, clearFx]);
+
+  // ==================== 玩家操作 ====================
+
+  const submitAction = useCallback(
+    async (skillIndex: number, targetIds: string[]) => {
+      const engine = engineRef.current;
+      const inp = inputState;
+      if (!engine || !inp || phase !== 'input') return;
+      const token = runTokenRef.current;
+      setPhase('running');
+      setInputState(null);
+      setTargetMode(null);
+      const evs = engine.execute(inp.actorId, skillIndex, targetIds);
+      await playEvents(evs, token);
+      if (runTokenRef.current !== token) return;
+      await runLoop(token);
+    },
+    [inputState, phase, playEvents, runLoop]
+  );
+
+  const onSkillClick = (index: number) => {
+    if (phase !== 'input' || !inputState) return;
+    const skill = inputState.skills[index];
+    if (!skill) return;
+    setDescIndex(index);
+    if ((inputState.cooldowns[index] ?? 0) > 0) {
+      sfx('error');
+      return;
+    }
+    if (targetMode && targetMode.skillIndex === index) {
+      setTargetMode(null);
+      sfx('cancel');
+      return;
+    }
+    const needTarget = !skill.aoe && skill.side !== 'self';
+    if (!needTarget) {
+      void submitAction(index, []);
+      return;
+    }
+    sfx('click');
+    setTargetMode({ skillIndex: index, side: skill.side === 'enemy' ? 'enemy' : 'ally' });
+  };
+
+  const onUnitClick = (unitId: string) => {
+    if (!targetMode || phase !== 'input' || !inputState) return;
+    const u = views[unitId];
+    if (!u || !u.alive || u.side !== targetMode.side) {
+      sfx('error');
+      return;
+    }
+    void submitAction(targetMode.skillIndex, [unitId]);
+  };
+
+  const toggleAuto = () => {
+    const next = !auto;
+    autoRef.current = next;
+    setAuto(next);
+    playSfx('click');
+    if (next && phase === 'input') {
+      setPhase('running');
+      setInputState(null);
+      setTargetMode(null);
+      void runLoop(runTokenRef.current);
+    }
+  };
+
+  const cycleSpeed = () => {
+    const next = speed === 1 ? 2 : speed === 3 ? 1 : 3;
+    speedRef.current = next;
+    setSpeed(next);
+    playSfx('click');
+  };
+
+  const cycleStrategy = () => {
+    const idx = AUTO_STRATEGIES.indexOf(autoStrategy);
+    const next = AUTO_STRATEGIES[(idx + 1) % AUTO_STRATEGIES.length];
+    strategyRef.current = next;
+    setAutoStrategy(next);
+    useGame.getState().updateSettings({ autoStrategy: next });
+    playSfx('click');
+    toast(`自动策略：${AUTO_STRATEGY_META[next].label}`, 'info');
+  };
+
+  const retreat = () => {
+    openConfirm({
+      title: '撤退确认',
+      message: '确定放弃本次战斗吗？已消耗的体力不会返还。',
+      confirmLabel: '撤退',
+      danger: true,
+      onConfirm: () => {
+        playSfx('cancel');
+        leaveBattle();
+      },
+    });
+  };
+
+  const retry = () => {
+    if (!meta || retryBusyRef.current) return;
+    const cost = stageCost(meta.mode, meta.id);
+    if (cost > 0) {
+      const ok = useGame.getState().spendStamina(cost);
+      if (!ok) {
+        playSfx('error');
+        toast('体力不足，无法再次挑战', 'error');
+        return;
+      }
+    }
+    retryBusyRef.current = true;
+    playSfx('confirm');
+    retryBattle();
+  };
+
+  // ==================== 渲染数据 ====================
+
+  const engine = engineRef.current;
+  const allyUnits = Object.values(views).filter((u) => u.side === 'ally');
+  const enemyUnits = Object.values(views).filter((u) => u.side === 'enemy');
+  const order = engine ? engine.predictOrder(8) : [];
+  const cost = meta ? stageCost(meta.mode, meta.id) : 0;
+  const staminaNow = useGame.getState().resources.stamina;
+  const statMax = {
+    damage: Math.max(1, ...(result?.stats.map((s) => s.damage) ?? [])),
+    healing: Math.max(1, ...(result?.stats.map((s) => s.healing) ?? [])),
+    taken: Math.max(1, ...(result?.stats.map((s) => s.taken) ?? [])),
+  };
+
+  const renderUnit = (u: UnitView) => {
+    const selectable = !!targetMode && phase === 'input' && u.side === targetMode.side && u.alive;
+    const hpPct = u.maxHp > 0 ? Math.max(0, Math.min(100, (u.hp / u.maxHp) * 100)) : 0;
+    const hpClass = hpPct <= 25 ? 'crit' : hpPct <= 50 ? 'low' : '';
+    const shownStatuses = u.statuses.filter((s) => s.id !== 'SHIELD').slice(0, 4);
+    const hasShield = u.statuses.some((s) => s.id === 'SHIELD') && u.shield > 0;
+    const shieldPct = u.maxHp > 0 ? Math.min(100, (u.shield / u.maxHp) * 100) : 0;
+    const unitFloats = floats.filter((f) => f.unitId === u.id);
+    const fx = fxType[u.id];
+    const fxClass = fx === 'hit' ? 'hit' : fx === 'act' ? (u.side === 'ally' ? 'act-ally' : 'act-enemy') : '';
+    const spriteAnim = fx === 'hit' ? 'hit' : fx === 'act' ? 'attack' : 'idle';
+    return (
+      <div
+        key={u.id}
+        className={`unit ${u.side} ${u.isBoss ? 'boss' : ''} ${u.alive ? '' : 'dead'} ${actingId === u.id && phase !== 'ended' ? 'acting' : ''} ${selectable ? 'selectable' : ''}`}
+        data-testid={`unit-${u.id}`}
+        onClick={() => onUnitClick(u.id)}
+      >
+        <div className="unit-info">
+          <div className="unit-name">
+            {u.isBoss && <span className="unit-boss-tag">BOSS</span>}
+            {u.name} Lv.{u.level}
+          </div>
+          <div className={`unit-hp ${hpClass}`}>
+            <i style={{ width: `${hpPct}%` }} />
+            {hasShield && <span className="unit-shield" style={{ width: `${Math.min(100, hpPct + shieldPct)}%` }} />}
+          </div>
+          {hasShield && <div className="unit-shield-num">盾{Math.round(u.shield)}</div>}
+        </div>
+        <div className="unit-tags">
+          {shownStatuses.map((s) => {
+            const st = STATUS_META[s.id];
+            return (
+              <span
+                key={s.id}
+                className={`unit-tag ${st.kind}`}
+                style={{ ['--tc' as string]: st.color } as CSSProperties}
+                title={`${st.name}（剩余 ${s.turns} 回合）`}
+              >
+                <Icon name={st.icon} size={11} />
+              </span>
+            );
+          })}
+        </div>
+        <div key={fxKeys[u.id] ?? 0} className={`unit-sprite ${fxClass}`}>
+          <Sprite speciesId={u.speciesId} scale={u.isBoss ? 5 : 4} anim={spriteAnim} />
+        </div>
+        {unitFloats.map((f) => (
+          <span
+            key={f.key}
+            className={`unit-float ${f.kind}`}
+            style={{
+              marginLeft: f.offset,
+              animationDelay: `${f.delay}ms`,
+              ...(f.element ? elementVars(f.element) : {}),
+            }}
+          >
+            {f.text}
+          </span>
+        ))}
+      </div>
+    );
+  };
+
+  const inputActor = inputState ? views[inputState.actorId] : undefined;
+  const activeSkill = inputState ? inputState.skills[descIndex] ?? inputState.skills[0] : undefined;
+  const showInput = phase === 'input' && !!inputState;
+  const hintText = targetMode
+    ? targetMode.side === 'enemy'
+      ? '请选择一名敌人作为目标'
+      : '请选择一名友方作为目标'
+    : '选择技能';
+
+  return (
+    <div
+      className={`battle theme-${theme}`}
+      data-testid="battle-screen"
+      style={{ ['--battle-bg' as string]: `url(${BATTLE_BG[theme]})` } as CSSProperties}
+    >
+      {/* 场景背景与环境粒子 */}
+      <div className="battle-scene" aria-hidden="true" />
+      <div className="battle-ambient" aria-hidden="true">
+        {ambient.map((p, i) => (
+          <i
+            key={i}
+            className={`amb amb-${p.kind}`}
+            style={
+              {
+                left: `${p.left}%`,
+                top: `${p.top}%`,
+                width: p.size,
+                height: p.size,
+                animationDuration: `${p.dur}ms`,
+                animationDelay: `${p.delay}ms`,
+                ['--drift' as string]: `${p.drift}px`,
+              } as CSSProperties
+            }
+          />
+        ))}
+      </div>
+
+      {/* 顶部栏 */}
+      <div className="battle-top">
+        <div className="battle-wave grow">
+          第 {waveInfo.wave}/{waveInfo.total} 波
+          <small>
+            {meta ? stageTitle(meta.mode, meta.id) : ''}
+            {waveInfo.boss ? ' · BOSS' : ''}
+          </small>
+        </div>
+        <button
+          type="button"
+          className={`battle-ctrl ${auto ? 'on' : ''}`}
+          data-testid="battle-auto"
+          onClick={toggleAuto}
+          title="自动战斗托管"
+        >
+          <Icon name="auto" size={14} /> 自动 {auto ? '开' : '关'}
+        </button>
+        {auto && (
+          <button
+            type="button"
+            className="battle-ctrl strategy"
+            data-testid="battle-strategy"
+            onClick={cycleStrategy}
+            title={`自动策略：${AUTO_STRATEGY_META[autoStrategy].label}（${AUTO_STRATEGY_META[autoStrategy].desc}）`}
+          >
+            策略·{AUTO_STRATEGY_META[autoStrategy].short}
+          </button>
+        )}
+        <button
+          type="button"
+          className="battle-ctrl"
+          data-testid="battle-speed"
+          onClick={cycleSpeed}
+          title="切换战斗速度"
+        >
+          <Icon name="speed" size={14} /> ×{speed}
+        </button>
+        <button type="button" className="battle-ctrl" data-testid="battle-retreat" onClick={retreat} title="撤退">
+          <Icon name="back" size={14} /> 撤退
+        </button>
+      </div>
+
+      {/* 行动顺序 */}
+      <div className="turn-order">
+        <span className="to-label">行动</span>
+        {order.length === 0 && <span className="fs10 t-dim">—</span>}
+        {order.map((id, i) => {
+          const v = views[id];
+          const bu = engine?.getUnit(id);
+          const spId = v?.speciesId ?? bu?.speciesId;
+          const side = v?.side ?? bu?.side;
+          const cooling = !!bu && bu.cooldowns.some((c) => c > 0);
+          if (!spId) return null;
+          return (
+            <div
+              key={`${id}-${i}`}
+              className={`to-chip ${side === 'ally' ? 'ally' : 'enemy'} ${i === 0 ? 'first' : ''}`}
+              title={`${v?.name ?? bu?.name ?? ''}${cooling ? '（有技能冷却中）' : ''}`}
+            >
+              <Sprite speciesId={spId} scale={2} />
+              {cooling && (
+                <span className="to-cd" data-testid="to-cd">
+                  <Icon name="clock" size={9} />
+                </span>
+              )}
+            </div>
+          );
+        })}
+        <span className="fs10 t-dim" style={{ marginLeft: 'auto', flexShrink: 0 }}>
+          {auto ? '自动中' : '手动'}
+        </span>
+      </div>
+
+      {/* 战场 */}
+      <div className="battle-field" ref={fieldRef}>
+        <div className="battle-side enemy">{enemyUnits.map(renderUnit)}</div>
+        <div className="battle-side ally">{allyUnits.map(renderUnit)}</div>
+
+        <BattleFxLayer items={fx} />
+
+        {banner && (
+          <div
+            key={banner.key}
+            className={`battle-banner ${banner.kind}`}
+            data-testid="battle-banner"
+            style={banner.element ? elementVars(banner.element) : undefined}
+          >
+            <div className="bb-name">
+              {banner.icon && <Icon name={banner.icon} size={18} className="bb-icon" />}
+              {banner.title}
+            </div>
+            {banner.sub && <div className="bb-sub">{banner.sub}</div>}
+          </div>
+        )}
+      </div>
+
+      {/* 底部操作区 */}
+      <div className="battle-bottom">
+        {showInput && inputState && inputActor && (
+          <>
+            <div className="battle-actor">
+              <span className="ba-name">{inputActor.name}</span>
+              <span className="ba-hint">{hintText}</span>
+              {targetMode && (
+                <button
+                  type="button"
+                  className="battle-cancel"
+                  data-testid="battle-cancel-target"
+                  onClick={() => {
+                    sfx('cancel');
+                    setTargetMode(null);
+                  }}
+                >
+                  取消目标
+                </button>
+              )}
+            </div>
+            <div className="battle-desc">
+              {activeSkill ? (
+                <>
+                  <b>【{activeSkill.name}】</b>
+                  {activeSkill.aoe ? '（群体）' : activeSkill.side === 'self' ? '（自身）' : ''} {activeSkill.desc}
+                  {activeSkill.cooldown > 0 &&
+                    ((inputState.cooldowns[descIndex] ?? 0) > 0 ? (
+                      <span className="skill-cd-tip cooling" data-testid="skill-cd-state">
+                        冷却中 · 还剩 {inputState.cooldowns[descIndex]} 回合
+                      </span>
+                    ) : (
+                      <span className="skill-cd-tip ready" data-testid="skill-cd-state">
+                        冷却 {activeSkill.cooldown} 回合 · 就绪
+                      </span>
+                    ))}
+                </>
+              ) : (
+                '选择技能'
+              )}
+            </div>
+            <div className="skill-bar">
+              {inputState.skills.map((sk, i) => {
+                const cd = inputState.cooldowns[i] ?? 0;
+                const disabled = cd > 0;
+                const selected = targetMode?.skillIndex === i || (descIndex === i && !disabled);
+                const cdDeg = disabled ? Math.round((cd / Math.max(1, sk.cooldown)) * 360) : 0;
+                return (
+                  <button
+                    key={sk.id}
+                    type="button"
+                    className={`skill-btn ${selected ? 'selected' : ''}${disabled ? ' cooling' : ''}${disabled && descIndex === i ? ' inspecting' : ''}`}
+                    aria-disabled={disabled || undefined}
+                    data-testid={`skill-${i}`}
+                    data-cd={cd}
+                    onClick={() => onSkillClick(i)}
+                  >
+                    <span className="sb-icon" style={{ ['--cd-deg' as string]: `${cdDeg}deg` }}>
+                      <Icon name={sk.icon} size={22} />
+                      {disabled && <span className="sb-cd-sweep" aria-hidden="true" />}
+                      {disabled && <span className="sb-cd-ring" aria-hidden="true" />}
+                    </span>
+                    <span className="sb-name">{sk.name}</span>
+                    {cd > 0 ? (
+                      <span className={`sb-cd${cd === 1 ? ' last' : ''}`}>剩{cd}</span>
+                    ) : sk.cooldown > 0 ? (
+                      <span className="sb-cd ready">CD{sk.cooldown}</span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {phase === 'running' && (
+          <div className="battle-waiting">
+            <span>
+              {actingId
+                ? `${views[actingId]?.name ?? (auto ? '灵兽' : '敌人')} 行动中`
+                : auto
+                  ? '自动战斗中'
+                  : '战斗进行中'}
+              <span className="dots" />
+            </span>
+          </div>
+        )}
+
+        {phase === 'ended' && !result && (
+          <div className="battle-waiting">
+            <span>结算中<span className="dots" /></span>
+          </div>
+        )}
+
+        {phase === 'ended' && result && (
+          <div className="battle-waiting">
+            <span className="t-gold">战斗结束</span>
+          </div>
+        )}
+      </div>
+
+      {/* 结算 */}
+      {result && (
+        <div className="result-overlay" data-testid="battle-result">
+          <div className={`result-panel ${result.victory ? 'victory' : 'defeat'}`}>
+            <div className="result-head">
+              <div className="result-title" data-testid="result-title">
+                {result.victory ? '战斗胜利' : '挑战失败'}
+              </div>
+              {result.victory ? (
+                <div className="result-stars">
+                  {[0, 1, 2].map((i) => (
+                    <span
+                      key={i}
+                      className={`${i < result.stars ? 'result-star-pop' : 'off'}`}
+                      style={{ animationDelay: `${0.25 + i * 0.18}s` }}
+                    >
+                      ★
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div className="fs11 t-muted mt4">灵兽们都尽力了……调整阵容再来一次吧</div>
+              )}
+              <div className="fs11 t-muted mt4">
+                {meta ? stageTitle(meta.mode, meta.id) : ''} · 回合 {result.turns} · 存活 {result.survivors}/{result.totalAllies}
+              </div>
+            </div>
+            <div className="result-body">
+              {result.mvp && (
+                <div className="result-mvp">
+                  <Sprite speciesId={result.mvp.speciesId} scale={4} size={40} />
+                  <div className="grow">
+                    <div className="fs11 t-gold">本场 MVP</div>
+                    <div className="fs12">{result.mvp.name}</div>
+                  </div>
+                  <div className="tr">
+                    <div className="fs10 t-muted">造成伤害</div>
+                    <div className="t-gold bold">{formatNum(result.mvp.damage)}</div>
+                  </div>
+                </div>
+              )}
+              {result.stats.length > 0 && (
+                <div className="result-stats" data-testid="result-stats">
+                  <div className="rs-title">
+                    <span className="fs11 t-gold">战斗统计</span>
+                    <span className="rs-legend">
+                      <i className="dmg" />
+                      伤害
+                      <i className="heal" />
+                      治疗
+                      <i className="taken" />
+                      承伤
+                    </span>
+                  </div>
+                  {result.stats.map((s) => (
+                    <div key={s.unitId} className="rs-row">
+                      <div className="rs-top">
+                        <span className="rs-name">{s.name}</span>
+                        <span className="rs-vals">
+                          <b className="dmg">{formatNum(Math.round(s.damage))}</b>
+                          <b className="heal">{formatNum(Math.round(s.healing))}</b>
+                          <b className="taken">{formatNum(Math.round(s.taken))}</b>
+                        </span>
+                      </div>
+                      <div className="rs-bars">
+                        <span className="rs-bar">
+                          <i className="dmg" style={{ width: `${(s.damage / statMax.damage) * 100}%` }} />
+                        </span>
+                        <span className="rs-bar">
+                          <i className="heal" style={{ width: `${(s.healing / statMax.healing) * 100}%` }} />
+                        </span>
+                        <span className="rs-bar">
+                          <i className="taken" style={{ width: `${(s.taken / statMax.taken) * 100}%` }} />
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {result.victory && result.summary ? (
+                <RewardList summary={result.summary} />
+              ) : (
+                <div className="panel tight dark">
+                  <div className="fs12 t-gold mb6">挑战建议</div>
+                  <div className="fs11 t-muted" style={{ lineHeight: 1.7 }}>
+                    · 在「灵兽」中使用灵露提升等级，满级后升星突破
+                    <br />
+                    · 在「符文」中强化符文，或点击灵兽详情的「一键配装」
+                    <br />
+                    · 注意属性克制：火克风、风克水、水克火，光暗互克
+                    <br />
+                    · 带上治疗/护盾辅助，或使用「自动战斗」多尝试几次
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="result-foot">
+              <Btn variant="ghost" grow onClick={leaveBattle} testId="result-leave">
+                返回
+              </Btn>
+              <Btn grow sfx={null} onClick={retry} testId="result-retry">
+                <Icon name="swap" size={15} /> 再次挑战{cost > 0 ? `（${cost} 体力）` : ''}
+              </Btn>
+            </div>
+            {cost > 0 && staminaNow < cost && (
+              <div className="fs10 t-red tc" style={{ padding: '4px 8px 8px', background: '#1a143c' }}>
+                当前体力 {staminaNow}，不足以再次挑战
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
