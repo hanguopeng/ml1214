@@ -1,7 +1,7 @@
 # 星契灵兽 · 项目交接文档（Handover）
 
-> 更新时间：2026-12-18　仓库：<https://github.com/hanguopeng/ml1214>（分支 `main`）
-> 读者：任何接手本项目的开发者 / 策划 / 测试。**读完本文 + `README.md` + `docs/ROADMAP_REVIEW.md` 即可继续推进，不需要之前的任何对话上下文。**
+> 更新时间：2026-12-18　仓库：<https://github.com/hanguopeng/ml1214>（分支 `main`，当前 `e6df333`，CI success）
+> 读者：任何接手本项目的开发者 / 策划 / 测试 / 智能体。**读完本文 + `README.md` + `docs/ROADMAP_REVIEW.md` 即可继续推进，不需要之前的任何对话上下文。**
 > 文档关系：`README.md` = 项目说明书（玩法 / 架构 / 命令 / 部署）；`docs/ROADMAP_REVIEW.md` = 4 周计划的评审纪要与最终方案（决策依据）；**本文 = 交接手册（当前进度、关键机制、下一步怎么做、怎么排错）**。
 
 ---
@@ -18,7 +18,8 @@
   npm run verify       # typecheck + 141 单测 + build + budget（约 10 秒，日常提交前跑）
   npm run verify:all   # 再加 e2e 29 步 + 离线验收 7 步（约 2 分钟，推送前跑）
   ```
-- **进度看板**：W1 ✅ 已完成 → W2 ✅ 已完成 → W3 ✅ 已完成 → **W4 ⬜ 待开工**。每周排期、决策门、停止线见 `docs/ROADMAP_REVIEW.md` 第五、六节。
+- **进度看板**：W1 ✅（`1577b9f`）→ W2 ✅（`3b996e8`）→ W3 ✅（`e6df333`）→ **W4 ⬜ 待开工**。每周排期、决策门、停止线见 `docs/ROADMAP_REVIEW.md` 第五、六节与「执行进度快照」。
+- **当前基线**：`main` = `e6df333`（W3 完成，2026-12-18，CI success）；本地 `npm run verify:all` 全绿（141 单测 / e2e 29 步 / 离线 7/7 / 预算 9 项 PASS）。**接手无需重做任何前置，直接按第 4 节做 W4；唯一未完成的历史遗留是 W2 真人试玩（需负责人安排真人）。**
 
 ---
 
@@ -94,7 +95,7 @@
 | 离线验收 | **7 / 7**（`scripts/e2e-offline.mjs`，`context.setOffline(true)`） |
 | 体积预算（gzip / raw，fail 模式） | 首屏 JS 119.3/125 KB · 首屏 JS+CSS 137.7/155 KB · 全部 JS 167.4/180 KB · CSS 18.4/32 KB · 最大懒加载 chunk 16.6/60 KB · 单图 194.4/250 KB · 图片总量 600.7/800 KB · `sprites.json` 42.8/60 KB · woff2 600.4/700 KB —— 9 项全部 PASS |
 | 构建产物 | `dist/` 含 `index.html`、`assets/*`（2 woff2、4 webp、各屏幕与弹窗懒加载 JS、`vendor`、入口 JS/CSS）、`sw.js`、`sw-manifest.json` |
-| CI | GitHub Actions：`npm ci → typecheck → test → build → budget:strict → playwright install --with-deps chromium → e2e → e2e:offline`，push / PR 到 `main` 自动触发，归档 `preview/e2e` 与 `dist/sw-manifest.json` |
+| CI | GitHub Actions：`npm ci → typecheck → test → build → budget:strict → playwright install --with-deps chromium → e2e → e2e:offline`，push / PR 到 `main` 自动触发，归档 `preview/e2e` 与 `dist/sw-manifest.json`；最近一次（`e6df333`）为 **success** |
 
 ### 1.5 与计划的偏差 / 额外补充（接手时请知悉）
 
@@ -326,15 +327,29 @@ git add -A && git commit -m "..." && git push origin main
 
 ---
 
-## 7. 交接检查清单（接手第一天）
+## 7. 交接检查清单（接手第一天 / 给接手的智能体）
+
+**0. 当前状态一句话**：W1 / W2 / W3 已完成并推送（`main` = `e6df333`，CI success），基线全绿；**唯一待办是 W4「冻结」**（只修不增，见第 4 节）与 **W2 D5am 真人试玩**（需负责人安排真人，见 §6 第 9 条）。不需要任何之前的对话上下文，读本文 + `README.md` + `docs/ROADMAP_REVIEW.md` 即可开工。
 
 - [ ] `git clone https://github.com/hanguopeng/ml1214.git && cd ml1214 && npm ci`
-- [ ] `npm run verify`（约 10 秒）→ 全绿；`npm run verify:all`（约 2 分钟）→ 全绿
-- [ ] 读 `README.md`（玩法 + 架构）、`docs/ROADMAP_REVIEW.md`（重点：D4/D5/D7、第五节排期、第六节决策门）、本文第 3、4 节
-- [ ] 打开 <https://github.com/hanguopeng/ml1214/actions> 确认最近一次 CI 为 success
+- [ ] `npm run verify`（约 10 秒）→ 全绿（typecheck + 141 单测 + build + 预算 9 项 PASS）；`npm run verify:all`（约 2 分钟）→ 全绿（再加 e2e 29/29 + 离线 7/7）
+- [ ] 读 `README.md`（玩法 + 架构）、`docs/ROADMAP_REVIEW.md`（执行进度快照、D4/D5/D7、第五节排期、第六节决策门）、本文第 3、4 节
+- [ ] 打开 <https://github.com/hanguopeng/ml1214/actions> 确认最近一次 CI（`e6df333`）为 success
+- [ ] 确认本机无残留的 4173 预览进程（`netstat -ano | grep ':4173' | grep LISTEN` → `taskkill //PID <pid> //F`），否则 e2e 会报「预览服务与当前 dist 不一致」
 - [ ] 与负责人确认 W4「冻结」排期与人力（W4 只修不增；D3 美术正式 gate 需原型就绪）
 - [ ] 提醒负责人安排 W2 D5am 真人试玩（≥3 名新玩家）并回收记录
 - [ ] 每个 PR/提交保持 `npm run verify:all` 全绿；推送到 `main` 自动触发 CI
+
+**改代码前必须知道的 8 条红线**（详见第 3、6 节）：
+
+1. 存档键名 `starbond-save-v1` 不要改；结构变更走 `CURRENT_SAVE_VERSION` + `MIGRATIONS[n]`（当前 v2），新字段同步 `types.ts` / `createInitialState` / `cloneData` / `pickData` / `mergePersisted`。
+2. `public/sw.js` 的 `caches.match` 必须保留 `{ ignoreVary: true }`（否则离线全挂）。
+3. `src/styles/fonts.css` 只保留 woff2 `@font-face`，不要恢复 `@fontsource` CSS 导入（会带回 1.47 MB woff）。
+4. 首屏 JS 预算余量仅 5.7 KB（119.3/125，fail 模式）：新页面 / 重数据放懒加载 chunk（参考 `towerFloors.ts`），`App.tsx` 已按屏幕 / 弹窗 `React.lazy`。
+5. 时间一律走 `clockNow()` / `setClock()`（不要直接 `Date.now()` / `new Date()`）；战斗随机走注入 seed（`mulberry32`）。
+6. 数值闸门：`tests/balance.test.ts`（n=100）与 `tests/w3.test.ts`（n=20）改数据后必须重跑并重新校准；阈值改动在提交说明写理由。
+7. E2E 不要新增固定 `waitForTimeout`，用 `waitForSelector / waitForFunction / waitToast / waitState`；新 UI 加 `data-testid`；埋点漏斗顺序断言在 e2e 第 27 步（`onboard → onboarding_step → tutorial_done → battle_start …`）。
+8. 内容 / 数值改版时手动把 `vite.config.ts` 的 `CONTENT_VERSION` +1（当前 `'2'`）；`npm run e2e` 前需先 `npm run build`（脚本会校验 dist 新鲜度）。
 
 ---
 

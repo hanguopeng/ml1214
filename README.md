@@ -6,6 +6,8 @@
 纯前端实现（React 19 + TypeScript + Vite + Zustand），可直接作为 H5 网页 / PWA 安装到手机桌面，也可用 WebView 或 Capacitor 打包成 App / 小程序。
 
 > 交接与继续推进请看 [`docs/HANDOVER.md`](docs/HANDOVER.md)（当前进度、关键机制、W4 计划、排错手册）；4 周计划与决策依据见 [`docs/ROADMAP_REVIEW.md`](docs/ROADMAP_REVIEW.md)。
+>
+> **当前进度（2026-12-18）**：W1 工程包（`1577b9f`）、W2「首小时」（`3b996e8`）、W3「留存」（`e6df333`，CI success）均已完成并推送；下一步 **W4「冻结」**（只修不增，清单见 `docs/HANDOVER.md` 第 4 节，接手检查清单见第 7 节）。唯一历史遗留：W2 D5am 真人试玩待负责人安排。
 
 ---
 
