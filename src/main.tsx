@@ -12,6 +12,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { useGame } from './game/store';
 import { useUi } from './game/uiStore';
 import { initTelemetry, reportError } from './game/telemetry';
+import { markSwUpdateReady } from './game/swUpdate';
 
 declare global {
   interface Window {
@@ -48,9 +49,23 @@ window.addEventListener('vite:preloadError', (e) => {
 const isNativeShell = typeof (window as unknown as { Capacitor?: unknown }).Capacitor !== 'undefined';
 if (import.meta.env.PROD && 'serviceWorker' in navigator && !isNativeShell) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch((err) => {
-      reportError('error', err, 'sw.register');
+    // 页面加载时已有控制器，之后的 controllerchange 才代表「新版本 SW 接管」；首次安装由 clients.claim 触发不算更新
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController) markSwUpdateReady();
     });
+    navigator.serviceWorker
+      .register('./sw.js')
+      .then((reg) => {
+        if (hadController && reg.waiting) markSwUpdateReady();
+        // 长驻 PWA 切回前台时主动检查一次 SW 更新
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') void reg.update().catch(() => undefined);
+        });
+      })
+      .catch((err) => {
+        reportError('error', err, 'sw.register');
+      });
   });
 }
 

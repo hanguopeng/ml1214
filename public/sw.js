@@ -5,6 +5,8 @@
 // - 导航请求：网络优先，失败回退缓存的 index.html
 // - 静态资源：缓存优先 + 后台回填更新（stale-while-revalidate）
 // 纯原生 JS，相对路径部署在任意子路径均可用；所有异常内部兜底，不影响游戏运行。
+// 构建时由 vite swManifestPlugin 注入构建哈希（占位符每次构建被替换，保证 sw.js 字节变化可触发更新检测）
+const SW_BUILD = '__STARBOND_BUILD_HASH__';
 const CACHE_PREFIX = 'starbond-';
 const MAX_ENTRIES = 80;
 const INDEX_URL = './index.html';
@@ -37,9 +39,9 @@ function activeCacheName() {
     .keys()
     .then((keys) => {
       const mine = keys.filter((k) => k.startsWith(CACHE_PREFIX));
-      return mine.length ? mine[mine.length - 1] : CACHE_PREFIX + 'shell';
+      return mine.length ? mine[mine.length - 1] : CACHE_PREFIX + SW_BUILD;
     })
-    .catch(() => CACHE_PREFIX + 'shell');
+    .catch(() => CACHE_PREFIX + SW_BUILD);
 }
 
 function putInCache(req, res) {
@@ -69,7 +71,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     readManifest()
       .then((manifest) => {
-        const version = manifest ? manifest.version : 'shell';
+        const version = manifest ? manifest.version : SW_BUILD;
         const cacheName = CACHE_PREFIX + version;
         installingCache = cacheName;
         const urls = manifest ? manifest.precache : FALLBACK_PRECACHE;

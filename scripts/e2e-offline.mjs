@@ -35,6 +35,8 @@ async function step(name, fn) {
 await ensureServer();
 await assertServedDistFresh();
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'dist', 'sw-manifest.json'), 'utf8'));
+const webManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'dist', 'manifest.webmanifest'), 'utf8'));
+const swSource = fs.readFileSync(path.join(ROOT, 'dist', 'sw.js'), 'utf8');
 const browser = await launchBrowser();
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
 page = await context.newPage();
@@ -111,6 +113,14 @@ try {
     expect(info.cache === `starbond-${manifest.version}`, `缓存名应为 starbond-${manifest.version}，实际 ${info.cache}（全部缓存：${info.cacheNames.join(',')}）`);
     expect(info.hasIndex && info.hasScript, `预缓存不完整: hasIndex=${info.hasIndex} hasScript=${info.hasScript}`);
     expect(info.entries >= manifest.precache.length, `预缓存条目不足: ${info.entries} < ${manifest.precache.length}`);
+    // W4-4：sw.js 已注入本次构建哈希（字节随发版变化 → 浏览器可检测 SW 更新）；manifest 具备 PWA 安装条件
+    expect(swSource.includes(manifest.version), 'dist/sw.js 未注入本次构建哈希');
+    expect(!swSource.includes('__STARBOND_BUILD_HASH__'), 'dist/sw.js 仍残留构建哈希占位符');
+    expect(webManifest.display === 'standalone' && webManifest.start_url === './', 'manifest 应为 standalone 且相对 start_url');
+    expect(
+      Array.isArray(webManifest.icons) && webManifest.icons.some((i) => i.sizes === '192x192') && webManifest.icons.some((i) => i.sizes === '512x512'),
+      'manifest 缺少 192/512 图标'
+    );
   });
 
   await step('断网后刷新：从缓存进入游戏且存档保留', async () => {
@@ -185,6 +195,47 @@ try {
     await page.locator('[data-testid="settings-modal"] [data-testid="modal-close"]').click();
     await page.waitForSelector('[data-testid="settings-modal"]', { state: 'detached' });
     await shot('offline-04-modals.png');
+  });
+
+  await step('新版本发布：SW 更新激活并显示刷新提示', async () => {
+    await context.setOffline(false);
+    const swPath = path.join(ROOT, 'dist', 'sw.js');
+    const manifestPath = path.join(ROOT, 'dist', 'sw-manifest.json');
+    const origSw = fs.readFileSync(swPath, 'utf8');
+    const origManifest = fs.readFileSync(manifestPath, 'utf8');
+    const nextVersion = `${manifest.version}-next`;
+    try {
+      // 模拟一次新版本发布：新的 sw-manifest.json 版本 + sw.js 字节变化（与真实构建注入同效）
+      fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, version: nextVersion, generatedAt: new Date().toISOString() }, null, 2));
+      fs.writeFileSync(swPath, `${origSw}\n// e2e-update ${Date.now()}\n`);
+      const updated = await page.evaluate(async () => {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (!reg) return { ok: false, reason: '无 SW 注册' };
+        await reg.update();
+        return { ok: true };
+      });
+      expect(updated.ok, `触发 SW 更新失败: ${updated.reason ?? ''}`);
+      await page.waitForSelector('[data-testid="sw-update-prompt"]', { timeout: 15000 });
+      const promptText = await page.locator('[data-testid="sw-update-prompt"]').innerText();
+      expect(promptText.includes('新版本'), `版本提示文案异常: ${promptText}`);
+      const cacheNames = await page.evaluate(() => caches.keys());
+      expect(cacheNames.includes(`starbond-${nextVersion}`), `新版本缓存未建立: ${cacheNames.join(',')}`);
+      await settleFrames();
+      await shot('offline-05-sw-update.png');
+      const navLoad = page.waitForEvent('load', { timeout: 15000 });
+      await page.click('[data-testid="sw-update-reload"]');
+      await navLoad;
+      await page.waitForSelector('[data-testid="app"]', { timeout: 10000 });
+      await page.waitForSelector('.topbar', { timeout: 10000 });
+      const kept = await state(() => {
+        const s = window.__starbond?.game.getState();
+        return Boolean(s?.onboarded && s.player.name === '离线员');
+      });
+      expect(kept, '刷新更新后存档未保留');
+    } finally {
+      fs.writeFileSync(swPath, origSw);
+      fs.writeFileSync(manifestPath, origManifest);
+    }
   });
 
   await step('离线运行期无应用级 JS 报错', async () => {

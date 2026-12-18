@@ -173,6 +173,38 @@ export function playSfx(name: SfxName) {
 let bgmTimer: number | null = null;
 let bgmBar = 0;
 
+export type MusicScene = 'home' | 'adventure' | 'battle' | 'summon' | 'runes';
+
+export interface MusicSceneConfig {
+  step: number;
+  transpose: number;
+  melodyType: OscillatorType;
+  bassType: OscillatorType;
+  melodyVol: number;
+  bassVol: number;
+}
+
+/** 合成器场景变体（W4 D5 余量项）：零音频文件，按场景改变速度 / 移调 / 音色 / 音量 */
+export const MUSIC_SCENES: Record<MusicScene, MusicSceneConfig> = {
+  home: { step: 0.22, transpose: 0, melodyType: 'triangle', bassType: 'square', melodyVol: 0.032, bassVol: 0.018 },
+  adventure: { step: 0.21, transpose: 2, melodyType: 'triangle', bassType: 'triangle', melodyVol: 0.03, bassVol: 0.02 },
+  battle: { step: 0.16, transpose: -3, melodyType: 'square', bassType: 'sawtooth', melodyVol: 0.024, bassVol: 0.014 },
+  summon: { step: 0.19, transpose: 7, melodyType: 'sine', bassType: 'triangle', melodyVol: 0.036, bassVol: 0.02 },
+  runes: { step: 0.25, transpose: 5, melodyType: 'triangle', bassType: 'sine', melodyVol: 0.03, bassVol: 0.016 },
+};
+
+let musicScene: MusicScene = 'home';
+
+export function setMusicScene(scene: MusicScene): void {
+  if (scene === musicScene) return;
+  musicScene = scene;
+  bgmBar = 0;
+}
+
+export function getMusicScene(): MusicScene {
+  return musicScene;
+}
+
 // 轻快的五声音阶循环（A 小调五声：A C D E G）
 const MELODY: number[][] = [
   [440, 523, 659, 523, 587, 659, 784, 659],
@@ -187,34 +219,41 @@ const BASS: number[][] = [
   [131, 131, 196, 196, 165, 165, 196, 196],
 ];
 
+function shiftFreq(freq: number, semitone: number): number {
+  return freq * Math.pow(2, semitone / 12);
+}
+
 function scheduleBar(ac: AudioContext) {
+  const cfg = MUSIC_SCENES[musicScene];
   const melody = MELODY[bgmBar % MELODY.length];
   const bass = BASS[bgmBar % BASS.length];
   bgmBar++;
-  const step = 0.22;
+  const step = cfg.step;
   const start = ac.currentTime + 0.05;
-  melody.forEach((f, i) => {
+  melody.forEach((f0, i) => {
+    const f = shiftFreq(f0, cfg.transpose);
     const t0 = start + i * step;
     const osc = ac.createOscillator();
     const gain = ac.createGain();
-    osc.type = 'triangle';
+    osc.type = cfg.melodyType;
     osc.frequency.setValueAtTime(f, t0);
     gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(0.032, t0 + 0.02);
+    gain.gain.exponentialRampToValueAtTime(cfg.melodyVol, t0 + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + step * 0.92);
     osc.connect(gain);
     gain.connect(ac.destination);
     osc.start(t0);
     osc.stop(t0 + step);
   });
-  bass.forEach((f, i) => {
+  bass.forEach((f0, i) => {
+    const f = shiftFreq(f0, cfg.transpose);
     const t0 = start + i * step;
     const osc = ac.createOscillator();
     const gain = ac.createGain();
-    osc.type = 'square';
+    osc.type = cfg.bassType;
     osc.frequency.setValueAtTime(f, t0);
     gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(0.018, t0 + 0.02);
+    gain.gain.exponentialRampToValueAtTime(cfg.bassVol, t0 + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + step * 0.8);
     osc.connect(gain);
     gain.connect(ac.destination);
@@ -223,29 +262,29 @@ function scheduleBar(ac: AudioContext) {
   });
 }
 
-/** 启动 BGM 循环（根据设置里的音乐开关自动静音/恢复） */
+/** 启动 BGM 循环（根据设置里的音乐开关自动静音/恢复；每小节按其场景时长调度下一小节） */
 export function startMusic() {
   if (bgmTimer !== null) return;
   if (typeof window === 'undefined') return;
   const tick = () => {
     try {
       const s = useGame.getState().settings;
-      if (!s.music) return;
-      const ac = getCtx();
-      if (!ac || ac.state !== 'running') return;
-      scheduleBar(ac);
+      if (s.music) {
+        const ac = getCtx();
+        if (ac && ac.state === 'running') scheduleBar(ac);
+      }
     } catch {
       // 忽略
     }
+    const barMs = Math.max(600, Math.round(MUSIC_SCENES[musicScene].step * 8 * 1000));
+    bgmTimer = window.setTimeout(tick, barMs);
   };
-  // 每小节 8 拍 * 0.22s ≈ 1.76s，稍微提前调度
-  bgmTimer = window.setInterval(tick, 1760);
   tick();
 }
 
 export function stopMusic() {
   if (bgmTimer !== null) {
-    window.clearInterval(bgmTimer);
+    window.clearTimeout(bgmTimer);
     bgmTimer = null;
   }
 }

@@ -4464,3 +4464,38 @@ img {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* ============ Service Worker 新版本提示（W4-4） ============ */
+
+.sw-update-prompt {
+  position: fixed;
+  left: 50%;
+  bottom: calc(68px + var(--safe-b));
+  transform: translateX(-50%);
+  z-index: 95;
+  width: min(420px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: #fff;
+  background: linear-gradient(180deg, #2b2358, #1d1744);
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 0 2px var(--ink), 0 3px 0 rgba(0, 0, 0, 0.45);
+}
+.sw-update-btn {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--gold);
+  border: 2px solid #fff3c4;
+  cursor: pointer;
+}
+.sw-update-btn:active {
+  transform: translateY(1px);
+}

@@ -939,6 +939,38 @@ try {
     const settingsText = await page.locator('[data-testid="settings-modal"]').innerText();
     expect(settingsText.includes('/25'), '设置页图鉴总数应为动态 /25');
     expect(settingsText.includes('内容 v'), '设置页应显示版本与内容版本号');
+    // W4 余量项：生涯统计（只读汇总现有 GameStats）
+    await page.click('[data-testid="career-toggle"]');
+    await page.waitForSelector('[data-testid="career-panel"]');
+    const careerExp = await state(() => {
+      const s = window.__starbond.game.getState();
+      const sumRec = (r) => Object.values(r ?? {}).reduce((a, b) => a + b, 0);
+      return {
+        battles: s.stats.battlesWon,
+        stages: sumRec(s.stats.stageClears),
+        stagesCleared: s.clearedStages.length,
+        dungeons: sumRec(s.stats.dungeonClears),
+        bestFloor: s.tower.bestFloor,
+        weekly: s.weekly.bestScore,
+        checkin: s.checkin.totalDays,
+        maxStar: s.stats.maxStar,
+      };
+    });
+    const careerText = async (id) => (await page.locator(`[data-testid="${id}"]`).innerText()).trim();
+    expect((await careerText('career-battles')) === String(careerExp.battles), '生涯统计战斗胜利不一致');
+    const careerStages = await careerText('career-stages');
+    expect(careerStages.includes(`${careerExp.stages} 次`) && careerStages.includes(`${careerExp.stagesCleared}/20 关`), `生涯统计故事通关不一致: ${careerStages}`);
+    const careerDungeons = await careerText('career-dungeons');
+    expect(careerDungeons.includes(`${careerExp.dungeons} 次`), `生涯统计秘境通关不一致: ${careerDungeons}`);
+    const careerTower = await careerText('career-tower');
+    expect(careerTower.includes(`最高 ${careerExp.bestFloor} 层`), `生涯统计星塔不一致: ${careerTower}`);
+    expect((await careerText('career-weekly')) === String(careerExp.weekly), '生涯统计周常最高分不一致');
+    expect((await careerText('career-checkin')) === `${careerExp.checkin}/7 天`, '生涯统计签到天数不一致');
+    expect((await careerText('career-maxstar')) === `${careerExp.maxStar}★`, '生涯统计最高星级不一致');
+    await settleFrames();
+    await shot('20b-career.png');
+    await page.click('[data-testid="career-toggle"]');
+    await page.waitForSelector('[data-testid="career-panel"]', { state: 'detached' });
     await page.click('[data-testid="toggle-sfx"]');
     expect((await state(() => window.__starbond.game.getState().settings.sfx)) === false, '音效开关未生效');
     await page.click('[data-testid="toggle-sfx"]');
@@ -1037,17 +1069,30 @@ try {
   });
 
   await step('刷新页面：本地存档保留进度', async () => {
-    await page.reload({ waitUntil: 'networkidle' });
+    // W4-1 去 flaky：1-1 战斗与扫荡的狗粮掉落带随机性，不能写死 ≥15；改为比较刷新前后存档快照
+    const before = await state(() => {
+      const s = window.__starbond.game.getState();
+      return { monsters: s.monsters.length, gold: s.resources.gold, cleared11: s.clearedStages.includes('1-1') };
+    });
+    expect(before.monsters >= 14, `初始 4 只 + 首十连 10 只，刷新前灵兽数量至少应为 14，实际 ${before.monsters}`);
+    await page.reload({ waitUntil: 'load' });
     await page.waitForSelector('[data-testid="app"]');
     await waitState(() => window.__starbond?.game.getState().onboarded === true, undefined, 5000);
     expect((await page.locator('[data-testid="onboarding"]').count()) === 0, '刷新后不应再次出现引导页');
     const info = await state(() => {
       const s = window.__starbond.game.getState();
-      return { name: s.player.name, cleared: s.clearedStages.includes('1-1'), onboarded: s.onboarded, monsters: s.monsters.length };
+      return {
+        name: s.player.name,
+        cleared: s.clearedStages.includes('1-1'),
+        onboarded: s.onboarded,
+        monsters: s.monsters.length,
+        gold: s.resources.gold,
+      };
     });
     expect(info.onboarded && info.name === '测试员', `存档未保留: ${JSON.stringify(info)}`);
-    expect(info.cleared, '通关记录未保留');
-    expect(info.monsters >= 15, `灵兽数量异常: ${info.monsters}`);
+    expect(info.cleared === before.cleared11 && info.cleared, '通关记录未保留');
+    expect(info.monsters === before.monsters, `刷新后灵兽数量异常: ${before.monsters} -> ${info.monsters}`);
+    expect(info.gold === before.gold, `刷新后金币异常: ${before.gold} -> ${info.gold}`);
   });
 
   await step('窄屏 360×640：无横向溢出且底栏可见', async () => {

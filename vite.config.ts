@@ -40,6 +40,14 @@ function swManifestPlugin(): Plugin {
         ],
       };
       fs.writeFileSync(path.join(dist, 'sw-manifest.json'), JSON.stringify(manifest, null, 2));
+      // 把构建哈希注入 dist/sw.js：sw.js 字节随每次构建变化，浏览器才会检测到新版本并安装新 SW（W4-4）
+      const swPath = path.join(dist, 'sw.js');
+      if (fs.existsSync(swPath)) {
+        const swSrc = fs.readFileSync(swPath, 'utf8');
+        const marker = '__STARBOND_BUILD_HASH__';
+        if (!swSrc.includes(marker)) throw new Error('dist/sw.js 缺少构建哈希占位符 __STARBOND_BUILD_HASH__');
+        fs.writeFileSync(swPath, swSrc.split(marker).join(BUILD_HASH));
+      }
     },
   };
 }

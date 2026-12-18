@@ -2,12 +2,13 @@ import { lazy, Suspense, useEffect } from 'react';
 import { TopBar } from './components/TopBar';
 import { BottomNav } from './components/BottomNav';
 import { ToastHost, ConfirmHost } from './components/Overlays';
+import { SwUpdatePrompt } from './components/SwUpdatePrompt';
 import { Onboarding } from './modals/Onboarding';
 import { useGame } from './game/store';
 import { useUi } from './game/uiStore';
 import { getSaveLoadStatus } from './game/save';
 import { msSinceFirstSeen, trackOnce } from './game/telemetry';
-import { startMusic, unlockAudio } from './audio/sfx';
+import { setMusicScene, startMusic, unlockAudio, type MusicScene } from './audio/sfx';
 
 // 重型页面与弹窗按需加载，缩小首屏入口体积；首屏依赖组件保持同步加载
 const HomeScreen = lazy(() => import('./screens/HomeScreen').then((m) => ({ default: m.HomeScreen })));
@@ -71,6 +72,13 @@ export default function App() {
     return () => window.clearInterval(t);
   }, []);
 
+  // BGM 合成器场景变体（W4 D5 余量项）：按当前屏幕 / 页签切换旋律移调、音色与速度
+  const musicScene: MusicScene =
+    screen === 'battle' ? 'battle' : tab === 'summon' ? 'summon' : tab === 'adventure' ? 'adventure' : tab === 'runes' ? 'runes' : 'home';
+  useEffect(() => {
+    setMusicScene(musicScene);
+  }, [musicScene]);
+
   // BGM 与浏览器音频解锁
   useEffect(() => {
     startMusic();
@@ -109,6 +117,7 @@ export default function App() {
           <ModalHost />
         </Suspense>
       )}
+      <SwUpdatePrompt />
       <ToastHost />
       <ConfirmHost />
       {!onboarded && <Onboarding />}

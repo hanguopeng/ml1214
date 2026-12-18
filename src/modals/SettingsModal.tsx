@@ -1,8 +1,9 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Btn, Icon, Modal, Toggle } from '../components/ui';
 import { useGame } from '../game/store';
 import { useUi } from '../game/uiStore';
 import { AUTO_STRATEGIES, AUTO_STRATEGY_META } from '../game/battle/ai';
+import { careerStatsView } from '../game/career';
 import { SPECIES_LIST } from '../data/species';
 import { playSfx } from '../audio/sfx';
 import { exportDiagnostics, getBuildInfo } from '../game/telemetry';
@@ -20,9 +21,11 @@ export function SettingsModal() {
   const player = useGame((s) => s.player);
   const discovered = useGame((s) => s.discovered);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [careerOpen, setCareerOpen] = useState(false);
   const build = getBuildInfo();
 
   if (!open) return null;
+  const career = careerStatsView(useGame.getState());
 
   const update = (partial: Partial<typeof settings>) => {
     useGame.getState().updateSettings(partial);
@@ -160,6 +163,57 @@ export function SettingsModal() {
           <span className="v">{stats.starUps} / {stats.runeUpgrades}</span>
         </div>
       </div>
+
+      <div className="row between mt10 mb6" style={{ alignItems: 'center' }}>
+        <span className="fs12 t-gold">生涯统计</span>
+        <Btn variant="ghost" size="sm" sfx="click" testId="career-toggle" onClick={() => setCareerOpen((v) => !v)}>
+          {careerOpen ? '收起' : '展开'}
+        </Btn>
+      </div>
+      {careerOpen && (
+        <div className="panel tight dark" data-testid="career-panel">
+          <div className="kv">
+            <span className="k">战斗胜利</span>
+            <span className="v" data-testid="career-battles">{career.battlesWon}</span>
+          </div>
+          <div className="kv">
+            <span className="k">故事通关 / 关卡</span>
+            <span className="v" data-testid="career-stages">{career.stageClearsTotal} 次 · {career.stagesCleared}/{career.stagesTotal} 关</span>
+          </div>
+          <div className="kv">
+            <span className="k">秘境通关 / 层数</span>
+            <span className="v" data-testid="career-dungeons">{career.dungeonClearsTotal} 次 · {career.dungeonsCleared}/{career.dungeonsTotal} 层</span>
+          </div>
+          <div className="kv">
+            <span className="k">星塔</span>
+            <span className="v" data-testid="career-tower">最高 {career.bestTowerFloor} 层 · 通关 {career.towerClearsTotal} 次</span>
+          </div>
+          <div className="kv">
+            <span className="k">周常最高分</span>
+            <span className="v" data-testid="career-weekly">{career.weeklyBestScore}</span>
+          </div>
+          <div className="kv">
+            <span className="k">累计签到</span>
+            <span className="v" data-testid="career-checkin">{career.checkinDays}/7 天</span>
+          </div>
+          <div className="kv">
+            <span className="k">灵兽 / 符文</span>
+            <span className="v" data-testid="career-collection">{career.monsterCount} 只 / {career.runeCount} 枚</span>
+          </div>
+          <div className="kv">
+            <span className="k">最高星级</span>
+            <span className="v" data-testid="career-maxstar">{career.maxStar}★</span>
+          </div>
+          <div className="kv">
+            <span className="k">已发现灵兽</span>
+            <span className="v" data-testid="career-discovered">{career.discoveredCount}/{career.speciesTotal}</span>
+          </div>
+          <div className="kv">
+            <span className="k">符文强化 / 配装</span>
+            <span className="v" data-testid="career-runes">{career.runeUpgrades} / {career.runeEquips}</span>
+          </div>
+        </div>
+      )}
 
       <div className="fs12 t-gold mb6 mt10">存档与诊断</div>
       <div className="row gap6" style={{ flexWrap: 'wrap' }}>
