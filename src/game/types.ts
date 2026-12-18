@@ -279,6 +279,10 @@ export interface Rune {
   main: { stat: RuneStat; base: number; value: number };
   subs: RuneSubStat[];
   equippedBy: string | null;
+  /** 已定向重铸次数（0~5，缺省视为 0；单符文限 5 次） */
+  reforgeCount?: number;
+  /** 是否锁定（锁定的符文不可出售 / 分解 / 批量清理） */
+  locked?: boolean;
 }
 
 export interface RuneSetDef {
@@ -330,6 +334,8 @@ export interface EnemySpec {
   level: number;
   boss?: boolean;
   name?: string;
+  /** 额外生命倍率（周常计分 BOSS 等高血量目标用；缺省 1） */
+  hpScale?: number;
 }
 
 export type StageTheme = 'meadow' | 'volcano' | 'temple';
@@ -392,6 +398,8 @@ export interface RewardBundle {
   potionSmall: number;
   potionMedium: number;
   potionLarge: number;
+  /** 符文粉尘（分解低星符文获得，用于定向重铸） */
+  runeDust: number;
   fodderSpecies: string[];
   runeIds: string[];
 }
@@ -405,6 +413,7 @@ export interface RewardSummary {
   potionSmall: number;
   potionMedium: number;
   potionLarge: number;
+  runeDust: number;
   fodders: { speciesId: string; monsterId: string }[];
   runes: Rune[];
   levelUps: { monsterId: string; speciesId: string; from: number; to: number }[];
@@ -419,6 +428,8 @@ export interface Resources {
   gems: number;
   scrolls: number;
   gold: number;
+  /** 符文粉尘（必填；用于符文定向重铸） */
+  runeDust: number;
 }
 
 export interface Items {
@@ -438,6 +449,8 @@ export interface GameStats {
   tenPulls: number;
   stageClears: Record<string, number>;
   dungeonClears: Record<string, number>;
+  /** 无尽爬塔各层通关次数（key = 层数） */
+  towerClears: Record<string, number>;
   runeUpgrades: number;
   runeEquips: number;
   starUps: number;
@@ -519,7 +532,37 @@ export interface GachaResult {
   isNew: boolean;
 }
 
-export type BattleMode = 'story' | 'dungeon';
+export type BattleMode = 'story' | 'dungeon' | 'tower' | 'weekly';
+
+/** 无尽爬塔：历史最高层 + 每周奖励进度（周一重置） */
+export interface TowerState {
+  /** 历史最高通关层数（0~30） */
+  bestFloor: number;
+  /** 当前周标识（周一日期 YYYY-MM-DD） */
+  weekKey: string;
+  /** 本周已领取奖励的最高层数（周重置；每层每周只发一次奖） */
+  weekCleared: number;
+}
+
+/** 7 日累计签到（非连续，不因断签清零） */
+export interface CheckinState {
+  /** 最近一次签到日期 YYYY-MM-DD */
+  lastDate: string;
+  /** 累计签到天数（0~7） */
+  totalDays: number;
+  /** 已领取奖励的天数编号（1~7） */
+  claimed: number[];
+}
+
+/** 塔顶周常计分关（8 回合限时，按对 BOSS 造成的伤害计分；每周档位奖励重置） */
+export interface WeeklyState {
+  /** 当前周标识（周一日期 YYYY-MM-DD） */
+  weekKey: string;
+  /** 本周最高得分 */
+  bestScore: number;
+  /** 本周已领取的档位下标（0-based） */
+  claimedTiers: number[];
+}
 
 export interface BattleResultInfo {
   victory: boolean;

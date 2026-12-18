@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type {
   BattleMode,
   BattleResultInfo,
+  CheckinState,
   CollectionMilestoneDef,
   ComputedStats,
   DailyState,
@@ -20,6 +21,8 @@ import type {
   Settings,
   StageDef,
   DungeonFloorDef,
+  TowerState,
+  WeeklyState,
 } from './types';
 import {
   LEVEL_CAP,
@@ -29,9 +32,12 @@ import {
   SHOP_PRICES,
   STAMINA_REGEN_MS,
   STAR_UP_COST,
+  TOWER_MAX_FLOOR,
   UNIT_EXP_NEED,
+  WEEKLY_MAX_TURNS,
   maxStamina,
   todayStr,
+  weekKeyStr,
 } from './constants';
 import { SPECIES_MAP, getSpecies } from '../data/species';
 import { RUNE_SETS } from '../data/runes';
@@ -40,13 +46,21 @@ import { ACHIEVEMENTS, ACHIEVEMENT_MAP } from '../data/achievements';
 import { DAILY_MISSIONS, DAILY_MISSION_MAP } from '../data/daily';
 import { COLLECTION_MILESTONES, COLLECTION_MILESTONE_MAP } from '../data/collection';
 import { CHAPTERS, DUNGEON_FLOORS, DUNGEON_MAP, STAGES, STAGE_MAP, getStage } from '../data/stages';
+import { CHECKIN_REWARDS, type CheckinReward } from '../data/checkin';
+import { WEEKLY_SCORE_TIERS, towerFloorReward, type WeeklyTierDef } from '../data/tower';
 import { computeMonsterStats, addMonsterExp, maxLevelOf, computeStats } from './stats';
 import {
   chooseBestRunes,
   generateRune,
+  reforgeCost,
+  reforgeRuneSub,
+  runeDismantleDust,
+  runeIsLocked,
+  runeReforgeCount,
   runeSellValue,
   upgradeRuneMax,
   upgradeRuneOnce,
+  type ReforgeResult,
   type UpgradeResult,
 } from './runes';
 import { mulberry32, uid } from './rng';
@@ -102,6 +116,12 @@ export interface GameData {
   stageStars: Record<string, number>;
   clearedStages: string[];
   clearedDungeonFloors: number[];
+  /** 无尽爬塔状态（W3 / version 2） */
+  tower: TowerState;
+  /** 7 日累计签到状态（W3 / version 2） */
+  checkin: CheckinState;
+  /** 塔顶周常计分关状态（W3 / version 2） */
+  weekly: WeeklyState;
   settings: Settings;
   staminaTs: number;
   daily: DailyState;
@@ -121,6 +141,53 @@ export interface RuneUpgradeOutcome {
   rolls: UpgradeResult['rolls'];
   levels: number[];
   newLevel: number;
+}
+
+export interface TowerReward {
+  gold: number;
+  runeDust: number;
+  potionSmall: number;
+  potionMedium: number;
+  potionLarge: number;
+  playerExp: number;
+  unitExp: number;
+}
+
+export type RewardPatch = MissionDef['reward'];
+
+export interface CheckinOutcome {
+  day: number;
+  reward: CheckinReward;
+  totalDays: number;
+}
+
+export interface WeeklyScoreOutcome {
+  score: number;
+  bestScore: number;
+  /** 本次新达成并领取的档位下标（0-based） */
+  newTiers: number[];
+  /** 本次领取的合并奖励；没有新档位时为 null */
+  reward: RewardPatch | null;
+}
+
+export interface WeeklyChallengeOutcome extends WeeklyScoreOutcome {
+  turns: number;
+  timedOut: boolean;
+  victory: boolean;
+}
+
+/** 跨周时重置爬塔周奖励进度（保留历史最高层） */
+export function freshTower(tower: TowerState, now: number): TowerState {
+  const key = weekKeyStr(now);
+  if (tower.weekKey === key) return tower;
+  return { bestFloor: tower.bestFloor, weekKey: key, weekCleared: 0 };
+}
+
+/** 跨周时重置塔顶周常计分关进度 */
+export function freshWeekly(weekly: WeeklyState, now: number): WeeklyState {
+  const key = weekKeyStr(now);
+  if (weekly.weekKey === key) return weekly;
+  return { weekKey: key, bestScore: 0, claimedTiers: [] };
 }
 
 function emptyDaily(date: string): DailyState {
@@ -157,6 +224,7 @@ function rewardOutcome(r: MissionDef['reward']): Partial<RewardSummary> {
     potionSmall: r.potionSmall ?? 0,
     potionMedium: r.potionMedium ?? 0,
     potionLarge: r.potionLarge ?? 0,
+    runeDust: r.runeDust ?? 0,
   };
 }
 
@@ -167,6 +235,26 @@ function applyReward(s: GameData, r: MissionDef['reward']): Pick<GameData, 'reso
       gold: s.resources.gold + (r.gold ?? 0),
       gems: s.resources.gems + (r.gems ?? 0),
       scrolls: s.resources.scrolls + (r.scrolls ?? 0),
+      runeDust: s.resources.runeDust + (r.runeDust ?? 0),
+    },
+    items: {
+      ...s.items,
+      potionSmall: s.items.potionSmall + (r.potionSmall ?? 0),
+      potionMedium: s.items.potionMedium + (r.potionMedium ?? 0),
+      potionLarge: s.items.potionLarge + (r.potionLarge ?? 0),
+    },
+  };
+}
+
+/** 签到奖励入账：体力按上限封顶，其余与任务奖励同口径 */
+function applyCheckinReward(s: GameData, r: CheckinReward['reward']): Pick<GameData, 'resources' | 'items'> {
+  const cap = maxStamina(s.player.level);
+  return {
+    resources: {
+      ...s.resources,
+      gold: s.resources.gold + (r.gold ?? 0),
+      runeDust: s.resources.runeDust + (r.runeDust ?? 0),
+      stamina: r.stamina ? Math.min(cap, s.resources.stamina + r.stamina) : s.resources.stamina,
     },
     items: {
       ...s.items,
@@ -183,6 +271,7 @@ function emptyStats(): GameStats {
     tenPulls: 0,
     stageClears: {},
     dungeonClears: {},
+    towerClears: {},
     runeUpgrades: 0,
     runeEquips: 0,
     starUps: 0,
@@ -279,12 +368,12 @@ export function createInitialState(now = clockNow()): GameData {
   ];
 
   return {
-    version: 1,
+    version: CURRENT_SAVE_VERSION,
     onboarded: false,
     tutorialSkipped: false,
     tutorialDone: false,
     player: { name: '星契师', level: 1, exp: 0 },
-    resources: { stamina: 80, gems: 1500, scrolls: 30, gold: 30000 },
+    resources: { stamina: 80, gems: 1500, scrolls: 30, gold: 30000, runeDust: 30 },
     items: { potionSmall: 10, potionMedium: 3, potionLarge: 0 },
     monsters: [carry, healer, fodder1, fodder2],
     team: [carry.id, healer.id, fodder1.id, fodder2.id],
@@ -299,6 +388,9 @@ export function createInitialState(now = clockNow()): GameData {
     stageStars: {},
     clearedStages: [],
     clearedDungeonFloors: [],
+    tower: { bestFloor: 0, weekKey: weekKeyStr(now), weekCleared: 0 },
+    checkin: { lastDate: '', totalDays: 0, claimed: [] },
+    weekly: { weekKey: weekKeyStr(now), bestScore: 0, claimedTiers: [] },
     settings: { sfx: true, music: true, autoBattle: false, speed: 2, autoStrategy: 'default' },
     staminaTs: now,
     daily: emptyDaily(todayStr(now)),
@@ -328,6 +420,7 @@ function cloneData(s: GameData): GameData {
       ...s.stats,
       stageClears: { ...s.stats.stageClears },
       dungeonClears: { ...s.stats.dungeonClears },
+      towerClears: { ...s.stats.towerClears },
     },
     missionsClaimed: [...s.missionsClaimed],
     achievementsClaimed: [...s.achievementsClaimed],
@@ -336,6 +429,9 @@ function cloneData(s: GameData): GameData {
     stageStars: { ...s.stageStars },
     clearedStages: [...s.clearedStages],
     clearedDungeonFloors: [...s.clearedDungeonFloors],
+    tower: { ...s.tower },
+    checkin: { ...s.checkin, claimed: [...s.checkin.claimed] },
+    weekly: { ...s.weekly, claimedTiers: [...s.weekly.claimedTiers] },
     settings: { ...s.settings },
     staminaTs: s.staminaTs,
     daily: { ...s.daily, counters: { ...s.daily.counters }, claimed: [...s.daily.claimed] },
@@ -365,6 +461,9 @@ function pickData(s: GameData): GameData {
     stageStars: s.stageStars,
     clearedStages: s.clearedStages,
     clearedDungeonFloors: s.clearedDungeonFloors,
+    tower: s.tower,
+    checkin: s.checkin,
+    weekly: s.weekly,
     settings: s.settings,
     staminaTs: s.staminaTs,
     daily: s.daily,
@@ -393,6 +492,18 @@ export interface GameStore extends GameData {
   upgradeRune: (runeId: string, mode: 'one' | 'max') => RuneUpgradeOutcome | null;
   sellRune: (runeId: string) => number;
   cleanupRunes: () => { count: number; gold: number };
+  /** 符文定向重铸：只重掷指定下标的副属性；金币或粉尘不足 / 已满 5 次返回 null */
+  reforgeRune: (runeId: string, subIndex: number) => ReforgeResult | null;
+  /** 切换符文锁定（锁定的符文不可出售 / 分解 / 批量清理）；返回切换后的锁定状态 */
+  toggleRuneLock: (runeId: string) => boolean;
+  /** 分解单枚符文获得粉尘（已装备或已锁定不可分解） */
+  dismantleRune: (runeId: string) => { dust: number } | null;
+  /** 批量分解未装备、未锁定的 1~3★ 符文 */
+  dismantleLowRunes: () => { count: number; dust: number };
+  /** 7 日累计签到：同日不可重复，断签不清零；已领完 7 天返回 null */
+  claimCheckin: () => CheckinOutcome | null;
+  /** 塔顶周常计分关结算：按本次得分更新最高分并自动发放新达成档位的奖励（周重置） */
+  resolveWeeklyScore: (score: number) => WeeklyScoreOutcome;
   claimMission: (missionId: string) => Partial<RewardSummary> | null;
   claimDailyMission: (missionId: string) => Partial<RewardSummary> | null;
   claimAchievement: (achievementId: string) => Partial<RewardSummary> | null;
@@ -442,7 +553,7 @@ function applyWinToDraft(
     if (firstClear) draft.clearedStages.push(id);
     draft.stageStars[id] = Math.max(draft.stageStars[id] ?? 0, stars);
     draft.stats.stageClears[id] = (draft.stats.stageClears[id] ?? 0) + 1;
-  } else {
+  } else if (mode === 'dungeon') {
     const floor = DUNGEON_MAP[Number(id)];
     if (!floor) throw new Error(`Unknown dungeon floor ${id}`);
     const firstClear = !draft.clearedDungeonFloors.includes(floor.floor);
@@ -453,11 +564,64 @@ function applyWinToDraft(
       draft.clearedDungeonFloors.sort((a, b) => a - b);
     }
     draft.stats.dungeonClears[String(floor.floor)] = (draft.stats.dungeonClears[String(floor.floor)] ?? 0) + 1;
+  } else if (mode === 'tower') {
+    const floorNum = Number(id);
+    if (!Number.isInteger(floorNum) || floorNum < 1 || floorNum > TOWER_MAX_FLOOR) {
+      throw new Error(`Unknown tower floor ${id}`);
+    }
+    const prevWeekCleared = draft.tower.weekCleared;
+    const newlyCleared = floorNum > prevWeekCleared;
+    // 周奖励：本周首次通过时补发 weekCleared+1 ~ 当前层（允许跨周后直接挑战已解锁高层）
+    let gold = 0;
+    let runeDust = 0;
+    let potionSmall = 0;
+    let potionMedium = 0;
+    let potionLarge = 0;
+    let playerExp = 0;
+    let unitExp = 0;
+    if (newlyCleared) {
+      const from = Math.max(1, prevWeekCleared + 1);
+      const to = Math.min(TOWER_MAX_FLOOR, floorNum);
+      for (let f = from; f <= to; f++) {
+        const rw = towerFloorReward(f);
+        gold += rw.gold;
+        runeDust += rw.runeDust;
+        potionSmall += rw.potionSmall;
+        potionMedium += rw.potionMedium;
+        potionLarge += rw.potionLarge;
+        playerExp += rw.playerExp;
+        unitExp += rw.unitExp;
+      }
+    }
+    rolled = {
+      firstClear: newlyCleared,
+      gold,
+      gems: 0,
+      scrolls: 0,
+      playerExp,
+      unitExp,
+      potionSmall,
+      potionMedium,
+      potionLarge,
+      runeDust,
+      fodderSpecies: [],
+      runes: [],
+    };
+    stars = calcStars(survivors, totalAllies);
+    draft.tower = {
+      bestFloor: Math.max(draft.tower.bestFloor, floorNum),
+      weekKey: draft.tower.weekKey,
+      weekCleared: Math.max(prevWeekCleared, floorNum),
+    };
+    draft.stats.towerClears[String(floorNum)] = (draft.stats.towerClears[String(floorNum)] ?? 0) + 1;
+  } else {
+    throw new Error(`Mode ${mode} is settled by resolveWeeklyScore`);
   }
 
   draft.resources.gold += rolled.gold;
   draft.resources.gems += rolled.gems;
   draft.resources.scrolls += rolled.scrolls;
+  draft.resources.runeDust += rolled.runeDust;
   draft.items.potionSmall += rolled.potionSmall;
   draft.items.potionMedium += rolled.potionMedium;
   draft.items.potionLarge += rolled.potionLarge;
@@ -515,6 +679,45 @@ export function mergePersisted(persisted: unknown, current: GameData): GameData 
   const arr = <T,>(v: unknown, fallback: T[]): T[] => (Array.isArray(v) ? (v as T[]) : fallback);
   const obj = <T extends object>(v: unknown, fallback: T): T =>
     v && typeof v === 'object' && !Array.isArray(v) ? (v as T) : fallback;
+  const resourcesIn = obj(p.resources, {} as Partial<Resources>);
+  const runeDustIn =
+    typeof resourcesIn.runeDust === 'number' && Number.isFinite(resourcesIn.runeDust) ? resourcesIn.runeDust : 0;
+  const towerIn = obj(p.tower, {} as Partial<TowerState>);
+  const tower = freshTower(
+    {
+      bestFloor:
+        typeof towerIn.bestFloor === 'number' && Number.isFinite(towerIn.bestFloor)
+          ? Math.max(0, Math.min(TOWER_MAX_FLOOR, Math.floor(towerIn.bestFloor)))
+          : 0,
+      weekKey: typeof towerIn.weekKey === 'string' ? towerIn.weekKey : '',
+      weekCleared:
+        typeof towerIn.weekCleared === 'number' && Number.isFinite(towerIn.weekCleared)
+          ? Math.max(0, Math.min(TOWER_MAX_FLOOR, Math.floor(towerIn.weekCleared)))
+          : 0,
+    },
+    clockNow()
+  );
+  const checkinIn = obj(p.checkin, {} as Partial<CheckinState>);
+  const checkin: CheckinState = {
+    lastDate: typeof checkinIn.lastDate === 'string' ? checkinIn.lastDate : '',
+    totalDays:
+      typeof checkinIn.totalDays === 'number' && Number.isFinite(checkinIn.totalDays)
+        ? Math.max(0, Math.min(CHECKIN_REWARDS.length, Math.floor(checkinIn.totalDays)))
+        : 0,
+    claimed: arr<number>(checkinIn.claimed, []).filter((n): n is number => typeof n === 'number'),
+  };
+  const weeklyIn = obj(p.weekly, {} as Partial<WeeklyState>);
+  const weekly = freshWeekly(
+    {
+      weekKey: typeof weeklyIn.weekKey === 'string' ? weeklyIn.weekKey : '',
+      bestScore:
+        typeof weeklyIn.bestScore === 'number' && Number.isFinite(weeklyIn.bestScore)
+          ? Math.max(0, Math.floor(weeklyIn.bestScore))
+          : 0,
+      claimedTiers: arr<number>(weeklyIn.claimedTiers, []).filter((n): n is number => typeof n === 'number'),
+    },
+    clockNow()
+  );
   const merged: GameData = {
     version: typeof p.version === 'number' ? p.version : current.version,
     onboarded: typeof p.onboarded === 'boolean' ? p.onboarded : current.onboarded,
@@ -526,11 +729,13 @@ export function mergePersisted(persisted: unknown, current: GameData): GameData 
           (typeof p.stats?.battlesWon === 'number' && p.stats.battlesWon > 0),
     tutorialDone: typeof p.tutorialDone === 'boolean' ? p.tutorialDone : (current.tutorialDone ?? false),
     player: { ...current.player, ...obj(p.player, {}) },
-    resources: { ...current.resources, ...obj(p.resources, {}) },
+    resources: { ...current.resources, ...resourcesIn, runeDust: runeDustIn },
     items: { ...current.items, ...obj(p.items, {}) },
     monsters: arr(p.monsters, current.monsters),
     team: arr(p.team, current.team).filter((id): id is string => typeof id === 'string'),
-    runes: arr(p.runes, current.runes),
+    runes: arr(p.runes, current.runes).map((r) =>
+      r ? { ...r, reforgeCount: runeReforgeCount(r), locked: runeIsLocked(r) } : r
+    ),
     discovered: arr(p.discovered, current.discovered),
     summonPity: typeof p.summonPity === 'number' ? p.summonPity : current.summonPity,
     stats: {
@@ -538,6 +743,7 @@ export function mergePersisted(persisted: unknown, current: GameData): GameData 
       ...obj(p.stats, {}),
       stageClears: { ...(p.stats?.stageClears ?? {}) },
       dungeonClears: { ...(p.stats?.dungeonClears ?? {}) },
+      towerClears: { ...(p.stats?.towerClears ?? {}) },
     },
     missionsClaimed: arr(p.missionsClaimed, current.missionsClaimed),
     achievementsClaimed: arr(p.achievementsClaimed, current.achievementsClaimed),
@@ -546,6 +752,9 @@ export function mergePersisted(persisted: unknown, current: GameData): GameData 
     stageStars: obj(p.stageStars, current.stageStars),
     clearedStages: arr(p.clearedStages, current.clearedStages),
     clearedDungeonFloors: arr(p.clearedDungeonFloors, current.clearedDungeonFloors),
+    tower,
+    checkin,
+    weekly,
     settings: { ...current.settings, ...obj(p.settings, {}) },
     staminaTs: typeof p.staminaTs === 'number' ? p.staminaTs : current.staminaTs,
     daily: {
@@ -597,11 +806,16 @@ export const useGame = create<GameStore>()(
         const today = todayStr(now);
         const dailyChanged = s.daily.date !== today;
         const daily = dailyChanged ? emptyDaily(today) : s.daily;
-        if (stamina !== s.resources.stamina || ts !== s.staminaTs || dailyChanged) {
+        const tower = freshTower(s.tower, now);
+        const weekly = freshWeekly(s.weekly, now);
+        const weekChanged = tower !== s.tower || weekly !== s.weekly;
+        if (stamina !== s.resources.stamina || ts !== s.staminaTs || dailyChanged || weekChanged) {
           set({
             resources: { ...s.resources, stamina },
             staminaTs: ts,
             daily,
+            tower,
+            weekly,
             lastSeen: now,
           });
         }
@@ -899,7 +1113,7 @@ export const useGame = create<GameStore>()(
       sellRune: (runeId) => {
         const s = get();
         const rune = s.runes.find((r) => r.id === runeId);
-        if (!rune || rune.equippedBy) return 0;
+        if (!rune || rune.equippedBy || runeIsLocked(rune)) return 0;
         const gold = runeSellValue(rune);
         set({
           runes: s.runes.filter((r) => r.id !== runeId),
@@ -910,7 +1124,7 @@ export const useGame = create<GameStore>()(
 
       cleanupRunes: () => {
         const s = get();
-        const junk = s.runes.filter((r) => !r.equippedBy && r.grade <= 2);
+        const junk = s.runes.filter((r) => !r.equippedBy && !runeIsLocked(r) && r.grade <= 2);
         if (junk.length === 0) return { count: 0, gold: 0 };
         const gold = junk.reduce((sum, r) => sum + runeSellValue(r), 0);
         const junkIds = new Set(junk.map((r) => r.id));
@@ -919,6 +1133,116 @@ export const useGame = create<GameStore>()(
           resources: { ...s.resources, gold: s.resources.gold + gold },
         });
         return { count: junk.length, gold };
+      },
+
+      reforgeRune: (runeId, subIndex) => {
+        const s = get();
+        const rune = s.runes.find((r) => r.id === runeId);
+        if (!rune) return null;
+        const cost = reforgeCost(rune);
+        if (!cost) return null;
+        if (s.resources.gold < cost.gold || s.resources.runeDust < cost.dust) return null;
+        const now = clockNow();
+        const rng = mulberry32((now ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
+        const res = reforgeRuneSub(rune, subIndex, rng);
+        if (!res) return null;
+        set({
+          resources: {
+            ...s.resources,
+            gold: s.resources.gold - cost.gold,
+            runeDust: s.resources.runeDust - cost.dust,
+          },
+          runes: s.runes.map((r) => (r.id === runeId ? res.rune : r)),
+          lastSeen: now,
+        });
+        return res;
+      },
+
+      toggleRuneLock: (runeId) => {
+        const s = get();
+        const rune = s.runes.find((r) => r.id === runeId);
+        if (!rune) return false;
+        const next = !runeIsLocked(rune);
+        set({ runes: s.runes.map((r) => (r.id === runeId ? { ...r, locked: next } : r)) });
+        return next;
+      },
+
+      dismantleRune: (runeId) => {
+        const s = get();
+        const rune = s.runes.find((r) => r.id === runeId);
+        if (!rune || rune.equippedBy || runeIsLocked(rune)) return null;
+        const dust = runeDismantleDust(rune);
+        set({
+          runes: s.runes.filter((r) => r.id !== runeId),
+          resources: { ...s.resources, runeDust: s.resources.runeDust + dust },
+        });
+        return { dust };
+      },
+
+      dismantleLowRunes: () => {
+        const s = get();
+        const junk = s.runes.filter((r) => !r.equippedBy && !runeIsLocked(r) && r.grade <= 3);
+        if (junk.length === 0) return { count: 0, dust: 0 };
+        const dust = junk.reduce((sum, r) => sum + runeDismantleDust(r), 0);
+        const junkIds = new Set(junk.map((r) => r.id));
+        set({
+          runes: s.runes.filter((r) => !junkIds.has(r.id)),
+          resources: { ...s.resources, runeDust: s.resources.runeDust + dust },
+        });
+        return { count: junk.length, dust };
+      },
+
+      claimCheckin: () => {
+        get().tickStamina();
+        const s = get();
+        const now = clockNow();
+        const today = todayStr(now);
+        if (s.checkin.lastDate >= today) return null;
+        if (s.checkin.totalDays >= CHECKIN_REWARDS.length) return null;
+        const day = Math.min(CHECKIN_REWARDS.length, s.checkin.totalDays + 1);
+        const def = CHECKIN_REWARDS[day - 1];
+        if (!def || s.checkin.claimed.includes(day)) return null;
+        const totalDays = day;
+        set({
+          checkin: {
+            lastDate: today,
+            totalDays,
+            claimed: [...s.checkin.claimed, day],
+          },
+          ...applyCheckinReward(s, def.reward),
+          lastSeen: now,
+        });
+        return { day, reward: def, totalDays };
+      },
+
+      resolveWeeklyScore: (rawScore) => {
+        get().tickStamina();
+        const s = get();
+        const now = clockNow();
+        const weekly = freshWeekly(s.weekly, now);
+        const score = Math.max(0, Math.round(Number.isFinite(rawScore) ? rawScore : 0));
+        const bestScore = Math.max(weekly.bestScore, score);
+        const claimedTiers = [...weekly.claimedTiers];
+        const newTiers: number[] = [];
+        const reward: RewardPatch = {};
+        WEEKLY_SCORE_TIERS.forEach((tier, i) => {
+          if (bestScore >= tier.score && !claimedTiers.includes(i)) {
+            newTiers.push(i);
+            claimedTiers.push(i);
+            reward.gold = (reward.gold ?? 0) + (tier.reward.gold ?? 0);
+            reward.runeDust = (reward.runeDust ?? 0) + (tier.reward.runeDust ?? 0);
+            reward.potionSmall = (reward.potionSmall ?? 0) + (tier.reward.potionSmall ?? 0);
+            reward.potionMedium = (reward.potionMedium ?? 0) + (tier.reward.potionMedium ?? 0);
+            reward.potionLarge = (reward.potionLarge ?? 0) + (tier.reward.potionLarge ?? 0);
+          }
+        });
+        const hasReward = newTiers.length > 0;
+        set({
+          weekly: { weekKey: weekly.weekKey, bestScore, claimedTiers },
+          ...(hasReward ? applyReward(s, reward) : {}),
+          lastSeen: now,
+        });
+        return { score, bestScore, newTiers, reward: hasReward ? reward : null };
       },
 
       claimMission: (missionId) => {
@@ -1098,13 +1422,18 @@ export const useGame = create<GameStore>()(
       },
 
       resolveBattleRewards: ({ mode, id, survivors, teamIds }) => {
+        if (mode === 'weekly') return null;
         get().tickStamina();
         const s = get();
         const draft = cloneData(s);
         const now = clockNow();
         const rng = mulberry32((now ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
         const firstClear =
-          mode === 'story' ? !s.clearedStages.includes(id) : !s.clearedDungeonFloors.includes(Number(id));
+          mode === 'story'
+            ? !s.clearedStages.includes(id)
+            : mode === 'tower'
+              ? Number(id) > s.tower.weekCleared
+              : !s.clearedDungeonFloors.includes(Number(id));
         const summary = applyWinToDraft(draft, mode, id, survivors, teamIds, rng, now);
         set({ ...draft });
         track('battle_win', {
@@ -1120,6 +1449,9 @@ export const useGame = create<GameStore>()(
       },
 
       sweep: (mode, id, runs) => {
+        if (mode !== 'story' && mode !== 'dungeon') {
+          return { summary: null, wins: 0, attempts: 0, reason: 'locked' };
+        }
         get().tickStamina();
         const s = get();
         if (mode === 'story') {
@@ -1423,4 +1755,74 @@ export function getNextFloor(state: Pick<GameData, 'clearedDungeonFloors'>): Dun
 
 export function runeSetSummary(rune: Rune): string {
   return RUNE_SETS[rune.setId].name;
+}
+
+/** 爬塔层解锁：第 1 层常开，其余需历史最高层达到上一层 */
+export function isTowerFloorUnlocked(state: Pick<GameData, 'tower'>, floor: number): boolean {
+  if (floor <= 1) return true;
+  return state.tower.bestFloor >= floor - 1;
+}
+
+/** 周常计分关解锁：通关星塔第 30 层（历史最高层达到塔顶） */
+export function isWeeklyUnlocked(state: Pick<GameData, 'tower'>): boolean {
+  return state.tower.bestFloor >= TOWER_MAX_FLOOR;
+}
+
+export interface CheckinDayView {
+  def: CheckinReward;
+  claimed: boolean;
+  /** 下一次签到将领取的这一天 */
+  current: boolean;
+}
+
+export interface CheckinView {
+  totalDays: number;
+  /** 今日是否可签到（已领完 7 天 / 今日已签 / 时钟回拨均为 false） */
+  canClaim: boolean;
+  /** 下一次签到的天数编号（1~7）；已领完为 0 */
+  nextDay: number;
+  days: CheckinDayView[];
+}
+
+export function checkinView(state: Pick<GameData, 'checkin'>, now = clockNow()): CheckinView {
+  const today = todayStr(now);
+  const total = Math.max(0, Math.min(CHECKIN_REWARDS.length, state.checkin.totalDays));
+  const allDone = total >= CHECKIN_REWARDS.length;
+  const canClaim = !allDone && state.checkin.lastDate < today;
+  const nextDay = allDone ? 0 : total + 1;
+  return {
+    totalDays: total,
+    canClaim,
+    nextDay,
+    days: CHECKIN_REWARDS.map((def) => ({
+      def,
+      claimed: state.checkin.claimed.includes(def.day),
+      current: def.day === nextDay,
+    })),
+  };
+}
+
+export interface WeeklyTierView {
+  def: WeeklyTierDef;
+  reached: boolean;
+  claimed: boolean;
+}
+
+export interface WeeklyView {
+  bestScore: number;
+  weekKey: string;
+  tiers: WeeklyTierView[];
+}
+
+export function weeklyView(state: Pick<GameData, 'weekly'>, now = clockNow()): WeeklyView {
+  const w = freshWeekly(state.weekly, now);
+  return {
+    bestScore: w.bestScore,
+    weekKey: w.weekKey,
+    tiers: WEEKLY_SCORE_TIERS.map((def, i) => ({
+      def,
+      reached: w.bestScore >= def.score,
+      claimed: w.claimedTiers.includes(i),
+    })),
+  };
 }

@@ -6,6 +6,7 @@ import './styles/a11y.css';
 import './styles/systems.css';
 import './styles/convenience.css';
 import './styles/tutorial.css';
+import './styles/w3.css';
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useGame } from './game/store';

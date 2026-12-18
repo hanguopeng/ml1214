@@ -77,7 +77,7 @@ export function buildEnemyUnit(spec: EnemySpec, waveIndex: number, slot: number)
   const sp = getSpecies(spec.speciesId);
   const st = computeStats(sp, spec.star, spec.level, []);
   const boss = !!spec.boss;
-  const hpMul = boss ? 2.1 : 1;
+  const hpMul = (boss ? 2.1 : 1) * (spec.hpScale && spec.hpScale > 0 ? spec.hpScale : 1);
   const levelScale = 1 + Math.max(0, spec.level - 8) * 0.075;
   const atkMul = (boss ? 2.05 : 1.8) * levelScale;
   const defMul = boss ? 1.1 : 1;

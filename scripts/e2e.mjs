@@ -530,6 +530,323 @@ try {
     await page.waitForSelector('[data-testid="rune-modal"]', { state: 'detached' });
   });
 
+  // ==================== W3：留存（签到 / 星塔 / 周常计分 / 重铸 / 分解 / 行动条冷却数字） ====================
+
+  await step('W3 签到：首页快捷入口领取第 1 天，同日不可重复', async () => {
+    await page.click('[data-testid="nav-home"]');
+    await page.waitForSelector('[data-testid="quick-checkin"]');
+    expect((await page.locator('[data-testid="quick-checkin"] .quick-badge').count()) === 1, '未签到时应显示红点角标');
+    await page.click('[data-testid="quick-checkin"]');
+    await page.waitForSelector('[data-testid="checkin-modal"]');
+    await settleFrames();
+    expect((await page.locator('[data-testid="checkin-progress"]').innerText()).trim() === '0/7', '签到初始进度应为 0/7');
+    expect(((await page.locator('[data-testid="checkin-day-1"]').getAttribute('class')) ?? '').includes('current'), '第 1 天应为当前可领');
+    await shot('16b-checkin.png');
+    const goldBefore = await state(() => window.__starbond.game.getState().resources.gold);
+    await page.click('[data-testid="checkin-claim"]');
+    const t = await waitToast('签到成功');
+    expect(t.includes('第 1 天'), `签到提示异常: ${t}`);
+    await waitState(() => window.__starbond.game.getState().checkin.totalDays === 1, undefined, 5000);
+    await settleFrames();
+    const info = await state(() => {
+      const s = window.__starbond.game.getState();
+      return {
+        totalDays: s.checkin.totalDays,
+        claimed: s.checkin.claimed,
+        lastDate: s.checkin.lastDate,
+        gold: s.resources.gold,
+        claimDisabled: document.querySelector('[data-testid="checkin-claim"]')?.disabled,
+        day1Class: document.querySelector('[data-testid="checkin-day-1"]')?.className ?? '',
+      };
+    });
+    expect(info.totalDays === 1 && info.claimed.length === 1 && info.claimed[0] === 1, `签到状态异常: ${JSON.stringify(info)}`);
+    expect(info.gold === goldBefore + 3000, `签到金币奖励异常: ${goldBefore} -> ${info.gold}`);
+    expect(info.claimDisabled === true, '领取后签到按钮应禁用');
+    expect(info.day1Class.includes('claimed'), '第 1 天应显示已领取');
+    await shot('16c-checkin-claimed.png');
+    const dup = await state(() => window.__starbond.game.getState().claimCheckin());
+    expect(dup === null, '同日重复签到应返回 null');
+    await page.locator('[data-testid="checkin-modal"] [data-testid="modal-close"]').click();
+    await page.waitForSelector('[data-testid="checkin-modal"]', { state: 'detached' });
+    expect((await page.locator('[data-testid="quick-checkin"] .quick-badge').count()) === 0, '签到后红点角标应消失');
+  });
+
+  await step('W3 星塔：第 1 层不耗体力通关并发奖，同周重复通关不再发奖', async () => {
+    await page.click('[data-testid="quick-tower"]');
+    await page.waitForSelector('[data-testid="tower-floor-1"]');
+    await settleFrames();
+    await shot('16d-tower.png');
+    // 未解锁层点击提示
+    await page.click('[data-testid="tower-floor-3"]');
+    const lockToast = await waitToast('解锁');
+    expect(lockToast.includes('解锁'), `未解锁层提示异常: ${lockToast}`);
+    await page.click('[data-testid="tower-floor-1"]');
+    await page.waitForSelector('[data-testid="tower-start"]');
+    // 把体力设为 50，验证爬塔不扣体力
+    await state(() => {
+      const g = window.__starbond.game;
+      const s = g.getState();
+      g.setState({ resources: { ...s.resources, stamina: 50 } });
+    });
+    const before = await state(() => {
+      const s = window.__starbond.game.getState();
+      return { gold: s.resources.gold, dust: s.resources.runeDust, stamina: s.resources.stamina };
+    });
+    await page.click('[data-testid="tower-start"]');
+    await page.waitForSelector('[data-testid="battle-screen"]', { timeout: 8000 });
+    await page.waitForSelector('[data-testid="battle-auto"]');
+    const autoOn = await page.locator('[data-testid="battle-auto"]').evaluate((el) => el.classList.contains('on'));
+    if (!autoOn) await page.click('[data-testid="battle-auto"]');
+    await page.waitForSelector('[data-testid="battle-result"]', { timeout: 90000 });
+    await waitState(
+      () => (document.querySelector('[data-testid="result-title"]')?.textContent ?? '').includes('战斗胜利'),
+      undefined,
+      10000
+    );
+    await shot('16e-tower-result.png');
+    const after = await state(() => {
+      const s = window.__starbond.game.getState();
+      return {
+        gold: s.resources.gold,
+        dust: s.resources.runeDust,
+        stamina: s.resources.stamina,
+        bestFloor: s.tower.bestFloor,
+        weekCleared: s.tower.weekCleared,
+        clears: s.stats.towerClears['1'] ?? 0,
+      };
+    });
+    expect(after.stamina >= before.stamina, `爬塔不应消耗体力: ${before.stamina} -> ${after.stamina}`);
+    expect(after.bestFloor >= 1 && after.weekCleared >= 1 && after.clears >= 1, `爬塔进度异常: ${JSON.stringify(after)}`);
+    expect(after.gold >= before.gold + 660, `爬塔金币奖励不足: ${before.gold} -> ${after.gold}`);
+    expect(after.dust >= before.dust + 7, `爬塔粉尘奖励不足: ${before.dust} -> ${after.dust}`);
+    await page.click('[data-testid="result-leave"]');
+    await page.waitForSelector('[data-testid="tower-floor-1"]', { timeout: 5000 });
+    expect(
+      !((await page.locator('[data-testid="tower-floor-2"]').getAttribute('class')) ?? '').includes('locked'),
+      '通关第 1 层后第 2 层应解锁'
+    );
+    // 同周重复通关第 1 层不再发奖（直接调用战斗结算动作，与战斗结束同一入口）
+    const replay = await state(() => {
+      const g = window.__starbond.game;
+      const s = g.getState();
+      const gold0 = s.resources.gold;
+      const sum = g.getState().resolveBattleRewards({ mode: 'tower', id: '1', survivors: 4, teamIds: [s.monsters[0].id] });
+      const s2 = g.getState();
+      return { firstClear: sum.firstClear, gold: sum.gold, delta: s2.resources.gold - gold0, clears: s2.stats.towerClears['1'] ?? 0 };
+    });
+    expect(
+      replay.firstClear === false && replay.gold === 0 && replay.delta === 0 && replay.clears >= 2,
+      `同周重复通关不应再发奖: ${JSON.stringify(replay)}`
+    );
+  });
+
+  await step('W3 周常计分关：限时 40 次行动按伤害计分、行动条显示冷却数字', async () => {
+    // 注入：解锁塔顶（bestFloor=30）并强化队伍，保证撑满限时行动并触发冷却标记
+    await state(() => {
+      const g = window.__starbond.game;
+      const s = g.getState();
+      const team = s.team;
+      g.setState({
+        tower: { ...s.tower, bestFloor: 30, weekCleared: Math.max(s.tower.weekCleared, 30) },
+        monsters: s.monsters.map((m) => (team.includes(m.id) ? { ...m, star: Math.max(m.star, 6), level: 30, exp: 0 } : m)),
+      });
+    });
+    await page.waitForSelector('[data-testid="weekly-entry"]');
+    await page.waitForSelector('[data-testid="weekly-start"]');
+    await settleFrames();
+    await shot('16f-weekly.png');
+    await page.click('[data-testid="weekly-start"]');
+    await page.waitForSelector('[data-testid="battle-screen"]', { timeout: 8000 });
+    await page.waitForSelector('[data-testid="battle-auto"]');
+    const autoOn = await page.locator('[data-testid="battle-auto"]').evaluate((el) => el.classList.contains('on'));
+    if (!autoOn) await page.click('[data-testid="battle-auto"]');
+    // 行动条冷却数字：冷却中的单位显示剩余冷却回合数
+    await page.waitForSelector('[data-testid^="battle-to-cd-"]', { timeout: 30000 });
+    const cdInfo = await state(() => {
+      const el = document.querySelector('[data-testid^="battle-to-cd-"]');
+      return { text: el?.textContent?.trim() ?? '', id: el?.getAttribute('data-testid') ?? '' };
+    });
+    expect(/^[1-9]\d*$/.test(cdInfo.text), `行动条冷却数字异常: ${JSON.stringify(cdInfo)}`);
+    await shot('16g-weekly-battle.png');
+    // 调 3 倍速打完限时行动
+    for (let i = 0; i < 2; i++) {
+      if ((await page.locator('[data-testid="battle-speed"]').innerText()).includes('×3')) break;
+      await page.click('[data-testid="battle-speed"]');
+    }
+    await page.waitForSelector('[data-testid="battle-result"]', { timeout: 150000 });
+    await waitState(
+      () => (document.querySelector('[data-testid="result-title"]')?.textContent ?? '').includes('计分结算'),
+      undefined,
+      10000
+    );
+    const res = await state(() => {
+      const s = window.__starbond.game.getState();
+      return {
+        title: document.querySelector('[data-testid="result-title"]')?.textContent ?? '',
+        scoreText: document.querySelector('[data-testid="result-score"]')?.textContent ?? '',
+        bestText: document.querySelector('[data-testid="result-best-score"]')?.textContent ?? '',
+        hasWeekly: !!document.querySelector('[data-testid="result-weekly"]'),
+        bestScore: s.weekly.bestScore,
+        claimedTiers: s.weekly.claimedTiers,
+      };
+    });
+    expect(res.hasWeekly, '周常结算应显示计分面板');
+    expect(res.bestScore > 0, `周常最高分应大于 0: ${JSON.stringify(res)}`);
+    // 首次挑战：本次得分即本周最高分（两处展示文本一致）
+    expect(res.scoreText.trim().length > 0 && res.scoreText.trim() === res.bestText.trim(), `本次得分与最高分展示不一致: ${JSON.stringify(res)}`);
+    await shot('16h-weekly-result.png');
+    await page.click('[data-testid="result-leave"]');
+    await page.waitForSelector('[data-testid="weekly-entry"]', { timeout: 5000 });
+    await settleFrames();
+    // 周常页面最高分同步更新（与结算面板展示文本一致）
+    expect((await page.locator('[data-testid="weekly-best"]').innerText()).trim() === res.bestText.trim(), '周常页面最高分未同步');
+  });
+
+  await step('W3 符文：定向重铸扣费与次数、锁定保护、分解与批量分解', async () => {
+    await page.click('[data-testid="nav-runes"]');
+    await page.waitForSelector('[data-testid^="rune-card-"]');
+    // 注入一枚带 2 条副属性的 4★ 符文，并补足金币与粉尘
+    await state(() => {
+      const g = window.__starbond.game;
+      const s = g.getState();
+      const rune = {
+        id: 'r_e2e_reforge',
+        setId: 'fatal',
+        slot: 1,
+        grade: 4,
+        level: 6,
+        main: { stat: 'atkPct', base: 0.1, value: 0.16 },
+        subs: [
+          { stat: 'hpPct', value: 5.1 },
+          { stat: 'critRate', value: 4.2 },
+        ],
+        equippedBy: null,
+        reforgeCount: 0,
+        locked: false,
+      };
+      g.setState({
+        runes: [...s.runes, rune],
+        resources: { ...s.resources, gold: s.resources.gold + 100000, runeDust: s.resources.runeDust + 100 },
+      });
+    });
+    await page.waitForSelector('[data-testid="rune-card-r_e2e_reforge"]');
+    expect((await page.locator('[data-testid="rune-dust"]').count()) === 1, '符文页应显示粉尘数量');
+    await shot('16i-runes-dust.png');
+    await page.click('[data-testid="rune-card-r_e2e_reforge"]');
+    await page.waitForSelector('[data-testid="rune-modal"]');
+    await settleFrames();
+    expect((await page.locator('[data-testid="rune-reforge-count"]').innerText()).trim() === '0', '初始重铸次数应为 0');
+    expect(await page.locator('[data-testid="rune-reforge-btn"]').isDisabled(), '未选择副属性时重铸按钮应禁用');
+    await page.click('[data-testid="rune-reforge-sub-0"]');
+    await settleFrames();
+    await shot('16j-reforge.png');
+    const before = await state(() => {
+      const s = window.__starbond.game.getState();
+      const r = s.runes.find((x) => x.id === 'r_e2e_reforge');
+      return { gold: s.resources.gold, dust: s.resources.runeDust, main: r.main, sub1: r.subs[1] };
+    });
+    await page.click('[data-testid="rune-reforge-btn"]');
+    const tRef = await waitToast('重铸成功');
+    expect(tRef.includes('重铸成功'), `重铸提示异常: ${tRef}`);
+    await waitState(
+      () => window.__starbond.game.getState().runes.find((x) => x.id === 'r_e2e_reforge')?.reforgeCount === 1,
+      undefined,
+      5000
+    );
+    const afterRef = await state(() => {
+      const s = window.__starbond.game.getState();
+      const r = s.runes.find((x) => x.id === 'r_e2e_reforge');
+      return { gold: s.resources.gold, dust: s.resources.runeDust, count: r.reforgeCount, main: r.main, sub1: r.subs[1] };
+    });
+    expect(afterRef.gold === before.gold - 8000, `重铸金币扣费异常: ${before.gold} -> ${afterRef.gold}`);
+    expect(afterRef.dust === before.dust - 40, `重铸粉尘扣费异常: ${before.dust} -> ${afterRef.dust}`);
+    expect(JSON.stringify(afterRef.main) === JSON.stringify(before.main), '重铸不应改变主属性');
+    expect(JSON.stringify(afterRef.sub1) === JSON.stringify(before.sub1), '重铸不应改变未选中的副属性');
+    expect((await page.locator('[data-testid="rune-reforge-count"]').innerText()).trim() === '1', '重铸次数应显示 1');
+    // 锁定后不可出售 / 分解
+    await page.click('[data-testid="rune-lock-toggle"]');
+    await waitState(
+      () => window.__starbond.game.getState().runes.find((x) => x.id === 'r_e2e_reforge')?.locked === true,
+      undefined,
+      5000
+    );
+    expect(await page.locator('[data-testid="rune-sell"]').isDisabled(), '锁定后出售按钮应禁用');
+    expect(await page.locator('[data-testid="rune-dismantle"]').isDisabled(), '锁定后分解按钮应禁用');
+    await shot('16k-rune-locked.png');
+    // 解锁后分解
+    await page.click('[data-testid="rune-lock-toggle"]');
+    await waitState(
+      () => window.__starbond.game.getState().runes.find((x) => x.id === 'r_e2e_reforge')?.locked === false,
+      undefined,
+      5000
+    );
+    await page.click('[data-testid="rune-dismantle"]');
+    await page.waitForSelector('[data-testid="confirm-dialog"]');
+    await page.click('[data-testid="confirm-ok"]');
+    const tDis = await waitToast('分解成功');
+    expect(tDis.includes('符文粉尘 +12'), `分解提示异常: ${tDis}`);
+    await waitState(() => !window.__starbond.game.getState().runes.some((x) => x.id === 'r_e2e_reforge'), undefined, 5000);
+    await page.waitForSelector('[data-testid="rune-modal"]', { state: 'detached' });
+
+    // 批量分解 1~3★：注入 2 枚低星 + 1 枚锁定低星，验证跳过锁定
+    await state(() => {
+      const g = window.__starbond.game;
+      const s = g.getState();
+      const mk = (id, grade, locked) => ({
+        id,
+        setId: 'fatal',
+        slot: 2,
+        grade,
+        level: 0,
+        main: { stat: 'atkFlat', base: 20, value: 20 },
+        subs: [],
+        equippedBy: null,
+        reforgeCount: 0,
+        locked,
+      });
+      g.setState({ runes: [...s.runes, mk('r_e2e_low1', 1, false), mk('r_e2e_low2', 2, false), mk('r_e2e_low3', 2, true)] });
+    });
+    await waitState(
+      () => {
+        const btn = document.querySelector('[data-testid="rune-dismantle-low"]');
+        return btn instanceof HTMLButtonElement && !btn.disabled;
+      },
+      undefined,
+      5000
+    );
+    const lowBefore = await state(() => {
+      const s = window.__starbond.game.getState();
+      const junk = s.runes.filter((r) => !r.equippedBy && !r.locked && r.grade <= 3);
+      const dustMap = { 1: 1, 2: 2, 3: 5, 4: 12, 5: 30, 6: 70 };
+      return {
+        count: junk.length,
+        dust: junk.reduce((a, r) => a + dustMap[r.grade], 0),
+        total: s.runes.length,
+        dust0: s.resources.runeDust,
+      };
+    });
+    expect(lowBefore.count >= 2, '应有可批量分解的低星符文');
+    await page.click('[data-testid="rune-dismantle-low"]');
+    await page.waitForSelector('[data-testid="confirm-dialog"]');
+    await page.click('[data-testid="confirm-ok"]');
+    const tLow = await waitToast('已分解');
+    expect(tLow.includes(`已分解 ${lowBefore.count} 枚`), `批量分解提示异常: ${tLow}（期望 ${lowBefore.count} 枚）`);
+    const lowAfter = await state(() => {
+      const s = window.__starbond.game.getState();
+      return {
+        dust: s.resources.runeDust,
+        total: s.runes.length,
+        lockedLow: s.runes.some((r) => r.id === 'r_e2e_low3'),
+        leftover: s.runes.filter((r) => !r.equippedBy && !r.locked && r.grade <= 3).length,
+      };
+    });
+    expect(lowAfter.dust === lowBefore.dust0 + lowBefore.dust, `批量分解粉尘异常: ${lowBefore.dust0}+${lowBefore.dust} -> ${lowAfter.dust}`);
+    expect(lowAfter.total === lowBefore.total - lowBefore.count, '批量分解后符文数量异常');
+    expect(lowAfter.lockedLow, '锁定的低星符文不应被批量分解');
+    expect(lowAfter.leftover === 0, '不应残留可批量分解的低星符文');
+    await shot('16l-runes-after-dismantle.png');
+  });
+
   await step('任务：一键领取奖励', async () => {
     await page.click('button[title="任务"]');
     await page.waitForSelector('[data-testid="missions-modal"]');

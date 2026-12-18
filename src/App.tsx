@@ -38,6 +38,7 @@ export default function App() {
         s.missionsOpen ||
         s.shopOpen ||
         s.settingsOpen ||
+        s.checkinOpen ||
         s.monsterDetailId ||
         s.starUpId ||
         s.runeDetailId ||

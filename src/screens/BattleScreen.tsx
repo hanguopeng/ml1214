@@ -5,10 +5,14 @@ import { RewardList } from '../components/RewardList';
 import { BattleFxLayer, iconRole, makeFx } from '../components/BattleFx';
 import type { FxItem, FxRole, FxSpec } from '../components/BattleFx';
 import { useGame, teamMonsters } from '../game/store';
+import type { WeeklyScoreOutcome } from '../game/store';
 import { useUi } from '../game/uiStore';
 import { track } from '../game/telemetry';
-import { STAGE_MAP, DUNGEON_MAP } from '../data/stages';
-import { STATUS_META, formatNum } from '../game/constants';
+import { getBattleDef } from '../game/battle/defs';
+import type { BattleDef } from '../game/battle/defs';
+import { weeklyDamageScore } from '../game/battle/simulate';
+import { WEEKLY_SCORE_TIERS } from '../data/tower';
+import { STATUS_META, formatNum, POTION_META } from '../game/constants';
 import { BattleEngine } from '../game/battle/engine';
 import { buildAllyUnits, buildEnemyWaves } from '../game/battle/units';
 import { AUTO_STRATEGIES, AUTO_STRATEGY_META } from '../game/battle/ai';
@@ -82,6 +86,13 @@ interface ResultState {
   mvp?: { unitId: string; speciesId: string; name: string; damage: number };
   stats: BattleStatLine[];
   stars: number;
+  /** 周常计分关：按伤害得分结算，不显示胜负与星级 */
+  scoreMode?: boolean;
+  timedOut?: boolean;
+  score?: number;
+  bestScore?: number;
+  newTiers?: number[];
+  weeklyReward?: WeeklyScoreOutcome['reward'];
 }
 
 function allyViewFromInput(input: BattleUnitInput): UnitView {
@@ -159,21 +170,29 @@ function makeAmbient(theme: BattleTheme): AmbParticle[] {
 }
 
 function stageTheme(mode: BattleMode, id: string): BattleTheme {
-  if (mode === 'story') return STAGE_MAP[id]?.theme ?? 'meadow';
-  return 'cave';
+  return getBattleDef(mode, id)?.theme ?? 'meadow';
 }
 
 function stageCost(mode: BattleMode, id: string): number {
-  if (mode === 'story') return STAGE_MAP[id]?.cost ?? 0;
-  return DUNGEON_MAP[Number(id)]?.cost ?? 0;
+  return getBattleDef(mode, id)?.cost ?? 0;
 }
 
 function stageTitle(mode: BattleMode, id: string): string {
-  if (mode === 'story') {
-    const st = STAGE_MAP[id];
-    return st ? `${st.id} ${st.name}` : id;
-  }
-  return DUNGEON_MAP[Number(id)]?.name ?? `第${id}层`;
+  const def = getBattleDef(mode, id);
+  if (def) return def.name;
+  return mode === 'story' ? id : `第${id}层`;
+}
+
+/** 周常奖励文本（金币 / 粉尘 / 灵露） */
+function weeklyRewardText(r: WeeklyScoreOutcome['reward']): string {
+  if (!r) return '';
+  const parts: string[] = [];
+  if (r.gold) parts.push(`金币 +${formatNum(r.gold)}`);
+  if (r.runeDust) parts.push(`符文粉尘 +${r.runeDust}`);
+  if (r.potionSmall) parts.push(`${POTION_META.small.name}×${r.potionSmall}`);
+  if (r.potionMedium) parts.push(`${POTION_META.medium.name}×${r.potionMedium}`);
+  if (r.potionLarge) parts.push(`${POTION_META.large.name}×${r.potionLarge}`);
+  return parts.join(' · ');
 }
 
 export function BattleScreen() {
@@ -772,17 +791,26 @@ export function BattleScreen() {
   // ==================== 战斗流程 ====================
 
   const metaRef = useRef<{ mode: BattleMode; id: string } | null>(null);
+  const defRef = useRef<BattleDef | null>(null);
 
   const finishBattle = useCallback(
-    (victory: boolean, turns: number, token: number) => {
+    (victory: boolean, turns: number, token: number, timedOut = false) => {
       if (runTokenRef.current !== token) return;
       const engine = engineRef.current;
       const m = metaRef.current;
       if (!engine || !m) return;
       const survivors = engine.aliveUnits('ally').length;
       const mvp = engine.getMvp();
+      const scoreMode = m.mode === 'weekly' || !!defRef.current?.scoreMode;
       let summary: RewardSummary | null = null;
-      if (victory && !rewardGrantedRef.current) {
+      let weeklyOut: WeeklyScoreOutcome | null = null;
+      if (scoreMode) {
+        // 周常计分关：无论胜负 / 是否打满限时，都按对 BOSS 造成的总伤害结算
+        if (!rewardGrantedRef.current) {
+          rewardGrantedRef.current = true;
+          weeklyOut = useGame.getState().resolveWeeklyScore(weeklyDamageScore(engine));
+        }
+      } else if (victory && !rewardGrantedRef.current) {
         rewardGrantedRef.current = true;
         summary = useGame.getState().resolveBattleRewards({
           mode: m.mode,
@@ -796,7 +824,7 @@ export function BattleScreen() {
       setTargetMode(null);
       setActingId(null);
       setBanner(null);
-      playSfx(victory ? 'victory' : 'defeat');
+      playSfx(scoreMode ? 'victory' : victory ? 'victory' : 'defeat');
       setResult({
         victory,
         turns,
@@ -806,6 +834,12 @@ export function BattleScreen() {
         mvp,
         stats: engine.getAllyStats(),
         stars: summary?.stars ?? 0,
+        scoreMode,
+        timedOut,
+        score: weeklyOut?.score,
+        bestScore: weeklyOut?.bestScore,
+        newTiers: weeklyOut?.newTiers,
+        weeklyReward: weeklyOut?.reward,
       });
     },
     []
@@ -818,6 +852,12 @@ export function BattleScreen() {
       let guard = 0;
       while (runTokenRef.current === token && guard < 3000) {
         guard++;
+        const maxActions = defRef.current?.maxActions ?? 0;
+        if (maxActions > 0 && !engine.finished && engine.turnCount >= maxActions) {
+          // 限时行动次数用尽（周常计分关）：直接进入计分结算
+          finishBattle(false, engine.turnCount, token, true);
+          return;
+        }
         const { actorId, events } = engine.nextTurn();
         await playEvents(events, token);
         if (runTokenRef.current !== token) return;
@@ -874,15 +914,19 @@ export function BattleScreen() {
       return;
     }
     const allies = buildAllyUnits(team, game.runes);
-    const waves =
-      cfg.mode === 'story'
-        ? buildEnemyWaves(STAGE_MAP[cfg.id].waves)
-        : buildEnemyWaves(DUNGEON_MAP[Number(cfg.id)].waves);
+    const def = getBattleDef(cfg.mode, cfg.id);
+    if (!def) {
+      ui.leaveBattle();
+      ui.toast('关卡不存在或已下线', 'error');
+      return;
+    }
+    const waves = buildEnemyWaves(def.waves);
     const seed = (Date.now() ^ (ui.battleKey * 7919)) >>> 0;
     ui.setLastBattleSeed(seed);
     const engine = new BattleEngine({ allies, waves, seed });
     engineRef.current = engine;
     metaRef.current = { mode: cfg.mode, id: cfg.id };
+    defRef.current = def;
     teamIdsRef.current = team.map((m) => m.id);
     rewardGrantedRef.current = false;
 
@@ -1270,18 +1314,20 @@ export function BattleScreen() {
           const bu = engine?.getUnit(id);
           const spId = v?.speciesId ?? bu?.speciesId;
           const side = v?.side ?? bu?.side;
-          const cooling = !!bu && bu.cooldowns.some((c) => c > 0);
+          const cdLeft = bu ? Math.max(0, ...bu.cooldowns) : 0;
           if (!spId) return null;
           return (
             <div
               key={`${id}-${i}`}
               className={`to-chip ${side === 'ally' ? 'ally' : 'enemy'} ${i === 0 ? 'first' : ''}`}
-              title={`${v?.name ?? bu?.name ?? ''}${cooling ? '（有技能冷却中）' : ''}`}
+              title={`${v?.name ?? bu?.name ?? ''}${cdLeft > 0 ? `（技能冷却剩余 ${cdLeft} 回合）` : ''}`}
             >
               <Sprite speciesId={spId} scale={2} />
-              {cooling && (
-                <span className="to-cd" data-testid="to-cd">
-                  <Icon name="clock" size={9} />
+              {cdLeft > 0 && (
+                <span className="to-cd" data-testid="to-cd" data-cd={cdLeft}>
+                  <span className="to-cd-num" data-testid={`battle-to-cd-${id}`}>
+                    {cdLeft}
+                  </span>
                 </span>
               )}
             </div>
@@ -1436,12 +1482,20 @@ export function BattleScreen() {
       {/* 结算 */}
       {result && (
         <div className="result-overlay" data-testid="battle-result">
-          <div className={`result-panel ${result.victory ? 'victory' : 'defeat'}`}>
+          <div className={`result-panel ${result.scoreMode || result.victory ? 'victory' : 'defeat'}`}>
             <div className="result-head">
               <div className="result-title" data-testid="result-title">
-                {result.victory ? '战斗胜利' : '挑战失败'}
+                {result.scoreMode ? '计分结算' : result.victory ? '战斗胜利' : '挑战失败'}
               </div>
-              {result.victory ? (
+              {result.scoreMode ? (
+                <div className="result-score-box" data-testid="result-score-box">
+                  <div className="fs11 t-muted">本次得分（对 BOSS 造成的总伤害）</div>
+                  <div className="result-score-num" data-testid="result-score">
+                    {formatNum(result.score ?? 0)}
+                  </div>
+                  {result.timedOut && <div className="fs10 t-dim">8 回合限时结束</div>}
+                </div>
+              ) : result.victory ? (
                 <div className="result-stars">
                   {[0, 1, 2].map((i) => (
                     <span
@@ -1457,7 +1511,8 @@ export function BattleScreen() {
                 <div className="fs11 t-muted mt4">灵兽们都尽力了……调整阵容再来一次吧</div>
               )}
               <div className="fs11 t-muted mt4">
-                {meta ? stageTitle(meta.mode, meta.id) : ''} · 回合 {result.turns} · 存活 {result.survivors}/{result.totalAllies}
+                {meta ? stageTitle(meta.mode, meta.id) : ''} · {result.scoreMode ? `行动 ${result.turns} 次` : `回合 ${result.turns}`} · 存活{' '}
+                {result.survivors}/{result.totalAllies}
               </div>
             </div>
             <div className="result-body">
@@ -1512,7 +1567,33 @@ export function BattleScreen() {
                   ))}
                 </div>
               )}
-              {result.victory && result.summary ? (
+              {result.scoreMode ? (
+                <div className="panel tight dark" data-testid="result-weekly">
+                  <div className="row between fs11 mb4">
+                    <span className="t-muted">本周最高分</span>
+                    <span className="t-gold bold" data-testid="result-best-score">
+                      {formatNum(result.bestScore ?? 0)}
+                    </span>
+                  </div>
+                  {result.newTiers && result.newTiers.length > 0 && result.weeklyReward ? (
+                    <div data-testid="result-weekly-tiers">
+                      <div className="fs11 t-gold mb4">
+                        达成档位：
+                        {result.newTiers
+                          .map((i) => WEEKLY_SCORE_TIERS[i]?.label)
+                          .filter(Boolean)
+                          .join('、')}
+                      </div>
+                      <div className="fs11 t-cyan">{weeklyRewardText(result.weeklyReward)}</div>
+                    </div>
+                  ) : (
+                    <div className="fs11 t-dim">本次未达成新档位；已达成档位的奖励会在达标时自动发放。</div>
+                  )}
+                  <div className="fs10 t-dim mt6" style={{ lineHeight: 1.5 }}>
+                    档位：{WEEKLY_SCORE_TIERS.map((t) => t.score).join(' / ')} 分；每周一 0 点重置最高分与档位。
+                  </div>
+                </div>
+              ) : result.victory && result.summary ? (
                 <RewardList summary={result.summary} />
               ) : (
                 <div className="panel tight dark">

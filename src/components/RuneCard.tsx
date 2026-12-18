@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Icon, Stars, withAlpha } from './ui';
 import { RUNE_SETS, RUNE_STAT_LABEL, PERCENT_STATS, SLOT_NAMES } from '../data/runes';
+import { runeIsLocked, runeReforgeCount } from '../game/runes';
 import type { Rune } from '../game/types';
 
 export function runeMainShort(rune: Rune): string {
@@ -26,7 +27,16 @@ interface RuneCardProps {
 
 export function RuneCard({ rune, onClick, dim }: RuneCardProps) {
   const set = RUNE_SETS[rune.setId];
-  const cls = ['rune-card', rune.equippedBy ? 'equipped' : '', dim ? 'locked' : ''].filter(Boolean).join(' ');
+  const locked = runeIsLocked(rune);
+  const reforgeCount = runeReforgeCount(rune);
+  const cls = [
+    'rune-card',
+    rune.equippedBy ? 'equipped' : '',
+    dim ? 'locked' : '',
+    locked ? 'is-locked' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   return (
     <div
       className={cls}
@@ -34,6 +44,20 @@ export function RuneCard({ rune, onClick, dim }: RuneCardProps) {
       onClick={() => onClick?.(rune)}
       data-testid={`rune-card-${rune.id}`}
     >
+      {(locked || reforgeCount > 0) && (
+        <span className="rune-marks">
+          {locked && (
+            <span className="rune-lock-mark" title="已锁定：不可出售 / 分解">
+              锁
+            </span>
+          )}
+          {reforgeCount > 0 && (
+            <span className="rune-reforge-mark" title={`已重铸 ${reforgeCount} 次`}>
+              铸{reforgeCount}
+            </span>
+          )}
+        </span>
+      )}
       <div className="rune-icon">
         <Icon name={set.icon} scale={2} size={26} />
       </div>

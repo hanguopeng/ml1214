@@ -179,3 +179,16 @@ export function todayStr(now = Date.now()): string {
   const d = new Date(now);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+
+/** 当前周标识：以周一 00:00 所在日期（YYYY-MM-DD）为键，用于周常重置（爬塔周奖励 / 塔顶计分关） */
+export function weekKeyStr(now = Date.now()): string {
+  const d = new Date(now);
+  const diff = (d.getDay() + 6) % 7; // 距离本周一的天数（周日=0 → 6）
+  const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - diff, 0, 0, 0, 0);
+  return todayStr(monday.getTime());
+}
+
+/** 无尽爬塔 / 周常计分关 / 7 日签到 相关常量 */
+export const TOWER_MAX_FLOOR = 30;
+export const CHECKIN_DAYS = 7;
+export const WEEKLY_MAX_TURNS = 40; // 约 8 回合（4 名我方 + 1 名 BOSS，每回合 5 次行动）

@@ -8,6 +8,7 @@ import { StarUpModal } from './StarUpModal';
 import { RuneDetailModal } from './RuneDetailModal';
 import { GachaModal } from './GachaModal';
 import { SweepModal } from './SweepModal';
+import { CheckinModal } from './CheckinModal';
 
 /**
  * 弹窗渲染顺序即层级顺序（同 z-index 下后渲染的在上层）：
@@ -27,6 +28,7 @@ export function ModalHost() {
       <RuneDetailModal />
       <GachaModal />
       <SweepModal />
+      <CheckinModal />
     </>
   );
 }

@@ -9,16 +9,16 @@
 ## 0. 一页速览
 
 - **项目**：星契灵兽（Starbond Familiars）——Q 版像素风回合制灵兽养成 RPG，纯前端（React 19 + TS + Vite 8 + Zustand 5），H5 / PWA，数据全本地。
-- **现在能玩到什么**：完整单机核心循环已可玩——召唤（单抽/十连/保底/首十连必出 5★）→ 带狗粮升级 → 升星突破 → 符文（强化/套装/方案/一键配装）→ 故事 5 章 20 关 + 符文秘境 15 层（可扫荡）→ 任务/每日/成就/图鉴里程碑/商店/编队；**W2 起新档有 6 步新手引导链（召唤 → 1-1 → 1-4 → 秘境 1 层 → 首次升星 → 首次配装）与首场战斗教学**。玩法细节见 `README.md` 第二节。
-- **工程现状**：**W1 工程包 + W2「首小时」均已完成并推送**。W1：存档迁移链与导出导入、ErrorBoundary 与全局错误捕获、本地埋点 13 事件与诊断导出、字体去 woff、SW 预缓存清单与离线验收、E2E 加固、CI。W2：平衡测试改为阈值断言闸门、3 处数值微调校准、6 步引导链 + 引导细节、首十连必出 5★、战斗可读性前两项 + 策略面板、战斗 seed 记录、**体积预算转 fail**。CI 流程：`npm ci → typecheck → 105 单测 → build → budget:strict → e2e 25 步 → 离线验收 7 步`。
-- **下一步**：**W3「留存」**（见第 4 节）——先冻结存档 version 2 schema，再做符文定向重铸（W3 唯一必达）、无尽爬塔 30 层、周常计分关、7 日累计签到、行动条冷却数字。**另：W2 D5am 真人试玩（≥3 名新玩家）尚未执行，需要负责人安排真人，不阻塞 W3 开发。**
+- **现在能玩到什么**：完整单机核心循环已可玩——召唤（单抽/十连/保底/首十连必出 5★）→ 带狗粮升级 → 升星突破 → 符文（强化/套装/方案/一键配装/定向重铸/分解/锁定）→ 故事 5 章 20 关 + 符文秘境 15 层（可扫荡）→ 任务/每日/成就/图鉴里程碑/商店/编队；**W2 起新档有 6 步新手引导链（召唤 → 1-1 → 1-4 → 秘境 1 层 → 首次升星 → 首次配装）与首场战斗教学**；**W3 起有 7 日累计签到、星塔 30 层（不耗体力）、塔顶周常计分关（8 回合限时冲分）、符文粉尘循环（分解低星 → 定向重铸副属性）、行动条冷却数字**。玩法细节见 `README.md` 第二节。
+- **工程现状**：**W1 工程包 + W2「首小时」+ W3「留存」均已完成并推送**。W1：存档迁移链与导出导入、ErrorBoundary 与全局错误捕获、本地埋点 13 事件与诊断导出、字体去 woff、SW 预缓存清单与离线验收、E2E 加固、CI。W2：平衡测试改为阈值断言闸门、3 处数值微调校准、6 步引导链 + 引导细节、首十连必出 5★、战斗可读性前两项 + 策略面板、战斗 seed 记录、**体积预算转 fail**。W3：**存档升到 version 2**、符文定向重铸 / 分解 / 锁定、星塔 30 层、塔顶周常计分关、7 日累计签到、行动条冷却数字、战斗定义注册表 `getBattleDef`。CI 流程：`npm ci → typecheck → 141 单测 → build → budget:strict → e2e 29 步 → 离线验收 7 步`。
+- **下一步**：**W4「冻结」**（见第 4 节）——D1 修 flaky → D1–D2 全量回归（只修不增）→ D3 美术正式 gate → D4 PWA 离线 + SW 版本提示 + 内测口径 → D5 缓冲发布。**另：W2 D5am 真人试玩（≥3 名新玩家）尚未执行，需要负责人安排真人。**
 - **三条命令上手**：
   ```bash
   npm install
-  npm run verify       # typecheck + 105 单测 + build + budget（约 10 秒，日常提交前跑）
-  npm run verify:all   # 再加 e2e 25 步 + 离线验收 7 步（约 2 分钟，推送前跑）
+  npm run verify       # typecheck + 141 单测 + build + budget（约 10 秒，日常提交前跑）
+  npm run verify:all   # 再加 e2e 29 步 + 离线验收 7 步（约 2 分钟，推送前跑）
   ```
-- **进度看板**：W1 ✅ 已完成 → W2 ✅ 已完成 → **W3 ⬜ 待开工** → W4 ⬜。每周排期、决策门、停止线见 `docs/ROADMAP_REVIEW.md` 第五、六节。
+- **进度看板**：W1 ✅ 已完成 → W2 ✅ 已完成 → W3 ✅ 已完成 → **W4 ⬜ 待开工**。每周排期、决策门、停止线见 `docs/ROADMAP_REVIEW.md` 第五、六节。
 
 ---
 
@@ -29,15 +29,15 @@
 | 计划事项 | 状态 | 落点（文件） | 验证方式 |
 | --- | --- | --- | --- |
 | N1 建仓 + `.gitignore` + 基线提交 | ✅ | `.gitignore`；基线提交 `e50b68b`；远程 `origin = https://github.com/hanguopeng/ml1214.git` | `git log`、GitHub 仓库 |
-| N4 存档迁移链 + 备份 + 测试 | ✅ | `src/game/save/migrations.ts`（`CURRENT_SAVE_VERSION = 1`、`MIGRATIONS` 链、`migrate()`）、`storage.ts`（`createSaveStorage`、备份键、高版本写锁）、`tests/migration.test.ts`（19 项）、`tests/fakeStorage.ts` | `npm test` |
-| N2 存档导出 / 导入 | ✅ | `src/game/save/io.ts`（`starbond-save` 格式）、`store.ts` 的 `exportSaveData / importSaveData`、`SettingsModal.tsx`「存档与诊断」区、e2e 第 17 步 | 单测 + e2e（导出→改档→导入还原→拒绝高版本） |
+| N4 存档迁移链 + 备份 + 测试 | ✅ | `src/game/save/migrations.ts`（`CURRENT_SAVE_VERSION = 2`，W3 起；`MIGRATIONS` 链含 `1: v1→v2`、`migrate()`）、`storage.ts`（`createSaveStorage`、备份键、高版本写锁）、`tests/migration.test.ts`（24 项）、`tests/fakeStorage.ts` | `npm test` |
+| N2 存档导出 / 导入 | ✅ | `src/game/save/io.ts`（`starbond-save` 格式）、`store.ts` 的 `exportSaveData / importSaveData`、`SettingsModal.tsx`「存档与诊断」区、e2e 第 24 步 | 单测 + e2e（导出→改档→导入还原→拒绝高版本） |
 | 数据层边界 `SaveStorage` | ✅ | `src/game/save/index.ts`（`SaveEnvelope / SaveMeta / SaveStorage`，`sync?` 仅签名） | 类型检查 |
 | 错误捕获 | ✅ | `src/components/ErrorBoundary.tsx`（`crash-screen`）、`src/main.tsx`（`error` / `unhandledrejection` / `vite:preloadError` 重载一次、`createRoot` 三钩子、SW 注册失败上报）、`telemetry.ts` 的 `starbond-errlog`（环形 30 条、单条 ≤2 KB） | 单测（telemetry）+ e2e「运行期无 JS 报错 / 错误日志为空」 |
 | 体积门禁 | ✅（W2 D5 已转 fail） | `budget.json`（9 项阈值，W1 为 `enforce: false`，W2 D5 起 `enforce: true`）、`scripts/check-budget.mjs`（`--strict` 或 `enforce: true` 时超限失败） | `npm run budget:strict` 9 项 PASS；CI 超限即阻断 |
-| 埋点 13 事件 + 导出诊断 | ✅ | `src/game/telemetry.ts`、调用点见 §4.3、`SettingsModal.tsx` 的 `diag-export`、`exportDiagnostics()` | 单测 8 项 + e2e 第 20 步（漏斗顺序 / 统一字段 / 无昵称 / 错误日志为空） |
+| 埋点 13 事件 + 导出诊断 | ✅ | `src/game/telemetry.ts`、调用点见 §3.3、`SettingsModal.tsx` 的 `diag-export`、`exportDiagnostics()` | 单测 8 项 + e2e 第 27 步（漏斗顺序 / 统一字段 / 无昵称 / 错误日志为空） |
 | 字体去 woff（N3 前半） | ✅ | `src/styles/fonts.css`（仅 `@font-face` woff2，2 个文件 600.4 KB；不再 import `@fontsource` CSS） | `npm run build` 产物 + budget（无 `.woff`，多出会 WARN） |
 | SW 预缓存清单（N3 后半） | ✅ | `vite.config.ts` 的 `swManifestPlugin` → `dist/sw-manifest.json`（24 条：壳 + 全部 `assets/*` hashed 文件，`version = buildHash`）；`public/sw.js` 按清单预缓存、缓存名 `starbond-<version>`、激活清旧缓存 | `npm run e2e:offline` 7/7 |
-| CI + E2E 加固 + `verify` 脚本 | ✅ | `.github/workflows/ci.yml`、`scripts/e2e-common.mjs`、`scripts/e2e.mjs`（W1 时 22 步，W2 扩到 25 步）、`scripts/e2e-offline.mjs`（7 步）、`package.json` scripts | GitHub Actions run 全绿（本地 `verify:all` 同样全绿） |
+| CI + E2E 加固 + `verify` 脚本 | ✅ | `.github/workflows/ci.yml`、`scripts/e2e-common.mjs`、`scripts/e2e.mjs`（W1 时 22 步，W2 扩到 25 步，W3 扩到 29 步）、`scripts/e2e-offline.mjs`（7 步）、`package.json` scripts | GitHub Actions run 全绿（本地 `verify:all` 同样全绿） |
 | 可注入时钟 | ✅（提前完成 3b 的一部分） | `src/game/clock.ts`（`clockNow / setClock / resetClock`）；`store.ts` 与 `telemetry.ts` 全部改用 `clockNow()` | `tests/systems.test.ts` 用 `setClock` 固定时间 |
 
 **计划里 W1 明确延后、目前未做的**（不是遗漏，是评审会裁定）：
@@ -55,7 +55,7 @@
 | W2-3 6 步新手引导链 | ✅ | `src/data/missions.ts` 前 6 条重排为 `m_summon → m_stage11 → m_stage14 → m_dungeon1 → m_star3 → m_equip`（新增 `m_equip` 初次配装，共 15 条）；`src/game/store.ts`：`GameData.tutorialSkipped / tutorialDone?`、`skipTutorial / completeTutorial`、`TUTORIAL_MISSION_IDS`、`tutorialView()`、`mergePersisted` 旧档兼容；`HomeScreen.tsx` 引导卡（`tutorial-card`、`tutorial-progress`、`tutorial-go`、`tutorial-skip`）+ 点击去完成时 `track('onboarding_step', { step: 'tutorial_N' })`；`src/styles/tutorial.css`（`.tut-*`） | `tests/tutorial.test.ts` 7 项 + e2e 3 个新步骤（0/6 → 4/6 → 消失） |
 | W2-4 首十连必出 5★ | ✅ | `src/game/gacha.ts`：`GachaOptions { firstTenPull?: boolean }`，十连 4★ 保底之后若仍无 5★ 则把最后一张替换为 5★（`SUMMON_POOL[5]` 随机），**不修改 pity**；`store.ts` `summon` 传 `{ firstTenPull: s.stats.tenPulls === 0 }` | `tests/gacha.test.ts` 新增 3 项（必出 5★ 且 `pityAfter === 40`、300 种子必出、第二次十连不强制）+ e2e 召唤步骤断言 `[data-rarity="5"]` ≥1 |
 | W2-5 引导细节与 1-4 压回合 | ✅ | `StarUpModal.tsx` 首次升星指引（`starup-guide`，2★ 完整说明 / ≥3★ 简版）；`MonsterDetailModal.tsx` 空槽点击 → 符文槽上方引导条（`rune-empty-guide` + `rune-empty-guide-bag`「前往符文背包」）+ 一键配装 `.tut-pulse`；`BattleScreen.tsx` 首场手动教学（`battle-tutorial`、技能 `.tut-hint`、目标 `.tut-target`）+ 第 2 场自动托管提示（`battle-auto-tip`，只显示一次）；1-4 压回合见 W2-2 ③ | `tests/readability.test.ts` + e2e 战斗/灵兽/升星步骤 |
-| W2-6 战斗可读性前两项 | ✅ | ① `global.css`：`.unit-name` / `.battle-desc` / `.skill-cd-tip` / `.battle-actor .ba-hint` 字号 ≥12px、长描述 `overflow-wrap: anywhere`；② 策略按钮改为展开面板（`strategy-menu`、`strategy-opt-{default|burst|heal|hold}`，带 `AUTO_STRATEGY_META.desc` 人话说明，`aria-checked`，点外部 / `Esc` 关闭，选择后写回 `settings.autoStrategy`）；③ 行动条冷却数字按裁定挪到 W3 | `tests/readability.test.ts` 2 项 + e2e 策略菜单断言 |
+| W2-6 战斗可读性前两项 | ✅ | ① `global.css`：`.unit-name` / `.battle-desc` / `.skill-cd-tip` / `.battle-actor .ba-hint` 字号 ≥12px、长描述 `overflow-wrap: anywhere`；② 策略按钮改为展开面板（`strategy-menu`、`strategy-opt-{default|burst|heal|hold}`，带 `AUTO_STRATEGY_META.desc` 人话说明，`aria-checked`，点外部 / `Esc` 关闭，选择后写回 `settings.autoStrategy`）；③ 行动条冷却数字按裁定挪到 W3（W3-6 已完成） | `tests/readability.test.ts` 2 项 + e2e 策略菜单断言 |
 | W2-7 记录战斗 seed | ✅ | `BattleScreen.tsx` 初始化时 `ui.setLastBattleSeed(seed)`；`uiStore.ts` 新增非持久化 `lastBattleSeed` + `setLastBattleSeed` | `tests/readability.test.ts` + e2e 断言 `lastBattleSeed > 0` |
 | W2-8 收口 | ✅（真人试玩待安排） | `budget.json` `enforce: true` + `.github/workflows/ci.yml` 改 `npm run budget:strict` + 注释更新；README / HANDOVER / 记忆日志更新；e2e 扩到 25 步、离线仍 7/7 | `npm run verify:all` 全绿；**W2 D5am 真人试玩（≥3 名新玩家）未执行** |
 
@@ -73,23 +73,34 @@
 
 > 注：计划中「相邻层降幅 ≤30pp」与「12 层 100% vs 13 层上限 65%」数学上冲突（100%→65% 必然降 35pp），已在 `tests/balance.test.ts` 头部注释说明：降幅约束作用于 13→14 可挑战区间（断言 14≥13 且 15≤10%），12→13 保留单调断言（12≥13）。14 层平均回合偏长（169.8，超时 10 次）但只要求 14≥13，W3 若调整 14 层需重新校准。
 
-### 1.3 质量现状（实测数字）
+### 1.3 W3「留存」逐项对照（计划 W3-1 ~ W3-6）
+
+| 计划事项 | 状态 | 落点（文件） | 验证方式 |
+| --- | --- | --- | --- |
+| W3-1 冻结存档 version 2（D1am） | ✅ | `src/game/save/migrations.ts`：`CURRENT_SAVE_VERSION = 2`，`MIGRATIONS[1]` 补齐 W2 字段（`stats.runeEquips`、`tutorialSkipped`、`tutorialDone`）与 W3 新字段（`resources.runeDust`、`runes[].reforgeCount / locked`、`stats.towerClears`、`tower { bestFloor, weekKey, weekCleared }`、`checkin { lastDate, totalDays, claimed }`、`weekly { weekKey, bestScore, claimedTiers }`）；`types.ts` / `store.ts`（`createInitialState / cloneData / pickData / mergePersisted`）同步；`tests/migration.test.ts` 新增 describe「v1 → v2 迁移（W3 冻结 version 2）」5 项（v1 存档补齐字段不丢数据、无进度旧档 `tutorialSkipped=false` 且已有 W3 值不被覆盖、v0 与 v1 链式等价、往返幂等、`mergePersisted` 旧档粉尘补 0 且跨周状态重置） | `npm test`（migration 19 → 24 项，全库 105 → 141） |
+| W3-2 符文定向重铸（D4am，**唯一必达**） | ✅ | `src/game/runes.ts`：`MAX_REFORGE_COUNT = 5`、`REFORGE_MULTIPLIERS = [1.0, 1.25, 1.5, 1.75, 2.0]`、`RUNE_DUST_BY_GRADE = {1:1, 2:2, 3:5, 4:12, 5:30, 6:70}`、`reforgeCost / reforgeRuneSub / runeDismantleDust / runeReforgeCount / runeIsLocked`；`store.ts`：`reforgeRune / dismantleRune / dismantleLowRunes`（已装备或锁定不可出售 / 分解，锁定不被批量清理；批量仅未装备未锁定的 1~3★；4★+ 单件需二次确认）；`RuneDetailModal.tsx`（副属性行 `rune-reforge-sub-{i}` 选中、重铸区 `rune-reforge-count / rune-reforge-dust / rune-reforge-btn`、`rune-lock-toggle`、`rune-dismantle`、`rune-sell` 锁定禁用）；`RunesScreen.tsx`（`rune-dust`、`rune-dismantle-low` 一键分解 ≤3★ + 二次确认）；`RuneCard.tsx`（`.is-locked` 与「锁」/「铸N」标记）；`RewardList.tsx` 支持 `runeDust` | `tests/w3.test.ts` 10 项（纯函数 4 + store 6）+ e2e 第 19 步 |
+| W3-3 无尽爬塔 30 层 | ✅ | `src/data/tower.ts`（`towerFloorReward` 公式、`WEEKLY_SCORE_TIERS`、`WEEKLY_BOSS`、`weeklyWaves`）、`src/data/towerFloors.ts`（30 层波次，独立懒加载 chunk）、`src/game/battle/defs.ts`（`getBattleDef(mode, id)` 注册表：story / dungeon / tower / weekly）、`store.ts`：`resolveBattleRewards` 支持 `mode: 'tower'`（不耗体力、不产符文 / 狗粮、发金币 / 粉尘 / 灵露 / 经验、每层首通 + 每周首次通关发奖、`bestFloor / weekCleared / stats.towerClears`、跨周 `freshTower` 重置、非法层抛错、`sweep` 不支持）、`isTowerFloorUnlocked`；`AdventureScreen.tsx` 第三页签「星塔」（`adv-tab-tower`、30 格 `tower-floor-{n}`、单层详情与 `tower-start`、`weekly-panel`）；`HomeScreen.tsx` 快捷入口 `quick-tower` | `tests/w3.test.ts` 12 项（store 6 + 注册表 / 数据完整性 3 + 难度曲线 3）+ e2e 第 17 步 |
+| W3-4 塔顶周常计分关 | ✅ | `store.ts`：`resolveWeeklyScore(score)`（按最高分自动补发新档位奖励、不重发、非法分数按 0、跨周 `freshWeekly` 重置）、`weeklyView`、`resolveBattleRewards` 对 `weekly` 返回 null；`BattleScreen.tsx`：`scoreMode` 结算（`weeklyDamageScore(engine)` 统计敌方承伤合计、`WEEKLY_MAX_TURNS = 40` 次行动 ≈ 8 回合限时、超时 `timedOut` 显示「8 回合限时结束」、结果面板 `result-score-box` / `result-weekly` / `result-best-score`）；`AdventureScreen.tsx` 周常面板（未解锁显示 `weekly-locate`，解锁显示 `weekly-best` / `weekly-tiers` / `weekly-start`） | `tests/w3.test.ts` 5 项（store 3 + 周常模拟 2：中位分 ADVANCED 5823 / MIDGAME 31271 / GRADUATE 55501）+ e2e 第 18 步 |
+| W3-5 7 日累计签到 | ✅ | `src/data/checkin.ts`（`CHECKIN_REWARDS` 7 天：金币 / 体力 / 灵露，第 5~7 天含符文粉尘 20 / 30 / 50，**无卷轴与钻石**）；`store.ts`：`GameData.checkin { lastDate, totalDays, claimed[] }`、`claimCheckin()`（本地日期同日不可重复、断签不清零、连领 7 天后不可再领）、`checkinView`；`src/modals/CheckinModal.tsx`（`checkin-modal / checkin-progress / checkin-day-{n} / checkin-claim`）；`HomeScreen.tsx` 快捷入口 `quick-checkin` + 红点 `quick-badge` | `tests/w3.test.ts` 4 项 + e2e 第 16 步 |
+| W3-6 行动条冷却数字 | ✅ | `BattleScreen.tsx` 行动条单位角标改为剩余冷却回合数字（`to-cd` / `to-cd-num`，`battle-to-cd-{id}`，红色角标）；`src/styles/w3.css` `.to-chip .to-cd` | e2e 第 18 步断言数字匹配 `/^[1-9]\d*$/` |
+
+### 1.4 质量现状（实测数字）
 
 | 项目 | 结果 |
 | --- | --- |
 | 类型检查 | `tsc --noEmit` 通过 |
-| 单元测试 | **105 / 105**（12 个文件：battle 15、sprites 10、systems 14、content 7、progression 7、migration 19、telemetry 8、runes 5、gacha 7、balance 4、tutorial 7、readability 2） |
-| E2E | **25 / 25**（`scripts/e2e.mjs`，Playwright + vite preview 4173） |
+| 单元测试 | **141 / 141**（13 个文件：battle 15、sprites 10、systems 14、content 7、progression 7、migration 24、telemetry 8、runes 5、gacha 7、balance 4、tutorial 7、readability 2、w3 31） |
+| E2E | **29 / 29**（`scripts/e2e.mjs`，Playwright + vite preview 4173） |
 | 离线验收 | **7 / 7**（`scripts/e2e-offline.mjs`，`context.setOffline(true)`） |
-| 体积预算（gzip / raw，fail 模式） | 首屏 JS 116.8/125 KB · 首屏 JS+CSS 134.5/155 KB · 全部 JS 158.5/180 KB · CSS 17.7/32 KB · 最大懒加载 chunk 15/60 KB · 单图 194.4/250 KB · 图片总量 600.7/800 KB · `sprites.json` 42.8/60 KB · woff2 600.4/700 KB —— 9 项全部 PASS |
-| 构建产物 | `dist/` 含 `index.html`、`assets/*`（2 woff2、4 webp、9 懒加载 JS、`vendor`、入口 JS/CSS）、`sw.js`、`sw-manifest.json` |
+| 体积预算（gzip / raw，fail 模式） | 首屏 JS 119.3/125 KB · 首屏 JS+CSS 137.7/155 KB · 全部 JS 167.4/180 KB · CSS 18.4/32 KB · 最大懒加载 chunk 16.6/60 KB · 单图 194.4/250 KB · 图片总量 600.7/800 KB · `sprites.json` 42.8/60 KB · woff2 600.4/700 KB —— 9 项全部 PASS |
+| 构建产物 | `dist/` 含 `index.html`、`assets/*`（2 woff2、4 webp、各屏幕与弹窗懒加载 JS、`vendor`、入口 JS/CSS）、`sw.js`、`sw-manifest.json` |
 | CI | GitHub Actions：`npm ci → typecheck → test → build → budget:strict → playwright install --with-deps chromium → e2e → e2e:offline`，push / PR 到 `main` 自动触发，归档 `preview/e2e` 与 `dist/sw-manifest.json` |
 
-### 1.4 与计划的偏差 / 额外补充（接手时请知悉）
+### 1.5 与计划的偏差 / 额外补充（接手时请知悉）
 
-1. **E2E 仍是一个 context 顺序跑完（W1 22 步 → W2 25 步）**（计划写「每用例新 context」）：因为步骤间共享同一份存档进度（引导→战斗→升星→刷新保留…），拆 context 会失去连贯性；离线脚本用独立 context。失败时截图 `preview/e2e/FAIL-<n>.png`（离线为 `OFFLINE-FAIL-<n>.png`）。
+1. **E2E 仍是一个 context 顺序跑完（W1 22 步 → W2 25 步 → W3 29 步）**（计划写「每用例新 context」）：因为步骤间共享同一份存档进度（引导→战斗→升星→刷新保留…），拆 context 会失去连贯性；离线脚本用独立 context。失败时截图 `preview/e2e/FAIL-<n>.png`（离线为 `OFFLINE-FAIL-<n>.png`）。
 2. **固定 sleep 已改为轮询**：`waitForSelector / waitForFunction / waitToast / waitState`，只保留 `settleFrames()`（等两帧渲染）用于截图前稳定。
-3. **E2E 新增了计划外但很有价值的两步**：第 17 步「导出诊断 / 导出存档 / 导入存档（还原 + 拒绝高版本）」、第 20 步「埋点漏斗顺序 + 统一字段 + 无昵称 + 错误日志为空」。
+3. **E2E 新增了计划外但很有价值的两步**：第 24 步「导出诊断 / 导出存档 / 导入存档（还原 + 拒绝高版本）」、第 27 步「埋点漏斗顺序 + 统一字段 + 无昵称 + 错误日志为空」。
 4. **发现并修复了一个真实离线 bug**：vite preview 的静态资源带 `Vary: Origin`，SW 预缓存请求无 `Origin` 头而页面 `crossorigin` 模块脚本有 → `caches.match(req)` 全部 miss、断网 504。修复：`public/sw.js` 所有 `caches.match` 加 `{ ignoreVary: true }`（资源 URL 已含构建哈希，忽略 Vary 安全）。**以后改 SW 务必保留 `ignoreVary`。**
 5. **CI 里的预算步骤已转 fail**（W2 D5）：`budget.json` `enforce: true`，CI 用 `npm run budget:strict`，超限退出码 1 阻断流水线。
 6. **W2 数值微调实际改了 3 处**（计划写「只 2 处」）：除 2-4 与 13 层外，还压了 1-4 的波次（W2-5 要求 1-4 平均回合 ≤22，原 32.7 回合，仅靠断言无法达标）。三处均以断言闸门校准后冻结，实测值见 §1.2。
@@ -98,6 +109,11 @@
 9. **W2 引导链不阻塞操作**：引导卡只是首页顶部的提示卡，不强制模态、不锁导航（e2e 第 1 步与老流程不受影响）；「跳过」写入 `tutorialSkipped` 后不再显示。
 10. **W2 D5am 真人试玩未执行**：需要 ≥3 名新玩家、无提示 30 分钟内走完「首抽 → 1-4 → 秘境 1 层 → 配装」并记录卡点（≤1 个）；这是 W2 验收门里唯一没有自动化的项，留待负责人安排真人后补记录到 `docs/`。
 11. **仓库是公开的**，`.workbuddy-ai/`（会议过程、记忆日志）与 `docs/ROADMAP_REVIEW.md` 已随仓库公开。如不希望公开内部讨论记录，需另行处理（见 §6）。
+12. **`resolveBattleRewards` 对 `weekly` 返回 null**：周常计分关走独立 `resolveWeeklyScore`，不经过普通关卡结算（后者只处理 story / dungeon / tower），避免把周常当普通关卡发首通 / 星级奖励。
+13. **周常限时在 `BattleScreen.runLoop` 判定**（`engine.turnCount >= maxActions` 时 `finishBattle(false, …, true)`，`timedOut=true`），引擎本身不感知限时；`maxActions` 由 `BattleDef` 下发（周常 `WEEKLY_MAX_TURNS = 40` 次行动 ≈ 8 回合）。
+14. **`tower.ts` / `towerFloors.ts` 拆分**：30 层波次数据较重，单独放 `towerFloors.ts` 只由懒加载页面与战斗定义引用，避免首屏包膨胀（首屏 JS 119.3/125 KB，余 5.7 KB）。
+15. **`CONTENT_VERSION` 由 `'1'` 升到 `'2'`**（`vite.config.ts`；W3 新增星塔 / 签到 / 周常 / 重铸）。
+16. **星塔与周常数值（`tests/w3.test.ts`，n=20 固定种子）**：星塔 STARTER 1/3/5F 100%；MIDGAME 11F 100% / 30F 0%；GRADUATE 26F 100% / 30F 65%；周常中位分 ADVANCED 5823 / MIDGAME 31271 / GRADUATE 55501（毕业队中位达四档 50000、中后期队达三档 30000）。
 
 ---
 
@@ -109,22 +125,23 @@
 | --- | --- |
 | `src/main.tsx` | 入口：字体/全局样式、`window.__starbond` 调试句柄、`initTelemetry()`、全局错误钩子、`vite:preloadError`、SW 注册、`ErrorBoundary` 包裹 `<App/>` |
 | `src/App.tsx` | 顶栏 / 6 个屏幕（`React.lazy`）/ 底栏 / 弹窗宿主 / 体力轮询 / 音频解锁 / 存档状态 toast（corrupted / newer）/ `tutorial_done` 埋点 |
-| `src/game/store.ts` | **核心**：Zustand `useGame`（persist 存档 + 全部业务 actions）、`createInitialState`、`mergePersisted`、`exportSaveData/importSaveData`、`resetSave`、`clockNow()`；W2 新增 `tutorialView / TUTORIAL_MISSION_IDS / skipTutorial / completeTutorial` |
+| `src/game/store.ts` | **核心**：Zustand `useGame`（persist 存档 + 全部业务 actions）、`createInitialState`、`mergePersisted`、`exportSaveData/importSaveData`、`resetSave`、`clockNow()`；W2 新增 `tutorialView / TUTORIAL_MISSION_IDS / skipTutorial / completeTutorial`；W3 新增 `reforgeRune / dismantleRune / dismantleLowRunes / claimCheckin / resolveWeeklyScore / checkinView / weeklyView / freshTower / freshWeekly / isTowerFloorUnlocked / isWeeklyUnlocked` |
 | `src/game/uiStore.ts` | 非持久化 UI 状态：页签、战斗配置（`startBattle` 记 `battle_start`）、`lastBattleSeed`（W2）、弹窗、Toast、确认框 |
 | `src/game/save/` | `migrations.ts`（版本链）、`storage.ts`（存储/备份/写锁）、`io.ts`（导出导入）、`index.ts`（`SaveStorage` 接口） |
 | `src/game/telemetry.ts` | `track / trackOnce / reportError / initTelemetry / exportDiagnostics / clearDiagnostics / getBuildInfo / msSinceFirstSeen` 等 |
 | `src/game/clock.ts` | `clockNow / setClock / resetClock`（**不要直接写 `Date.now()`**；战斗随机 seed 生成处保留 `Date.now()`） |
-| `src/game/battle/` | 纯逻辑战斗引擎（`engine.ts / calc.ts / ai.ts / units.ts / simulate.ts`），`tests/balance.test.ts` 用它对各阶段队伍做阈值断言 |
-| `src/data/` | 全部配置：`species.ts`（25 只）、`stages.ts`（5 章 20 关 + 15 层秘境）、`runes.ts`、`missions.ts`（W2 起前 6 条为引导任务）、`daily.ts`、`achievements.ts`、`collection.ts` |
+| `src/game/battle/` | 纯逻辑战斗引擎（`engine.ts / calc.ts / ai.ts / units.ts / simulate.ts`）+ W3 的 `defs.ts`（`getBattleDef` 注册表：故事 / 秘境 / 星塔 / 周常）；`tests/balance.test.ts` 与 `tests/w3.test.ts` 用它对各阶段队伍做阈值断言 |
+| `src/data/` | 全部配置：`species.ts`（25 只）、`stages.ts`（5 章 20 关 + 15 层秘境）、`runes.ts`、`missions.ts`（W2 起前 6 条为引导任务）、`daily.ts`、`achievements.ts`、`collection.ts`、W3 新增 `checkin.ts`（7 日签到）、`tower.ts`（爬塔奖励公式 / 周常档位 / 周常 BOSS）、`towerFloors.ts`（30 层波次，懒加载） |
 | `src/styles/tutorial.css` | W2 引导 UI：`.tut-card / .tut-dots / .tut-step / .tut-guide / .tut-pulse` |
+| `src/styles/w3.css` | W3 UI：签到网格 `.checkin-*`、符文标记 `.rune-marks / .rune-lock-mark / .rune-reforge-mark`、重铸 `.mini-btn / .reforge-picked`、星塔网格 `.tower-cell / .tc-*`、周常 `.weekly-*`、计分 `.result-score-box`、冷却数字 `.to-cd` |
 | `src/components/ErrorBoundary.tsx` | 崩溃兜底页（刷新 / 导出诊断 / 导出存档 / 重置存档） |
 | `src/styles/fonts.css` | 仅 woff2 的 `@font-face`（**不要重新 import `@fontsource` 的 CSS**） |
 | `vite.config.ts` | `swManifestPlugin`、`define` 构建常量、vendor 分包、vitest 配置 |
 | `public/sw.js` | Service Worker（清单预缓存、导航网络优先回退、静态 SWR、`ignoreVary`） |
 | `scripts/check-budget.mjs` + `budget.json` | 体积预算（`enforce: true`，fail 模式） |
-| `scripts/e2e-common.mjs` / `e2e.mjs` / `e2e-offline.mjs` | E2E 公共工具 / 核心流程 25 步 / 离线 7 步 |
+| `scripts/e2e-common.mjs` / `e2e.mjs` / `e2e-offline.mjs` | E2E 公共工具 / 核心流程 29 步 / 离线 7 步 |
 | `.github/workflows/ci.yml` | CI |
-| `tests/` | 105 项单测（`tests/fakeStorage.ts` 提供 `MemoryStorage` / `installStorage()` 给碰 localStorage 的测试用；W2 新增 `tutorial.test.ts`、`readability.test.ts`） |
+| `tests/` | 141 项单测（`tests/fakeStorage.ts` 提供 `MemoryStorage` / `installStorage()` 给碰 localStorage 的测试用；W2 新增 `tutorial.test.ts`、`readability.test.ts`；W3 新增 `w3.test.ts`） |
 
 数据流一句话：**UI → `useGame` actions → `store` → `persist`（`SaveStorage`）→ `localStorage`**；瞬时 UI 在 `useUi`；战斗/数值纯逻辑在 `game/`，不依赖 React 与 DOM。
 
@@ -151,14 +168,14 @@
 - `createSaveStorage().getItem` 负责体检：JSON 解析失败或结构非法 → 备份原串、`loadStatus = 'corrupted'`、返回 `null`（进初始档，`App.tsx` toast「本地存档已损坏…」）；`version > CURRENT_SAVE_VERSION` → 备份、`writeBlocked = true`、`loadStatus = 'newer'`、返回 `null` 且**锁定后续所有写入**（保留原 key 不被覆盖，toast 提示更新）；`version < CURRENT` → 先备份再交给 `migrate`。
 - `allowSaveWrites()` 只在 `resetSave` 与 `importSaveData` 成功时调用，用于解除高版本锁。
 - `migrate(persisted, fromVersion)`（`migrations.ts`）返回 `{ status: 'ok' | 'newer' | 'invalid' }`；缺 `version` 按 0；`MIGRATIONS[n]` 把 n 升到 n+1，抛错或产出非对象 → `invalid`。
-- `mergePersisted(persisted, current)`（`store.ts`）在 `persist.merge` 里调用：逐字段补默认值 + **不变量修复**（`team` 只保留存在的灵兽且最多 4 人、悬空符文主人置 `null` 等）。加新字段时记得在这里补默认值。W2 新增字段均走这里补齐、**不升版本**：`stats.runeEquips`（默认 0）、`tutorialSkipped`（旧档若已有 `clearedStages.length > 0` 或 `stats.battlesWon > 0` 则默认 `true`，否则 `false`）、`tutorialDone?`（默认 `false`）。W3 冻结 version 2 时把这三个字段一并纳入 `MIGRATIONS[1]`。
+- `mergePersisted(persisted, current)`（`store.ts`）在 `persist.merge` 里调用：逐字段补默认值 + **不变量修复**（`team` 只保留存在的灵兽且最多 4 人、悬空符文主人置 `null` 等）。加新字段时记得在这里补默认值。W2 新增字段（`stats.runeEquips` 默认 0、`tutorialSkipped` 旧档若已有 `clearedStages.length > 0` 或 `stats.battlesWon > 0` 则默认 `true` 否则 `false`、`tutorialDone?` 默认 `false`）与 **W3 新字段**（`resources.runeDust`、`runes[].reforgeCount / locked`、`stats.towerClears`、`tower { bestFloor, weekKey, weekCleared }`、`checkin { lastDate, totalDays, claimed }`、`weekly { weekKey, bestScore, claimedTiers }`）均已在 **version 2 冻结**：`CURRENT_SAVE_VERSION = 2`，`MIGRATIONS[1]` 统一补默认值；`mergePersisted` 仍兜底旧档（粉尘缺失补 0 而不是初始 30，跨周的 `tower / weekly` 走 `freshTower / freshWeekly` 重置）。
 - 导出格式（`io.ts`）：`{ format: 'starbond-save', appVersion, savedAt, version: CURRENT_SAVE_VERSION, state }`；导入：解析 → 校验 `format/state` → `migrate` → `version` 过高返回 `version` 错误（不覆盖现有档）→ 成功后先 `backupCurrentSave()` 再 `mergePersisted` + `allowSaveWrites()` + `set`。
 - 兜底页 / 设置页「重置存档」：`resetSave()` 写初始档但**保留备份键**；`ErrorBoundary` 的重置只 `removeItem(SAVE_KEY)` 后 reload（备份同样保留）。
 
 **⚠ 测试与运行时的已知坑**：zustand persist 在 rehydrate 完成前，`setState` 不会覆盖尚未读取的存档。写涉及时间/存档的单测时，用 `setClock(() => NOW)` 固定时间、`afterEach(resetClock)`（参考 `tests/systems.test.ts` 的「每日任务」describe）。
 
-**【How-to】升存档版本（W3 会用到：升到 version 2）**
-1. `src/game/save/migrations.ts`：`CURRENT_SAVE_VERSION = 2`，在 `MIGRATIONS` 登记 `1: (state) => { ...补新字段默认值...; return state; }`（并考虑 `0` 是否需要链到 1；当前 `0→1` 无结构差异，可直接空过）。
+**【How-to】升存档版本（W3 已完成 v1→v2，可作范例；下次升 version 3 照此办理）**
+1. `src/game/save/migrations.ts`：`CURRENT_SAVE_VERSION = 3`，在 `MIGRATIONS` 登记 `2: (state) => { ...补新字段默认值...; return state; }`（`1: v1→v2` 见现有实现；`0→1` 无结构差异，直接空过）。
 2. 新字段同步四处（评审会明确点名的清单）：`types.ts` 的 `GameData`、`store.ts` 的 `createInitialState`、`cloneData`、`pickData`，以及 `mergePersisted` 的默认值补齐；`Resources.runeDust` 这类**必填**字段尤其不能漏（漏了旧档读到 `undefined`）。
 3. 新增/更新 `tests/migration.test.ts`：v1→v2 迁移用例、旧档缺字段补齐、链式等价、往返幂等。
 4. 导出文件版本自动跟随 `CURRENT_SAVE_VERSION`；导入旧文件会走同一 `migrate` 链，无需额外改。
@@ -179,8 +196,8 @@
 | `onboard` | `store.ts` `completeOnboarding` | — | 填完昵称进入游戏 |
 | `onboarding_step` | `Onboarding.tsx`（`view` / `submit`）；`HomeScreen.tsx` `goTutorial`（W2：`tutorial_1 … tutorial_6`） | `{ step }` / `{ step: 'submit', ms }` / `{ step: 'tutorial_N' }` | 引导页曝光 / 提交耗时 / 首页引导链点击「去完成」 |
 | `tutorial_done` | `App.tsx`（`onboarded` 后 `trackOnce`） | `{ ms }` | 首启到进入主页耗时 |
-| `battle_start` | `uiStore.ts` `startBattle` | `{ mode, id }` | 故事 / 秘境 |
-| `battle_win` | `store.ts` `resolveBattleRewards` | `{ mode, id, firstClear, stars, survivors }` | 结算时 |
+| `battle_start` | `uiStore.ts` `startBattle` | `{ mode, id }` | 故事 / 秘境 / 星塔（`tower`）/ 周常（`weekly`） |
+| `battle_win` | `store.ts` `resolveBattleRewards` | `{ mode, id, firstClear, stars, survivors }` | 普通关卡结算时（story / dungeon / tower）；周常计分走 `resolveWeeklyScore`，不触发本事件 |
 | `battle_control_toggle` | `BattleScreen.tsx` `toggleAuto` | `{ mode: 'auto' \| 'manual' }` | 切换自动托管 |
 | `summon_first` | `store.ts` `summon`（首次召唤） | `{ count, bestRarity, pity }` | |
 | `stage_1_4` | `store.ts` `resolveBattleRewards` | `{ stars }` | 首次通关 1-4 |
@@ -189,7 +206,7 @@
 | `rune_equip_first` | `store.ts` `equipRune`（`trackOnce`） | `{ slot, grade }` | |
 | `d1_return` | `telemetry.ts` `initTelemetry`（跨天首次打开且非首日） | `{ dayDiff }` | **口径限制**：单机改时钟/注入日期可触发，不代表真实次日留存 |
 
-- `track(event, props)` 每次记；`trackOnce(event, props)` 用 `starbond-once-<event>` 只记一次。加新事件：在调用点 `track('xxx', {...})` 即可（`telemetry.ts` 无需注册表），并在 `tests/telemetry.test.ts` / `scripts/e2e.mjs` 第 20 步按需补断言；如果新增的是「首次」漏斗事件，优先用 `trackOnce`。
+- `track(event, props)` 每次记；`trackOnce(event, props)` 用 `starbond-once-<event>` 只记一次。加新事件：在调用点 `track('xxx', {...})` 即可（`telemetry.ts` 无需注册表），并在 `tests/telemetry.test.ts` / `scripts/e2e.mjs` 第 27 步按需补断言；如果新增的是「首次」漏斗事件，优先用 `trackOnce`。
 - `exportDiagnostics()` 产出 `{ format: 'starbond-diagnostics', appVersion, contentVersion, buildHash, exportedAt, save: { version, present, bytes }, events, errors }`；`clearDiagnostics()` 只清埋点与错误日志，不动存档。
 - 设置页入口：`data-testid="diag-export"`（导出诊断）、`save-export`（导出存档）、`save-import` + 隐藏 input `save-import-file`（导入存档，确认框确认后执行）、`reset-save`（重置）。e2e 用 `page.waitForEvent('download')` 校验导出文件。
 
@@ -202,7 +219,7 @@
 ### 3.5 离线 / Service Worker
 
 - 构建时 `swManifestPlugin`（`vite.config.ts`）在 `closeBundle` 扫描 `dist/assets` 写 `dist/sw-manifest.json`：`{ version: BUILD_HASH, contentVersion, generatedAt, precache: ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', ...'./assets/...'] }`。
-- `public/sw.js`：`install` 读清单 → 缓存名 `starbond-<version>` → 逐个 `cache.add(new Request(url, { cache: 'reload' }))` 并各自容错 → `skipWaiting`；`activate` 删除其它 `starbond-*` 缓存 + `clients.claim()`；`fetch`：导航网络优先、失败回退缓存 `index.html`/`./`；静态资源缓存优先 + 后台回填（stale-while-revalidate），上限 80 条。**所有 `caches.match` 必须带 `{ ignoreVary: true }`**（见 §1.3 第 4 条）。
+- `public/sw.js`：`install` 读清单 → 缓存名 `starbond-<version>` → 逐个 `cache.add(new Request(url, { cache: 'reload' }))` 并各自容错 → `skipWaiting`；`activate` 删除其它 `starbond-*` 缓存 + `clients.claim()`；`fetch`：导航网络优先、失败回退缓存 `index.html`/`./`；静态资源缓存优先 + 后台回填（stale-while-revalidate），上限 80 条。**所有 `caches.match` 必须带 `{ ignoreVary: true }`**（见 §1.5 第 4 条）。
 - `main.tsx` 只在 `import.meta.env.PROD` 且非原生壳（`window.Capacitor` 不存在）时注册 SW。
 - 验证：`npm run build && npm run e2e:offline`（7 步：SW 接管与清单全部预缓存 → 断网刷新进游戏且存档在 → 5 页签 → 离线打 1-1 → 离线开任务/商店/设置弹窗 → 无应用级 JS 报错）。离线脚本会忽略纯网络噪声（`net::ERR_* / 504`），其余 console error 仍算失败。
 
@@ -211,7 +228,7 @@
 - 测量口径：解析 `dist/index.html` 的入口 `<script src>` 与 `<link rel="modulepreload">` 得「首屏 JS」、`<link rel="stylesheet">` 得「首屏 CSS」；其余 `dist/assets/*.js` 按懒加载 chunk 统计；gzip 用 Node `zlib.gzipSync` 默认等级；图片 / `sprites.json` / woff2 按 raw 大小。额外检查：`dist/assets` 出现 `.woff` 会 WARN。
 - 阈值（gzip，除非注明 raw）：首屏 JS ≤125 KB、首屏 JS+CSS ≤155 KB、全部 JS ≤180 KB、CSS ≤32 KB、最大懒加载 chunk ≤60 KB、单图 ≤250 KB（raw）、图片总量 ≤800 KB（raw）、`sprites.json` ≤60 KB（raw）、woff2 总量 ≤700 KB（raw）。
 - 模式：`budget.json` 的 `enforce` 为 **`true`（W2 D5 起）**，超限即退出码 1 失败；`node scripts/check-budget.mjs --strict`（`npm run budget:strict`，CI 使用）等价。W1 阶段为 `enforce: false` 只 WARN。
-- 当前余量偏紧的三项（加功能时优先关注）：**首屏 JS 116.8/125 KB（余 8.2 KB）**、`sprites.json` 42.8/60 KB、woff2 600.4/700 KB。首屏新增逻辑尽量放进懒加载 chunk（`App.tsx` 已按屏幕/弹窗 `React.lazy`；W2 引导卡与 tutorial.css 已分别落在 `HomeScreen` 懒加载 chunk 与入口 CSS，CSS 17.7/32 KB 仍有余量）。
+- 当前余量偏紧的三项（加功能时优先关注）：**首屏 JS 119.3/125 KB（余 5.7 KB）**、`sprites.json` 42.8/60 KB、woff2 600.4/700 KB。首屏新增逻辑尽量放进懒加载 chunk（`App.tsx` 已按屏幕/弹窗 `React.lazy`；W2 引导卡与 tutorial.css 已分别落在 `HomeScreen` 懒加载 chunk 与入口 CSS；W3 的 30 层波次已拆到懒加载的 `towerFloors.ts`；CSS 18.4/32 KB 仍有余量）。
 
 ### 3.7 字体
 
@@ -219,41 +236,28 @@
 
 ---
 
-## 4. 下一步：W3「留存」执行清单（可直接开工）
+## 4. 下一步：W4「冻结」执行清单
 
-> W2「首小时」已于 2026-12-18 完成（逐项对照、实测数值、偏差见 §1.2 / §1.4；原 W2-1 ~ W2-8 清单不再保留，归档在 git 历史与 `.workbuddy-ai/memory/2026-12-18.md`）。**唯一遗留：W2 D5am 真人试玩**——≥3 名新玩家、无提示 30 分钟内走完「首抽 → 1-4 → 秘境 1 层 → 配装」，卡点 ≤1，记录入 `docs/`；需要负责人安排真人，不阻塞 W3 开发。
-> 依据：`docs/ROADMAP_REVIEW.md` 的 D4 / D5 / D7 与排期表。**硬前置（决策门）：先冻结 version 2 schema，再做功能；重铸是 W3 唯一必达。**
+> W3「留存」已于 2026-12-18 完成并推送（逐项对照见 §1.3，偏差见 §1.5；原 W3-1 ~ W3-6 清单不再保留，归档在 git 历史与 `.workbuddy-ai/memory/2026-12-18.md`）。**唯一遗留：W2 D5am 真人试玩**——≥3 名新玩家、无提示 30 分钟内走完「首抽 → 1-4 → 秘境 1 层 → 配装」，卡点 ≤1，记录入 `docs/`；需要负责人安排真人。
+> 依据：`docs/ROADMAP_REVIEW.md` 的 D4 / D5 / D7 与排期表。**W4 只修不增，不加新功能。**
 
-### W3-1 冻结存档 version 2（D1am）— 第一步，必须先做
-- `CURRENT_SAVE_VERSION = 2`；`MIGRATIONS[1]` 把 W2 字段（`stats.runeEquips`、`tutorialSkipped`、`tutorialDone`）与 W3 新字段一并补默认值；新字段同步四处：`types.ts` `GameData`、`store.ts` `createInitialState / cloneData / pickData`、`mergePersisted`；补 `tests/migration.test.ts` 的 v1→v2 用例（链式等价、缺字段补齐、往返幂等）。
-- 验收：旧 v1 存档（含缺 W2 字段的）导入 / 读取后字段齐全，不变量不破。
+### W4-1 修 flaky（D1）
+- 观察 CI / 本地 `verify:all` 的偶发失败（E2E 等待、时序），只修不增；保持 `verify:all` 全绿。
 
-### W3-2 符文定向重铸（D4am，**W3 唯一必达，不可砍**）
-- 规则：单条副属性定向重铸；费用 `2000×grade` 金币 + `10×grade` 粉尘；同一符文第 1~5 次倍率 1.0 / 1.25 / 1.5 / 1.75 / 2.0，单符文限 5 次。
-- 分解粉尘：1★1 / 2★2 / 3★5 / 4★12 / 5★30 / 6★70；`Resources.runeDust` **必填**，同步 `createInitialState / cloneData / pickData / mergePersisted` 四处。
-- `Rune.reforgeCount? / locked?`；分解保护：批量仅 1~3★ 未装备，4★+ 单件 + 二次确认。
-- 落点：`src/game/types.ts`、`src/game/runes.ts`、`src/game/store.ts`、`RuneDetailModal` / `RunesScreen` 等 UI。
-- 验收：单测覆盖费用与倍率、5 次上限、分解粉尘表与保护规则；e2e 补重铸 / 分解步骤。
+### W4-2 全量回归（D1–D2）
+- 只修不增：typecheck、141 单测、build、budget:strict、e2e 29 步、离线 7 步全部通过；修复回归缺陷并补回归测试。
 
-### W3-3 无尽爬塔 30 层
-- 不耗体力、无扫荡、不产符文；按最高层发奖 + 周上限 + 周重置；`towerWaves(floor)`；抽 `getBattleDef` 注册表（W3 落地时一并补签名与爬塔单测）；`maxActions / timedOut` 可配置。
-- **W3 D4pm 30 层未可玩则整体转 P1**。
+### W4-3 美术正式 gate（D3）
+- D1 试点：九尾天狐 48×48 / 40×40 安全区 / 攻击 3 帧 + idle 4 帧；同步强化赤焰狐、露水灵鲤 + 3 只低星关键帧；四项标准全过才扩量，原型未就绪按「不过」处理不延期。
 
-### W3-4 周常计分关（原周常 BOSS）
-- 8 回合限时，`resolveWeeklyScore` + 2 条确定性测试；**超时砍单第一顺位**。
+### W4-4 PWA 离线 + SW 版本提示验收（D4am）；内测口径 N6（D4pm）
+- 真机 PWA 安装 + 离线可用 + 新版本发布时 SW 更新提示。
 
-### W3-5 7 日累计签到
-- `GameData.checkin { lastDate, totalDays, claimed[] }`；只发体力 / 灵露 / 金币，重铸上线后第 5~7 天发粉尘；不发卷轴 / 钻石；成长任务并入现有 `MISSIONS`；回归奖励移出本期。
+### W4-5 缓冲发布 + 余量项（D5）
+- 生涯统计 / 合成器场景变体等余量项；发布前 `verify:all` 全绿 + 门禁通过。
 
-### W3-6 行动条冷却数字（N5 第 3 项，原 W2-6 ③ 挪来）
-- 行动顺序条上冷却中单位头像右下角在现有时钟小标记旁显示剩余冷却回合数字。
-
-### W3 超时砍单顺序（从后往前）
-- 周常计分关 → 签到（整体顺延）→ 爬塔（保重铸）→ 重铸（不可砍，W3 唯一必达）。
-
-### W3 之后 W4「冻结」预告（详细条款见 `docs/ROADMAP_REVIEW.md` 的 D4/D5/D7 与排期表）
-- **W4「冻结」**：D1 修 flaky → D1–D2 全量回归（只修不增）→ **D3 美术正式 gate**（D1 试点：九尾天狐 48×48 / 40×40 安全区 / 攻击 3 帧 + idle 4 帧；同步强化赤焰狐、露水灵鲤 + 3 只低星关键帧；四项标准全过才扩量，原型未就绪按「不过」处理不延期）→ D4am PWA 离线 + SW 版本提示验收 → D4pm 内测口径 N6 → D5 缓冲发布 + 余量项（生涯统计 / 合成器场景变体）。
-- **不可砍底线**：W1 迁移测试 + CI 绿；W2 断言闸门（已达成）；W3 重铸；W4 全量回归窗口 ≥2 天。
+### 不可砍底线与停止线（来自 `docs/ROADMAP_REVIEW.md`）
+- **不可砍底线**：W1 迁移测试 + CI 绿；W2 断言闸门（已达成）；W3 重铸（已达成）；W4 全量回归窗口 ≥2 天。
 - **停止线**：W4 不加新功能；W4 D5 未过 e2e 全绿 + 门禁则延期发布，不降标准。
 
 ---
@@ -287,10 +291,10 @@ npm run e2e          # 前置：npm run build（脚本会自动拉起 vite previ
 **加一个埋点事件**
 1. 在触发点 `import { track, trackOnce } from '../game/telemetry'` 并调用（props 用原始类型，字符串 ≤80 字符）。
 2. 如需只记一次用 `trackOnce`。
-3. 补 `tests/telemetry.test.ts` 或 `scripts/e2e.mjs` 第 20 步断言（漏斗事件顺序数组 `required`）。
+3. 补 `tests/telemetry.test.ts` 或 `scripts/e2e.mjs` 第 27 步断言（漏斗事件顺序数组 `required`）。
 
 **加存档字段**
-- 带默认值的可选字段：改 `types.ts` + `createInitialState` + `cloneData` + `pickData` + `mergePersisted`（四处同步），无需升版本；必填/破坏性变更走 §3.1 的「升存档版本」流程（W3 升 v2 一次）。
+- 带默认值的可选字段：改 `types.ts` + `createInitialState` + `cloneData` + `pickData` + `mergePersisted`（四处同步），无需升版本；必填/破坏性变更走 §3.1 的「升存档版本」流程（v2 已在 W3 冻结）。
 
 **推送与 CI**
 ```bash
@@ -300,23 +304,25 @@ git add -A && git commit -m "..." && git push origin main
 - 常见无害警告：Windows 下 `LF will be replaced by CRLF`（仅提示）；开发控制台 `AudioContext was not allowed to start`（未交互前禁止自动播放，正常）。
 
 **新增/调整预算阈值**
-- 改 `budget.json`；阈值放宽需在提交说明写明理由（首屏 JS 余量只有 8.7 KB，优先拆懒加载而不是放宽）。`node scripts/check-budget.mjs --strict` 可本地预演严格模式。
+- 改 `budget.json`；阈值放宽需在提交说明写明理由（首屏 JS 余量只有 5.7 KB，优先拆懒加载而不是放宽）。`node scripts/check-budget.mjs --strict` 可本地预演严格模式。
 
 ---
 
 ## 6. 已知限制与风险（接手前请知悉）
 
 1. **仓库公开**：`.workbuddy-ai/`（会议过程 12 角色 × 3 轮记录、memory 日志）与 `docs/ROADMAP_REVIEW.md` 已公开；如不希望公开，需要从版本控制移除并改写历史（会变更 commit hash，需强制推送）。
-2. **体积预算已是 fail 模式**（W2 D5 起 `enforce: true`，CI 用 `budget:strict`）；首屏 JS 余量仅 8.2 KB（116.8/125）、`sprites.json` 余量 17.2 KB、woff2 余量 99.6 KB —— 加功能前先看预算，首屏新增逻辑优先放进懒加载 chunk。
+2. **体积预算已是 fail 模式**（W2 D5 起 `enforce: true`，CI 用 `budget:strict`）；首屏 JS 余量仅 5.7 KB（119.3/125）、`sprites.json` 余量 17.2 KB、woff2 余量 99.6 KB —— 加功能前先看预算，首屏新增逻辑优先放进懒加载 chunk。
 3. **埋点只落本地**，无上报端/看板；`d1_return` 口径受单机改时钟影响，不代表真实次日留存。
-4. **存档键名仍是 `starbond-save-v1`**（历史遗留），版本靠 `version` 字段；不要改键名。W2 新增字段（`stats.runeEquips`、`tutorialSkipped`、`tutorialDone`）尚未进迁移链，靠 `mergePersisted` 补齐，W3 升 v2 时统一纳入。
+4. **存档键名仍是 `starbond-save-v1`**（历史遗留），版本靠 `version` 字段；不要改键名。W2/W3 新字段已在 version 2 冻结并纳入 `MIGRATIONS[1]`；后续带默认值的可选字段仍走 `mergePersisted` 补齐。
 5. **zustand persist 未 rehydrate 前 `setState` 不覆盖存档**：影响测试写法（固定时钟）与首屏极早期写状态（当前代码无此问题，但新增启动期写入时注意）。
 6. **美术仍是 16~20px 程序生成占位像素画**；48×48 HD 仅 W4 前的试点（D1），未承诺替换全部 25 只。
 7. **无后端**：P2（账号/云存档/竞技场）本期不做，启动门槛见 `docs/ROADMAP_REVIEW.md` D8 四条；`SaveStorage.sync` 仅为签名。
 8. **E2E 只验证 Chromium**（CI 自带 Chromium；本地回退 Chrome/Edge），未覆盖 Safari/Firefox/微信内置浏览器；真机 PWA 安装验收排在 W4 D4am。
 9. **W2 真人试玩未执行**（W2 D5am 验收门唯一未自动化项）：需负责人安排 ≥3 名新玩家按「无提示 30 分钟内走完首抽 → 1-4 → 秘境 1 层 → 配装」试玩并记录卡点，结论补入 `docs/`。
 10. **数值断言闸门已生效**（`tests/balance.test.ts` n=100 固定种子）：改 `src/data/stages.ts`、`species.ts`、`units.ts` 或战斗公式后必须跑 `npm test` 重新校准；阈值改动需在提交说明写明理由。14 层平均 169.8 回合偏长（超时 10 次），仅满足「14≥13」，W3 若动 14 层需一并校准。
-11. **`src/App.tsx` 的 `tutorial_done` 与 `Onboarding.tsx` / `HomeScreen.tsx` 的 `onboarding_step` 是现有埋点**：W2 起首页引导卡点击「去完成」会上报 `onboarding_step { step: 'tutorial_1' … 'tutorial_6' }`，e2e 第 20 步的漏斗顺序断言依赖 `onboard → onboarding_step → tutorial_done → battle_start …` 的首次出现顺序，改引导流程时记得同步。
+11. **`src/App.tsx` 的 `tutorial_done` 与 `Onboarding.tsx` / `HomeScreen.tsx` 的 `onboarding_step` 是现有埋点**：W2 起首页引导卡点击「去完成」会上报 `onboarding_step { step: 'tutorial_1' … 'tutorial_6' }`，e2e 第 27 步的漏斗顺序断言依赖 `onboard → onboarding_step → tutorial_done → battle_start …` 的首次出现顺序，改引导流程时记得同步。
+12. **W3 数值断言同样是闸门**（`tests/w3.test.ts`，n=20 固定种子）：改 `src/data/towerFloors.ts`、`src/data/tower.ts`（周常 BOSS `hpScale: 4` 约 5.9 万生命、四档分数 6000 / 15000 / 30000 / 50000）、`species.ts` 或战斗公式后必须重跑 `npm test` 重新校准。
+13. **周常限时结算不触发 `battle_win`**：`BattleScreen` 计分结算走 `resolveWeeklyScore`，`resolveBattleRewards` 对 `weekly` 返回 `null`；新增埋点或统计时注意区分。
 
 ---
 
@@ -326,7 +332,7 @@ git add -A && git commit -m "..." && git push origin main
 - [ ] `npm run verify`（约 10 秒）→ 全绿；`npm run verify:all`（约 2 分钟）→ 全绿
 - [ ] 读 `README.md`（玩法 + 架构）、`docs/ROADMAP_REVIEW.md`（重点：D4/D5/D7、第五节排期、第六节决策门）、本文第 3、4 节
 - [ ] 打开 <https://github.com/hanguopeng/ml1214/actions> 确认最近一次 CI 为 success
-- [ ] 与负责人确认 W3 排期与人力，从 **W3-1 冻结 version 2** 开工，随后 **W3-2 符文定向重铸**（唯一必达）
+- [ ] 与负责人确认 W4「冻结」排期与人力（W4 只修不增；D3 美术正式 gate 需原型就绪）
 - [ ] 提醒负责人安排 W2 D5am 真人试玩（≥3 名新玩家）并回收记录
 - [ ] 每个 PR/提交保持 `npm run verify:all` 全绿；推送到 `main` 自动触发 CI
 
@@ -341,11 +347,12 @@ git add -A && git commit -m "..." && git push origin main
 | `docs/HANDOVER.md` | 本文：交接手册 |
 | `.workbuddy-ai/meeting/` | 评审会过程记录（`brief.md`、`round1/`、`round2_digest.md`、`round2/`、`round3_draft.md`、`round3/`） |
 | `.workbuddy-ai/memory/2026-12-17.md` | 当日工作日志（评审会结论摘要、W1 实施细节与踩坑） |
-| `.workbuddy-ai/memory/2026-12-18.md` | W2 实施记录（断言闸门、数值校准表与探针结论、引导链/首十连/可读性/seed、E2E 25 步、预算转 fail） |
+| `.workbuddy-ai/memory/2026-12-18.md` | W2 + W3 实施记录（W2：断言闸门、数值校准表与探针结论、引导链/首十连/可读性/seed、E2E 25 步、预算转 fail；W3：存档 v2、符文重铸/分解/锁定、星塔 30 层、周常计分、7 日签到、冷却数字、E2E 29 步、预算实测） |
 | `docs/ART_PROMPTS.md` | 美术生成提示词手册（背景与技能特效） |
 | `budget.json` / `scripts/check-budget.mjs` | 体积预算阈值与检查脚本（`enforce: true`） |
-| `scripts/e2e-common.mjs` / `e2e.mjs` / `e2e-offline.mjs` | E2E 公共工具 / 核心流程 25 步 / 离线验收 |
+| `scripts/e2e-common.mjs` / `e2e.mjs` / `e2e-offline.mjs` | E2E 公共工具 / 核心流程 29 步 / 离线验收 |
 | `.github/workflows/ci.yml` | CI 工作流 |
 | `src/game/save/*`、`src/game/telemetry.ts`、`src/game/clock.ts`、`src/components/ErrorBoundary.tsx` | W1 新增核心模块 |
 | `tests/migration.test.ts`、`tests/telemetry.test.ts`、`tests/fakeStorage.ts` | W1 新增测试与测试替身 |
 | `tests/balance.test.ts`、`tests/tutorial.test.ts`、`tests/readability.test.ts`、`src/styles/tutorial.css` | W2 断言闸门 / 引导链测试 / 可读性测试 / 引导样式 |
+| `tests/w3.test.ts`、`src/styles/w3.css`、`src/data/checkin.ts`、`src/data/tower.ts`、`src/data/towerFloors.ts`、`src/game/battle/defs.ts`、`src/modals/CheckinModal.tsx` | W3 测试（31 项）/ W3 样式 / 7 日签到数据 / 爬塔奖励与周常档位 / 星塔 30 层波次（懒加载） / 战斗定义注册表 / 签到弹窗 |

@@ -1,11 +1,21 @@
 import { useMemo, useState } from 'react';
 import { Btn, Icon, Modal, Sprite, Stars, Tag } from '../components/ui';
-import { useGame, teamPower, isStageUnlocked, isFloorUnlocked } from '../game/store';
+import {
+  useGame,
+  teamPower,
+  isStageUnlocked,
+  isFloorUnlocked,
+  isTowerFloorUnlocked,
+  isWeeklyUnlocked,
+  weeklyView,
+} from '../game/store';
 import { useUi } from '../game/uiStore';
 import { CHAPTERS, STAGES, DUNGEON_FLOORS, DUNGEON_MAP, STAGE_MAP } from '../data/stages';
+import { TOWER_FLOORS } from '../data/towerFloors';
+import type { WeeklyTierDef } from '../data/tower';
 import { getSpecies } from '../data/species';
 import { RUNE_SETS } from '../data/runes';
-import { formatNum, POTION_META } from '../game/constants';
+import { TOWER_MAX_FLOOR, WEEKLY_MAX_TURNS, formatNum, POTION_META } from '../game/constants';
 import type { BattleMode, EnemySpec } from '../game/types';
 import { playSfx } from '../audio/sfx';
 
@@ -39,6 +49,7 @@ function FirstClear({ bundle }: { bundle: Partial<import('../game/types').Reward
   if (bundle.potionSmall) parts.push(`${POTION_META.small.name} ${bundle.potionSmall}`);
   if (bundle.potionMedium) parts.push(`${POTION_META.medium.name} ${bundle.potionMedium}`);
   if (bundle.potionLarge) parts.push(`${POTION_META.large.name} ${bundle.potionLarge}`);
+  if (bundle.runeDust) parts.push(`符文粉尘 ${bundle.runeDust}`);
   if (parts.length === 0) return null;
   return (
     <div className="row gap4 wrap">
@@ -50,6 +61,16 @@ function FirstClear({ bundle }: { bundle: Partial<import('../game/types').Reward
   );
 }
 
+function weeklyRewardText(r: WeeklyTierDef['reward']): string {
+  const parts: string[] = [];
+  if (r.gold) parts.push(`金币 ${formatNum(r.gold)}`);
+  if (r.runeDust) parts.push(`符文粉尘 ${r.runeDust}`);
+  if (r.potionSmall) parts.push(`${POTION_META.small.name}×${r.potionSmall}`);
+  if (r.potionMedium) parts.push(`${POTION_META.medium.name}×${r.potionMedium}`);
+  if (r.potionLarge) parts.push(`${POTION_META.large.name}×${r.potionLarge}`);
+  return parts.join(' · ');
+}
+
 export function AdventureScreen() {
   const adventureTab = useUi((s) => s.adventureTab);
   const setAdventureTab = useUi((s) => s.setAdventureTab);
@@ -59,6 +80,8 @@ export function AdventureScreen() {
   const selectStage = useUi((s) => s.selectStage);
   const selectedFloor = useUi((s) => s.selectedFloor);
   const selectFloor = useUi((s) => s.selectFloor);
+  const selectedTowerFloor = useUi((s) => s.selectedTowerFloor);
+  const selectTowerFloor = useUi((s) => s.selectTowerFloor);
   const startBattle = useUi((s) => s.startBattle);
   const setSweepModal = useUi((s) => s.setSweepModal);
   const toast = useUi((s) => s.toast);
@@ -66,6 +89,8 @@ export function AdventureScreen() {
   const clearedStages = useGame((s) => s.clearedStages);
   const stageStars = useGame((s) => s.stageStars);
   const clearedFloors = useGame((s) => s.clearedDungeonFloors);
+  const tower = useGame((s) => s.tower);
+  const weeklyState = useGame((s) => s.weekly);
   const monsters = useGame((s) => s.monsters);
   const team = useGame((s) => s.team);
   const runes = useGame((s) => s.runes);
@@ -98,6 +123,13 @@ export function AdventureScreen() {
   const floorCleared = clearedFloors.includes(floor.floor);
   const dungeonUnlocked = clearedStages.includes('1-4');
 
+  const towerFloorDef = TOWER_FLOORS.find((f) => f.floor === selectedTowerFloor) ?? TOWER_FLOORS[0];
+  const towerFloorUnlocked = isTowerFloorUnlocked({ tower }, towerFloorDef.floor);
+  const towerFloorCleared = tower.bestFloor >= towerFloorDef.floor;
+  const towerFloorClaimed = tower.weekCleared >= towerFloorDef.floor;
+  const weeklyUnlocked = isWeeklyUnlocked({ tower });
+  const weekly = useMemo(() => weeklyView({ weekly: weeklyState }), [weeklyState]);
+
   const launchBattle = (mode: BattleMode, id: string, cost: number) => {
     if (team.length === 0) {
       toast('请先在「灵兽」中编队上阵', 'error');
@@ -107,6 +139,17 @@ export function AdventureScreen() {
     const ok = useGame.getState().spendStamina(cost);
     if (!ok) {
       toast('体力不足，可等待恢复或前往商店购买', 'error');
+      playSfx('error');
+      return;
+    }
+    playSfx('confirm');
+    startBattle({ mode, id });
+  };
+
+  /** 星塔 / 周常不消耗体力，直接开战 */
+  const launchFreeBattle = (mode: 'tower' | 'weekly', id: string) => {
+    if (team.length === 0) {
+      toast('请先在「灵兽」中编队上阵', 'error');
       playSfx('error');
       return;
     }
@@ -169,6 +212,14 @@ export function AdventureScreen() {
           onClick={() => { playSfx('click'); setAdventureTab('dungeon'); }}
         >
           符文秘境 {dungeonUnlocked ? '' : '🔒'}
+        </button>
+        <button
+          type="button"
+          className={adventureTab === 'tower' ? 'active' : ''}
+          data-testid="adv-tab-tower"
+          onClick={() => { playSfx('click'); setAdventureTab('tower'); }}
+        >
+          星塔 {tower.bestFloor > 0 ? `${tower.bestFloor}F` : ''}
         </button>
       </div>
 
@@ -458,6 +509,181 @@ export function AdventureScreen() {
               </div>
             </>
           )}
+        </>
+      )}
+
+      {adventureTab === 'tower' && (
+        <>
+          <div className="chapter-banner tower mb8">
+            <div className="cb-name">星塔 · 30 层试炼</div>
+            <div className="cb-sub">不耗体力 · 每周一重置</div>
+            <div className="cb-desc">
+              逐层挑战 30 层星塔，每层每周首通发放金币、灵露与符文粉尘；历史最高层决定解锁进度。通关第 30 层解锁塔顶周常计分关。
+            </div>
+            <div className="cb-art">
+              <Sprite speciesId="moyao" scale={4} />
+            </div>
+          </div>
+
+          <div className="row between fs11 mb6">
+            <span className="t-muted">
+              历史最高 <span className="t-gold bold">{tower.bestFloor}</span> / {TOWER_MAX_FLOOR} 层
+            </span>
+            <span className="t-dim">本周已领 {Math.min(tower.weekCleared, TOWER_MAX_FLOOR)} 层</span>
+          </div>
+
+          <div className="floor-grid mb8">
+            {TOWER_FLOORS.map((f) => {
+              const unlocked = isTowerFloorUnlocked({ tower }, f.floor);
+              const cleared = tower.bestFloor >= f.floor;
+              const claimed = tower.weekCleared >= f.floor;
+              return (
+                <div
+                  key={f.floor}
+                  className={`floor-cell tower-cell ${selectedTowerFloor === f.floor ? 'selected' : ''} ${unlocked ? '' : 'locked'} ${cleared ? 'cleared' : ''} ${claimed ? 'week-claimed' : ''}`}
+                  data-testid={`tower-floor-${f.floor}`}
+                  onClick={() => {
+                    if (!unlocked) {
+                      toast(`通关星塔第 ${f.floor - 1} 层后解锁`, 'error');
+                      playSfx('error');
+                      return;
+                    }
+                    playSfx('click');
+                    selectTowerFloor(f.floor);
+                  }}
+                >
+                  <span className="tc-num">{unlocked ? `${f.floor}F` : <Icon name="lock" size={16} />}</span>
+                  {f.boss && <span className="tc-boss">BOSS</span>}
+                  {claimed && <span className="tc-claim">已领</span>}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="detail-panel" style={{ marginTop: 0 }}>
+            <div className="row between mb6">
+              <div className="fs16 t-gold bold">
+                {towerFloorDef.floor}F · {towerFloorDef.name}
+              </div>
+              <div className="row gap4">
+                {towerFloorCleared && <Tag color="green">已通关</Tag>}
+                {towerFloorClaimed ? (
+                  <Tag color="gold">本周已领</Tag>
+                ) : towerFloorUnlocked ? (
+                  <Tag color="dark">本周可领</Tag>
+                ) : (
+                  <Tag color="dark">未解锁</Tag>
+                )}
+              </div>
+            </div>
+            <div className="fs11 t-muted mb6" style={{ lineHeight: 1.45 }}>{towerFloorDef.desc}</div>
+
+            <div className="mb6">
+              <div className="fs11 t-muted mb4">敌方阵容</div>
+              <EnemyPreview waves={towerFloorDef.waves} />
+            </div>
+
+            <div className="fs11 t-muted mb4">通关奖励（每周每层一次）</div>
+            <div className="row wrap gap4 mb8">
+              <Tag color="gold">金币 {formatNum(towerFloorDef.reward.gold)}</Tag>
+              <Tag color="purple">符文粉尘 {towerFloorDef.reward.runeDust}</Tag>
+              <Tag color="dark">{POTION_META.small.name}×{towerFloorDef.reward.potionSmall}</Tag>
+              {towerFloorDef.reward.potionMedium > 0 && (
+                <Tag color="dark">{POTION_META.medium.name}×{towerFloorDef.reward.potionMedium}</Tag>
+              )}
+              {towerFloorDef.reward.potionLarge > 0 && (
+                <Tag color="dark">{POTION_META.large.name}×{towerFloorDef.reward.potionLarge}</Tag>
+              )}
+              <Tag color="dark">灵兽经验 +{towerFloorDef.reward.unitExp}</Tag>
+              <Tag color="dark">星契师经验 +{towerFloorDef.reward.playerExp}</Tag>
+            </div>
+
+            <div className="row between fs11 mb8">
+              <span className="t-muted">我方战力 <span className="t-gold bold">{formatNum(power)}</span></span>
+              <span className="t-dim">不消耗体力 · 无扫荡</span>
+            </div>
+            <Btn
+              grow
+              sfx="confirm"
+              disabled={!towerFloorUnlocked || team.length === 0}
+              testId="tower-start"
+              onClick={() => launchFreeBattle('tower', String(towerFloorDef.floor))}
+            >
+              <Icon name="sword" size={16} /> 挑战 {towerFloorDef.floor}F（不耗体力）
+            </Btn>
+            {!towerFloorUnlocked && (
+              <div className="fs10 t-dim mt6">通关星塔第 {towerFloorDef.floor - 1} 层后解锁本层</div>
+            )}
+          </div>
+
+          {/* 塔顶周常计分关 */}
+          <div className="weekly-panel mt10" data-testid="weekly-entry">
+            <div className="row between mb6">
+              <div className="row gap6">
+                <Icon name="crown" size={18} />
+                <span className="fs14 t-gold bold">塔顶周常 · 星渊魔童</span>
+              </div>
+              {weeklyUnlocked ? <Tag color="green">已解锁</Tag> : <Tag color="dark">未解锁</Tag>}
+            </div>
+            {!weeklyUnlocked ? (
+              <>
+                <div className="fs11 t-muted mb6" style={{ lineHeight: 1.55 }}>
+                  通关星塔第 {TOWER_MAX_FLOOR} 层后解锁塔顶周常计分关。当前历史最高{' '}
+                  <span className="t-gold">{tower.bestFloor}</span> / {TOWER_MAX_FLOOR} 层。
+                </div>
+                <Btn
+                  size="sm"
+                  variant="ghost"
+                  sfx={null}
+                  testId="weekly-locate"
+                  onClick={() => {
+                    const target = Math.min(TOWER_MAX_FLOOR, tower.bestFloor + 1);
+                    playSfx('click');
+                    selectTowerFloor(target);
+                    toast(`已定位到星塔 ${target} 层`, 'info');
+                  }}
+                >
+                  <Icon name="sword" size={14} /> 定位到第 {Math.min(TOWER_MAX_FLOOR, tower.bestFloor + 1)} 层
+                </Btn>
+              </>
+            ) : (
+              <>
+                <div className="fs11 t-muted mb6" style={{ lineHeight: 1.55 }}>
+                  8 回合（{WEEKLY_MAX_TURNS} 次行动）限时挑战高血量 BOSS「星渊魔童」，不要求击杀，按对 BOSS 造成的总伤害计分；
+                  本周最高分达到档位即自动发奖，每周一 0 点重置。
+                </div>
+                <div className="row between fs11 mb6">
+                  <span className="t-muted">本周最高分</span>
+                  <span className="t-gold bold" data-testid="weekly-best">{formatNum(weekly.bestScore)}</span>
+                </div>
+                <div className="col gap4 mb8" data-testid="weekly-tiers">
+                  {weekly.tiers.map((t, i) => (
+                    <div
+                      key={t.def.score}
+                      className={`weekly-tier ${t.claimed ? 'claimed' : t.reached ? 'reached' : ''}`}
+                      data-testid={`weekly-tier-${i}`}
+                    >
+                      <div className="wt-head">
+                        <span className="wt-label">{t.def.label}</span>
+                        <span className="wt-score">{formatNum(t.def.score)} 分</span>
+                        <span className="wt-state">{t.claimed ? '已领取' : t.reached ? '已达标' : '未达标'}</span>
+                      </div>
+                      <div className="wt-reward">{weeklyRewardText(t.def.reward)}</div>
+                    </div>
+                  ))}
+                </div>
+                <Btn
+                  grow
+                  sfx="confirm"
+                  testId="weekly-start"
+                  disabled={team.length === 0}
+                  onClick={() => launchFreeBattle('weekly', 'weekly')}
+                >
+                  <Icon name="sword" size={16} /> 挑战周常计分关（不耗体力）
+                </Btn>
+              </>
+            )}
+          </div>
         </>
       )}
 

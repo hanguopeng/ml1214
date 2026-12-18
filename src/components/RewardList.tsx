@@ -11,10 +11,11 @@ interface RewardListProps {
 }
 
 export function RewardList({ summary, hideRunes }: RewardListProps) {
-  const items: { icon: 'gold' | 'gem' | 'scroll' | 'potion' | 'paw' | 'up' | 'star'; label: string; value: string; color?: string }[] = [];
+  const items: { icon: 'gold' | 'gem' | 'scroll' | 'potion' | 'paw' | 'up' | 'star' | 'rune'; label: string; value: string; color?: string }[] = [];
   if (summary.gold > 0) items.push({ icon: 'gold', label: '金币', value: `+${formatNum(summary.gold)}` });
   if (summary.gems > 0) items.push({ icon: 'gem', label: '钻石', value: `+${summary.gems}` });
   if (summary.scrolls > 0) items.push({ icon: 'scroll', label: '召唤卷', value: `+${summary.scrolls}` });
+  if (summary.runeDust > 0) items.push({ icon: 'rune', label: '符文粉尘', value: `+${summary.runeDust}` });
   if (summary.potionSmall > 0) items.push({ icon: 'potion', label: POTION_META.small.name, value: `+${summary.potionSmall}` });
   if (summary.potionMedium > 0) items.push({ icon: 'potion', label: POTION_META.medium.name, value: `+${summary.potionMedium}` });
   if (summary.potionLarge > 0) items.push({ icon: 'potion', label: POTION_META.large.name, value: `+${summary.potionLarge}` });
@@ -117,6 +118,7 @@ export function RewardLine({ summary }: { summary: RewardSummary }) {
   if (summary.gold > 0) chips.push({ label: `金币 +${formatNum(summary.gold)}`, color: '#ffcf5c' });
   if (summary.gems > 0) chips.push({ label: `钻石 +${summary.gems}`, color: '#ff7aa8' });
   if (summary.scrolls > 0) chips.push({ label: `召唤卷 +${summary.scrolls}`, color: '#ffe08a' });
+  if (summary.runeDust > 0) chips.push({ label: `符文粉尘 +${summary.runeDust}`, color: '#b79bff' });
   return (
     <div className="row wrap gap4">
       {chips.map((c) => (

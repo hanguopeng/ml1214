@@ -19,6 +19,68 @@ import { clamp, pickOne, randInt, round1, type Rng, uid } from './rng';
 
 export const MAX_RUNE_LEVEL = 15;
 
+/** 单枚符文最多定向重铸次数 */
+export const MAX_REFORGE_COUNT = 5;
+/** 第 1~5 次重铸的费用倍率 */
+export const REFORGE_MULTIPLIERS = [1.0, 1.25, 1.5, 1.75, 2.0] as const;
+/** 分解各星级符文产出的符文粉尘 */
+export const RUNE_DUST_BY_GRADE: Record<number, number> = { 1: 1, 2: 2, 3: 5, 4: 12, 5: 30, 6: 70 };
+
+export function runeReforgeCount(rune: Pick<Rune, 'reforgeCount'>): number {
+  return Math.max(0, Math.min(MAX_REFORGE_COUNT, rune.reforgeCount ?? 0));
+}
+
+export function runeIsLocked(rune: Pick<Rune, 'locked'>): boolean {
+  return rune.locked === true;
+}
+
+/** 分解该符文可获得的符文粉尘 */
+export function runeDismantleDust(rune: Pick<Rune, 'grade'>): number {
+  return RUNE_DUST_BY_GRADE[rune.grade] ?? 0;
+}
+
+/** 下一次定向重铸的消耗：金币 2000×grade×倍率，粉尘 10×grade×倍率；已满 5 次返回 null */
+export function reforgeCost(rune: Pick<Rune, 'grade' | 'reforgeCount'>): { gold: number; dust: number; multiplier: number } | null {
+  const n = runeReforgeCount(rune);
+  if (n >= MAX_REFORGE_COUNT) return null;
+  const multiplier = REFORGE_MULTIPLIERS[n];
+  return {
+    gold: Math.round(2000 * rune.grade * multiplier),
+    dust: Math.round(10 * rune.grade * multiplier),
+    multiplier,
+  };
+}
+
+export interface ReforgeResult {
+  rune: Rune;
+  subIndex: number;
+  before: RuneSubStat;
+  after: RuneSubStat;
+  cost: { gold: number; dust: number; multiplier: number };
+}
+
+/**
+ * 定向重铸：只重掷指定下标的副属性（词条从同池随机，必与主属性及其它副属性不同），
+ * 其余副属性与主属性、强化等级保持不变；reforgeCount + 1。
+ */
+export function reforgeRuneSub(rune: Rune, subIndex: number, rng: Rng): ReforgeResult | null {
+  const cost = reforgeCost(rune);
+  if (!cost) return null;
+  if (subIndex < 0 || subIndex >= rune.subs.length) return null;
+  const before = rune.subs[subIndex];
+  const used = new Set<RuneStat>([rune.main.stat, ...rune.subs.filter((_, i) => i !== subIndex).map((s) => s.stat)]);
+  const pool = RUNE_STAT_ORDER.filter((s) => !used.has(s));
+  const stat = pool.length > 0 ? pickOne(rng, pool) : before.stat;
+  const value = rollSubValue(stat, rune.grade, rng);
+  const next: Rune = {
+    ...rune,
+    main: { ...rune.main },
+    subs: rune.subs.map((s, i) => (i === subIndex ? { stat, value } : { ...s })),
+    reforgeCount: runeReforgeCount(rune) + 1,
+  };
+  return { rune: next, subIndex, before: { ...before }, after: { stat, value }, cost };
+}
+
 export function isPercentStat(stat: RuneStat): boolean {
   return PERCENT_STATS.includes(stat);
 }

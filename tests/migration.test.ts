@@ -42,7 +42,18 @@ describe('存档迁移链 migrate()', () => {
     if (res.status !== 'ok') return;
     expect(res.from).toBe(0);
     expect(res.to).toBe(CURRENT_SAVE_VERSION);
-    expect(res.state).toEqual({ onboarded: true, player: { name: 'A' } });
+    expect(res.migrated).toBe(true);
+    expect(res.state).toMatchObject({
+      onboarded: true,
+      player: { name: 'A' },
+      version: CURRENT_SAVE_VERSION,
+      resources: { runeDust: 0 },
+      stats: { runeEquips: 0 },
+      tutorialDone: false,
+      tower: { bestFloor: 0, weekKey: '', weekCleared: 0 },
+      checkin: { lastDate: '', totalDays: 0, claimed: [] },
+      weekly: { weekKey: '', bestScore: 0, claimedTiers: [] },
+    });
   });
 
   it('当前版本直接通过且不标记迁移', () => {
@@ -63,11 +74,19 @@ describe('存档迁移链 migrate()', () => {
     if (fromZero.status === 'ok') {
       expect(fromZero.migrated).toBe(true);
       expect(fromZero.state.upgraded).toBe(true);
+      expect(fromZero.state.version).toBe(CURRENT_SAVE_VERSION);
     }
     expect(calls).toEqual(['m0']);
-    const fromOne = migrate({ a: 1 }, CURRENT_SAVE_VERSION);
+    const fromOne = migrate({ a: 1 }, 1);
     expect(fromOne.status).toBe('ok');
-    if (fromOne.status === 'ok') expect(fromOne.state.upgraded).toBeUndefined();
+    if (fromOne.status === 'ok') {
+      expect(fromOne.state.upgraded).toBeUndefined();
+      expect(fromOne.state.version).toBe(CURRENT_SAVE_VERSION);
+    }
+    expect(calls).toEqual(['m0']);
+    const fromCurrent = migrate({ a: 1 }, CURRENT_SAVE_VERSION);
+    expect(fromCurrent.status).toBe('ok');
+    if (fromCurrent.status === 'ok') expect(fromCurrent.state.upgraded).toBeUndefined();
     expect(calls).toEqual(['m0']);
   });
 
@@ -93,7 +112,12 @@ describe('存档迁移链 migrate()', () => {
   });
 
   it('migrateForPersist 失败返回 undefined（交给 merge 回退初始档）', () => {
-    expect(migrateForPersist({ a: 1 }, 1)).toEqual({ a: 1 });
+    expect(migrateForPersist({ a: 1 }, CURRENT_SAVE_VERSION)).toEqual({ a: 1 });
+    expect(migrateForPersist({ a: 1 }, 1)).toMatchObject({
+      a: 1,
+      version: CURRENT_SAVE_VERSION,
+      resources: { runeDust: 0 },
+    });
     expect(migrateForPersist(null, 1)).toBeUndefined();
     expect(migrateForPersist({ a: 1 }, CURRENT_SAVE_VERSION + 1)).toBeUndefined();
   });
@@ -103,6 +127,159 @@ describe('存档迁移链 migrate()', () => {
     const res = migrate(JSON.parse(JSON.stringify(state)), CURRENT_SAVE_VERSION);
     expect(res.status).toBe('ok');
     if (res.status === 'ok') expect(JSON.parse(JSON.stringify(res.state))).toEqual(state);
+  });
+});
+
+describe('v1 → v2 迁移（W3 冻结 version 2）', () => {
+  const V1_SAVE = {
+    version: 1,
+    onboarded: true,
+    player: { name: '老玩家', level: 5, exp: 12 },
+    resources: { stamina: 40, gems: 100, scrolls: 2, gold: 500 },
+    items: { potionSmall: 1, potionMedium: 0, potionLarge: 0 },
+    monsters: [{ id: 'm1', speciesId: 'chiyan', star: 4, level: 10, exp: 0, runes: {}, locked: false, createdAt: 0 }],
+    team: ['m1'],
+    runes: [
+      {
+        id: 'r1',
+        setId: 'fatal',
+        slot: 1,
+        grade: 3,
+        level: 2,
+        main: { stat: 'atkFlat', base: 28, value: 32 },
+        subs: [{ stat: 'critRate', value: 4 }],
+        equippedBy: 'm1',
+      },
+    ],
+    clearedStages: ['1-1'],
+    stats: {
+      totalSummons: 3,
+      tenPulls: 0,
+      stageClears: { '1-1': 1 },
+      dungeonClears: {},
+      runeUpgrades: 1,
+      starUps: 0,
+      maxStar: 4,
+      battlesWon: 1,
+    },
+  };
+
+  it('v1 存档补齐 W2 与 W3 字段，原有数据不丢', () => {
+    const res = migrate(JSON.parse(JSON.stringify(V1_SAVE)), 1);
+    expect(res.status).toBe('ok');
+    if (res.status !== 'ok') return;
+    expect(res.migrated).toBe(true);
+    expect(res.state.version).toBe(2);
+    const s = res.state as Record<string, any>;
+    // 原有字段原样保留
+    expect(s.player).toEqual(V1_SAVE.player);
+    expect(s.resources.gold).toBe(500);
+    expect(s.runes[0].id).toBe('r1');
+    expect(s.runes[0].main).toEqual({ stat: 'atkFlat', base: 28, value: 32 });
+    expect(s.runes[0].subs).toEqual([{ stat: 'critRate', value: 4 }]);
+    // W2 字段补齐
+    expect(s.stats.runeEquips).toBe(0);
+    expect(s.tutorialDone).toBe(false);
+    // 有通关记录的老档默认跳过新手引导
+    expect(s.tutorialSkipped).toBe(true);
+    // W3 字段补齐
+    expect(s.resources.runeDust).toBe(0);
+    expect(s.runes[0].reforgeCount).toBe(0);
+    expect(s.runes[0].locked).toBe(false);
+    expect(s.tower).toEqual({ bestFloor: 0, weekKey: '', weekCleared: 0 });
+    expect(s.checkin).toEqual({ lastDate: '', totalDays: 0, claimed: [] });
+    expect(s.weekly).toEqual({ weekKey: '', bestScore: 0, claimedTiers: [] });
+  });
+
+  it('无进度的旧档 tutorialSkipped 为 false；已存在的 W3 字段值不被覆盖', () => {
+    const res = migrate(
+      {
+        version: 1,
+        onboarded: false,
+        resources: { gold: 10, runeDust: 55 },
+        stats: { battlesWon: 0, runeEquips: 7 },
+        runes: [{ id: 'r1', grade: 4, reforgeCount: 2, locked: true }],
+        tower: { bestFloor: 12, weekKey: '2026-12-14', weekCleared: 3 },
+        checkin: { lastDate: '2026-12-15', totalDays: 3, claimed: [1, 2, 3] },
+        weekly: { weekKey: '2026-12-14', bestScore: 21000, claimedTiers: [0, 1] },
+      },
+      1
+    );
+    expect(res.status).toBe('ok');
+    if (res.status !== 'ok') return;
+    const s = res.state as Record<string, any>;
+    expect(s.tutorialSkipped).toBe(false);
+    expect(s.tutorialDone).toBe(false);
+    expect(s.resources.runeDust).toBe(55);
+    expect(s.stats.runeEquips).toBe(7);
+    expect(s.runes[0].reforgeCount).toBe(2);
+    expect(s.runes[0].locked).toBe(true);
+    expect(s.tower).toEqual({ bestFloor: 12, weekKey: '2026-12-14', weekCleared: 3 });
+    expect(s.checkin).toEqual({ lastDate: '2026-12-15', totalDays: 3, claimed: [1, 2, 3] });
+    expect(s.weekly).toEqual({ weekKey: '2026-12-14', bestScore: 21000, claimedTiers: [0, 1] });
+  });
+
+  it('链式等价：v0 与 v1 旧档走完整链后结果一致', () => {
+    const fromZero = migrate(JSON.parse(JSON.stringify(V1_SAVE)), 0);
+    const fromOne = migrate(JSON.parse(JSON.stringify(V1_SAVE)), 1);
+    expect(fromZero.status).toBe('ok');
+    expect(fromOne.status).toBe('ok');
+    if (fromZero.status === 'ok' && fromOne.status === 'ok') {
+      expect(fromZero.state).toEqual(fromOne.state);
+    }
+  });
+
+  it('迁移结果往返幂等：已是 v2 的存档再过一次 migrate 不变', () => {
+    const first = migrate(JSON.parse(JSON.stringify(V1_SAVE)), 1);
+    expect(first.status).toBe('ok');
+    if (first.status !== 'ok') return;
+    const again = migrate(JSON.parse(JSON.stringify(first.state)), 2);
+    expect(again.status).toBe('ok');
+    if (again.status === 'ok') expect(again.state).toEqual(first.state);
+  });
+
+  it('mergePersisted：旧档缺 W3 字段补默认值（粉尘 0 而非初始 30），跨周状态重置', async () => {
+    const { mergePersisted, createInitialState } = await import('../src/game/store');
+    const { setClock, resetClock } = await import('../src/game/clock');
+    const { weekKeyStr } = await import('../src/game/constants');
+    const NOW = new Date('2026-12-16T10:00:00').getTime();
+    setClock(() => NOW);
+    try {
+      const base = createInitialState(NOW);
+      expect(base.version).toBe(CURRENT_SAVE_VERSION);
+      expect(base.resources.runeDust).toBe(30);
+      const merged = mergePersisted(
+        {
+          onboarded: true,
+          resources: { stamina: 10, gems: 0, scrolls: 0, gold: 0 },
+          runes: [
+            {
+              id: 'r1',
+              setId: 'fatal',
+              slot: 1,
+              grade: 3,
+              level: 0,
+              main: { stat: 'atkFlat', base: 28, value: 28 },
+              subs: [],
+              equippedBy: null,
+            },
+          ],
+          tower: { bestFloor: 8, weekKey: '2020-01-06', weekCleared: 8 },
+          weekly: { weekKey: '2020-01-06', bestScore: 12345, claimedTiers: [0, 1] },
+        },
+        base
+      );
+      expect(merged.resources.runeDust).toBe(0);
+      expect(merged.resources.gold).toBe(0);
+      expect(merged.runes[0].reforgeCount).toBe(0);
+      expect(merged.runes[0].locked).toBe(false);
+      expect(merged.tower).toEqual({ bestFloor: 8, weekKey: weekKeyStr(NOW), weekCleared: 0 });
+      expect(merged.weekly).toEqual({ weekKey: weekKeyStr(NOW), bestScore: 0, claimedTiers: [] });
+      expect(merged.checkin).toEqual({ lastDate: '', totalDays: 0, claimed: [] });
+      expect(merged.stats.towerClears).toEqual({});
+    } finally {
+      resetClock();
+    }
   });
 });
 

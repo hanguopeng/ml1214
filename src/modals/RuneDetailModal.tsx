@@ -7,7 +7,7 @@ import { useUi } from '../game/uiStore';
 import { getSpecies } from '../data/species';
 import { RUNE_SETS, RUNE_STAT_LABEL, PERCENT_STATS, SLOT_NAMES } from '../data/runes';
 import { formatNum } from '../game/constants';
-import { MAX_RUNE_LEVEL, aggregateRunes, runeSellValue, upgradeCost } from '../game/runes';
+import { MAX_RUNE_LEVEL, MAX_REFORGE_COUNT, aggregateRunes, reforgeCost, runeDismantleDust, runeIsLocked, runeReforgeCount, runeSellValue, upgradeCost } from '../game/runes';
 import { runesOfMonster } from '../game/stats';
 import type { RuneStat } from '../game/types';
 import { playSfx } from '../audio/sfx';
@@ -26,8 +26,10 @@ export function RuneDetailModal() {
   const runes = useGame((s) => s.runes);
   const monsters = useGame((s) => s.monsters);
   const gold = useGame((s) => s.resources.gold);
+  const dust = useGame((s) => s.resources.runeDust);
 
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [reforgeIdx, setReforgeIdx] = useState<number | null>(null);
 
   const rune = runes.find((r) => r.id === id);
   const owner = rune?.equippedBy ? monsters.find((m) => m.id === rune.equippedBy) : undefined;
@@ -52,6 +54,70 @@ export function RuneDetailModal() {
   let maxCost = 0;
   for (let lv = rune.level; lv < MAX_RUNE_LEVEL; lv++) maxCost += upgradeCost({ grade: rune.grade, level: lv });
   const sellValue = runeSellValue(rune);
+  const locked = runeIsLocked(rune);
+  const reforgeCount = runeReforgeCount(rune);
+  const reforgeMaxed = reforgeCount >= MAX_REFORGE_COUNT;
+  const rCost = reforgeCost(rune);
+  const dustGain = runeDismantleDust(rune);
+  const pickedIdx = reforgeIdx != null && reforgeIdx < rune.subs.length ? reforgeIdx : null;
+  const pickedSub = pickedIdx != null ? rune.subs[pickedIdx] : undefined;
+  const canReforge =
+    pickedIdx != null && !!rCost && gold >= rCost.gold && dust >= rCost.dust;
+
+  const doReforge = () => {
+    if (pickedIdx == null) {
+      playSfx('error');
+      toast('请先选择要重铸的副属性', 'error');
+      return;
+    }
+    const out = useGame.getState().reforgeRune(rune.id, pickedIdx);
+    if (!out) {
+      playSfx('error');
+      toast(reforgeMaxed ? '已重铸 5 次，达到上限' : '金币或符文粉尘不足，无法重铸', 'error');
+      return;
+    }
+    playSfx('upgrade');
+    toast(
+      `重铸成功：${RUNE_STAT_LABEL[out.before.stat]} ${statValueText(out.before.stat, out.before.value)} → ${RUNE_STAT_LABEL[out.after.stat]} ${statValueText(out.after.stat, out.after.value)}`,
+      'reward'
+    );
+  };
+
+  const doToggleLock = () => {
+    const next = useGame.getState().toggleRuneLock(rune.id);
+    playSfx(next ? 'confirm' : 'cancel');
+    toast(next ? '已锁定符文：出售 / 分解 / 批量整理将跳过' : '已解除锁定', 'info');
+  };
+
+  const doDismantle = () => {
+    if (rune.equippedBy) {
+      playSfx('error');
+      toast('已装备的符文无法分解，请先卸下', 'error');
+      return;
+    }
+    if (locked) {
+      playSfx('error');
+      toast('符文已锁定，请先解锁后再分解', 'error');
+      return;
+    }
+    openConfirm({
+      title: '分解符文',
+      message: `确定分解这枚 ${set.name}·${SLOT_NAMES[rune.slot]}（${rune.grade}★ +${rune.level}）吗？\n将获得 符文粉尘 +${dustGain}，操作不可撤销。`,
+      confirmLabel: '分解',
+      danger: true,
+      onConfirm: () => {
+        const res = useGame.getState().dismantleRune(rune.id);
+        if (res) {
+          playSfx('coin');
+          toast(`分解成功，获得符文粉尘 +${res.dust}`, 'reward');
+          close();
+        } else {
+          playSfx('error');
+          toast('已装备或已锁定的符文无法分解', 'error');
+        }
+      },
+    });
+  };
 
   const doUpgrade = (mode: 'one' | 'max') => {
     const out = useGame.getState().upgradeRune(rune.id, mode);
@@ -101,7 +167,7 @@ export function RuneDetailModal() {
           close();
         } else {
           playSfx('error');
-          toast('已装备的符文无法出售，请先卸下', 'error');
+          toast('已装备或已锁定的符文无法出售', 'error');
         }
       },
     });
@@ -119,8 +185,8 @@ export function RuneDetailModal() {
               <Icon name="down" size={14} /> 卸下
             </Btn>
           ) : (
-            <Btn variant="red" grow size="sm" sfx="click" testId="rune-sell" onClick={doSell}>
-              <Icon name="trash" size={14} /> 出售 +{formatNum(sellValue)}
+            <Btn variant="red" grow size="sm" sfx="click" testId="rune-sell" disabled={locked} onClick={doSell}>
+              <Icon name={locked ? 'lock' : 'trash'} size={14} /> {locked ? '已锁定' : `出售 +${formatNum(sellValue)}`}
             </Btn>
           )}
           <Btn variant="blue" grow size="sm" sfx="click" testId="rune-equip-toggle" onClick={() => setPickerOpen((v) => !v)}>
@@ -146,6 +212,7 @@ export function RuneDetailModal() {
             <Stars count={rune.grade} max={rune.grade} size="md" />
             <span className="fs11 t-muted">{rune.grade}★ 符文</span>
             <span className="rune-lv" style={{ fontSize: 10 }}>+{rune.level}</span>
+            {locked && <Tag color="gold">已锁定</Tag>}
           </div>
           <div className="fs11 t-muted mt4">
             {owner ? `装备于：${getSpecies(owner.speciesId).name} Lv.${owner.level}` : '当前在背包中（未装备）'}
@@ -161,11 +228,102 @@ export function RuneDetailModal() {
         </div>
         {rune.subs.length === 0 && <div className="fs11 t-dim" style={{ padding: '6px 2px' }}>暂无副属性，强化到 +3 时会出现第一条副属性。</div>}
         {rune.subs.map((s, i) => (
-          <div key={`${s.stat}-${i}`} className="stat-line">
+          <div key={`${s.stat}-${i}`} className={`stat-line ${pickedIdx === i ? 'reforge-picked' : ''}`}>
             <span className="t-muted">副属性 · {RUNE_STAT_LABEL[s.stat]}</span>
-            <span className="sl-val t-cyan">{statValueText(s.stat, s.value)}</span>
+            <span className="row gap6">
+              <span className="sl-val t-cyan">{statValueText(s.stat, s.value)}</span>
+              <button
+                type="button"
+                className={`mini-btn ${pickedIdx === i ? 'active' : ''}`}
+                data-testid={`rune-reforge-sub-${i}`}
+                onClick={() => {
+                  playSfx('click');
+                  setReforgeIdx(i);
+                }}
+              >
+                重铸
+              </button>
+            </span>
           </div>
         ))}
+      </div>
+
+      {/* 定向重铸 */}
+      <div className="fs12 t-gold mb6">定向重铸</div>
+      <div className="panel tight dark mb8">
+        <div className="row between fs11 mb6">
+          <span className="t-muted">
+            已重铸 <span className="t-gold bold" data-testid="rune-reforge-count">{reforgeCount}</span> / {MAX_REFORGE_COUNT}
+          </span>
+          <span className="row gap4">
+            <Icon name="rune" size={14} />
+            <span className="t-cyan" data-testid="rune-reforge-dust">{formatNum(dust)}</span>
+            <span className="fs10 t-dim">粉尘</span>
+          </span>
+        </div>
+        {rune.subs.length === 0 ? (
+          <div className="fs11 t-dim">强化到 +3 出现副属性后，可在此定向重铸。</div>
+        ) : reforgeMaxed ? (
+          <div className="fs12 t-gold tc" style={{ padding: '4px 0' }}>已重铸 {MAX_REFORGE_COUNT} 次，达到上限</div>
+        ) : (
+          <>
+            <div className="fs11 t-muted mb6" style={{ lineHeight: 1.5 }}>
+              {pickedSub
+                ? `将重铸：${RUNE_STAT_LABEL[pickedSub.stat]} ${statValueText(pickedSub.stat, pickedSub.value)} → 随机变为同池其它属性与数值；主属性、等级与其它副属性不变。`
+                : '点击上方任意副属性右侧的「重铸」选择要重铸的词条；只改变所选副属性，主属性与其它副属性不变。'}
+            </div>
+            {rCost && (
+              <div className="kv">
+                <span className="k">本次消耗（第 {reforgeCount + 1} 次 · 倍率 ×{rCost.multiplier}）</span>
+                <span className={`v ${gold < rCost.gold || dust < rCost.dust ? 't-red' : ''}`}>
+                  金币 {formatNum(rCost.gold)} + 粉尘 {rCost.dust}
+                </span>
+              </div>
+            )}
+            <Btn
+              grow
+              size="sm"
+              sfx={null}
+              disabled={!canReforge}
+              testId="rune-reforge-btn"
+              onClick={doReforge}
+              className="mt6"
+            >
+              <Icon name="rune" size={14} /> {pickedIdx != null ? `重铸第 ${pickedIdx + 1} 条副属性` : '请选择副属性'}
+            </Btn>
+            <div className="fs10 t-dim mt6" style={{ lineHeight: 1.5 }}>
+              重铸费用随次数递增（×1.0 → ×2.0），每枚符文最多 5 次；分解低星符文可获得符文粉尘。
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* 符文管理：锁定 / 分解 */}
+      <div className="fs12 t-gold mb6">符文管理</div>
+      <div className="panel tight dark mb8">
+        <div className="row gap6">
+          <Btn variant="secondary" grow size="sm" sfx={null} testId="rune-lock-toggle" onClick={doToggleLock}>
+            <Icon name={locked ? 'unlock' : 'lock'} size={14} /> {locked ? '解除锁定' : '锁定符文'}
+          </Btn>
+          <Btn
+            variant="red"
+            grow
+            size="sm"
+            sfx={null}
+            disabled={!!owner || locked}
+            testId="rune-dismantle"
+            onClick={doDismantle}
+          >
+            <Icon name="trash" size={14} /> 分解 +{dustGain} 粉尘
+          </Btn>
+        </div>
+        <div className="fs10 t-dim mt6" style={{ lineHeight: 1.5 }}>
+          {owner
+            ? '已装备的符文不可分解，请先卸下。'
+            : locked
+              ? '已锁定的符文不会被出售、分解或批量整理。'
+              : '锁定后不会被出售、分解或批量整理；分解 4★ 及以上符文会二次确认。'}
+        </div>
       </div>
 
       {/* 套装效果 */}

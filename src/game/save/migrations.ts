@@ -10,17 +10,75 @@
 
 export const SAVE_KEY = 'starbond-save-v1';
 export const SAVE_BACKUP_KEY = 'starbond-save-v1-backup';
-export const CURRENT_SAVE_VERSION = 1;
+export const CURRENT_SAVE_VERSION = 2;
 
 export type SaveMigration = (state: Record<string, unknown>) => Record<string, unknown>;
 
+function isPlainObjectLocal(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
 /**
  * 版本链：MIGRATIONS[n] 把 version n 的存档升级到 n+1。
- * 目前 CURRENT_SAVE_VERSION = 1，尚无历史版本需要转换；
- * W3 新增字段（重铸 / 签到）时在此登记 1 → 2 并在同 PR 升 CURRENT_SAVE_VERSION。
+ * - v0 → v1：结构一致（无字段差异，缺省直接跳过该步）。
+ * - v1 → v2（W3 冻结）：补齐 W2 引导标记与 W3 新字段 —— 符文粉尘 `resources.runeDust`、
+ *   符文 `reforgeCount / locked`、`tower`（无尽爬塔）、`checkin`（7 日累计签到）、`weekly`（塔顶周常计分）。
  */
 export const MIGRATIONS: Record<number, SaveMigration> = {
-  // 0: (state) => state, // v0（早期无版本号存档）→ v1：结构一致
+  1: (state) => {
+    const resources = isPlainObjectLocal(state.resources) ? { ...state.resources } : {};
+    if (typeof resources.runeDust !== 'number' || !Number.isFinite(resources.runeDust)) resources.runeDust = 0;
+
+    const stats = isPlainObjectLocal(state.stats) ? { ...state.stats } : {};
+    if (typeof stats.runeEquips !== 'number') stats.runeEquips = 0;
+
+    const runes = Array.isArray(state.runes)
+      ? state.runes.map((r) => {
+          if (!isPlainObjectLocal(r)) return r;
+          return {
+            ...r,
+            reforgeCount: typeof r.reforgeCount === 'number' ? r.reforgeCount : 0,
+            locked: typeof r.locked === 'boolean' ? r.locked : false,
+          };
+        })
+      : state.runes;
+
+    const clearedStages = Array.isArray(state.clearedStages) ? state.clearedStages : [];
+    const tutorialSkipped =
+      typeof state.tutorialSkipped === 'boolean'
+        ? state.tutorialSkipped
+        : clearedStages.length > 0 || (typeof stats.battlesWon === 'number' && stats.battlesWon > 0);
+    const tutorialDone = typeof state.tutorialDone === 'boolean' ? state.tutorialDone : false;
+
+    const tower = isPlainObjectLocal(state.tower)
+      ? { bestFloor: 0, weekKey: '', weekCleared: 0, ...state.tower }
+      : { bestFloor: 0, weekKey: '', weekCleared: 0 };
+    const checkinSrc = isPlainObjectLocal(state.checkin) ? state.checkin : {};
+    const checkin = {
+      lastDate: typeof checkinSrc.lastDate === 'string' ? checkinSrc.lastDate : '',
+      totalDays: typeof checkinSrc.totalDays === 'number' ? checkinSrc.totalDays : 0,
+      claimed: Array.isArray(checkinSrc.claimed) ? checkinSrc.claimed : [],
+    };
+    const weeklySrc = isPlainObjectLocal(state.weekly) ? state.weekly : {};
+    const weekly = {
+      weekKey: typeof weeklySrc.weekKey === 'string' ? weeklySrc.weekKey : '',
+      bestScore: typeof weeklySrc.bestScore === 'number' ? weeklySrc.bestScore : 0,
+      claimedTiers: Array.isArray(weeklySrc.claimedTiers) ? weeklySrc.claimedTiers : [],
+    };
+
+    return {
+      ...state,
+      version: 2,
+      resources,
+      stats,
+      runes,
+      tutorialSkipped,
+      tutorialDone,
+      tower,
+      checkin,
+      weekly,
+    };
+  },
 };
 
 export function isPlainObject(v: unknown): v is Record<string, unknown> {

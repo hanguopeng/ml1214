@@ -13,6 +13,7 @@ import {
   collectionViews,
   monsterStats,
   tutorialView,
+  checkinView,
 } from '../game/store';
 import { useUi } from '../game/uiStore';
 import { getSpecies } from '../data/species';
@@ -37,6 +38,8 @@ export function HomeScreen() {
   const resources = useGame((s) => s.resources);
   const tutorialSkipped = useGame((s) => s.tutorialSkipped ?? false);
   const skipTutorial = useGame((s) => s.skipTutorial);
+  const tower = useGame((s) => s.tower);
+  const checkinState = useGame((s) => s.checkin);
 
   const setTab = useUi((s) => s.setTab);
   const setAdventureTab = useUi((s) => s.setAdventureTab);
@@ -51,6 +54,7 @@ export function HomeScreen() {
   const openCollection = useUi((s) => s.openCollection);
   const openSpeciesInfo = useUi((s) => s.openSpeciesInfo);
   const selectFloor = useUi((s) => s.selectFloor);
+  const setCheckinOpen = useUi((s) => s.setCheckinOpen);
   const toast = useUi((s) => s.toast);
 
   const teamList = useMemo(() => teamMonsters({ monsters, team }), [monsters, team]);
@@ -89,6 +93,7 @@ export function HomeScreen() {
     [discovered, collectionClaimed]
   );
   const missionTotalClaimable = taskClaimable + dailyClaimable + achClaimable;
+  const checkin = useMemo(() => checkinView({ checkin: checkinState }), [checkinState]);
 
   const heroSpecies = nextStage.waves[0]?.[0]?.speciesId ?? 'fengrong';
   const chapterBoss = chapter.stages[chapter.stages.length - 1].waves[1]?.[0]?.speciesId ?? 'fengling';
@@ -317,6 +322,33 @@ export function HomeScreen() {
       {/* 快捷入口 */}
       <SectionHead title="快捷入口" />
       <div className="quick-grid">
+        <button
+          type="button"
+          className="quick-btn"
+          data-testid="quick-checkin"
+          onClick={() => { playSfx('click'); setCheckinOpen(true); }}
+        >
+          <Icon name="gift" size={26} />
+          <span>签到</span>
+          <span className="fs10 t-dim">累计 {checkin.totalDays}/7 天</span>
+          {checkin.canClaim && <span className="quick-badge">!</span>}
+        </button>
+        <button
+          type="button"
+          className="quick-btn"
+          data-testid="quick-tower"
+          onClick={() => {
+            playSfx('click');
+            setTab('adventure');
+            setAdventureTab('tower');
+          }}
+        >
+          <Icon name="crown" size={26} />
+          <span>星塔</span>
+          <span className="fs10 t-dim">
+            {tower.bestFloor >= 30 ? '已登顶 · 周常开放' : tower.bestFloor > 0 ? `最高 ${tower.bestFloor} 层` : '30 层试炼'}
+          </span>
+        </button>
         <button type="button" className="quick-btn" onClick={() => { playSfx('click'); setTab('summon'); }}>
           <Icon name="star" size={26} />
           <span>星界召唤</span>

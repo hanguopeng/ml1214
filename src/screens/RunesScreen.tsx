@@ -5,7 +5,7 @@ import { useGame } from '../game/store';
 import { useUi } from '../game/uiStore';
 import { RUNE_SETS, RUNE_SET_ORDER } from '../data/runes';
 import { formatNum } from '../game/constants';
-import { runeSellValue } from '../game/runes';
+import { runeDismantleDust, runeSellValue } from '../game/runes';
 import type { RuneSetId } from '../game/types';
 import { playSfx } from '../audio/sfx';
 
@@ -13,6 +13,7 @@ type FilterKey = 'all' | 'bag' | 'equipped';
 
 export function RunesScreen() {
   const runes = useGame((s) => s.runes);
+  const dust = useGame((s) => s.resources.runeDust);
   const openRune = useUi((s) => s.openRune);
   const toast = useUi((s) => s.toast);
   const openConfirm = useUi((s) => s.openConfirm);
@@ -22,9 +23,19 @@ export function RunesScreen() {
 
   const summary = useMemo(() => {
     const equipped = runes.filter((r) => r.equippedBy).length;
-    const junk = runes.filter((r) => !r.equippedBy && r.grade <= 2);
+    const junk = runes.filter((r) => !r.equippedBy && !r.locked && r.grade <= 2);
     const junkGold = junk.reduce((s, r) => s + runeSellValue(r), 0);
-    return { total: runes.length, equipped, bag: runes.length - equipped, junkCount: junk.length, junkGold };
+    const dustJunk = runes.filter((r) => !r.equippedBy && !r.locked && r.grade <= 3);
+    const dustJunkDust = dustJunk.reduce((s, r) => s + runeDismantleDust(r), 0);
+    return {
+      total: runes.length,
+      equipped,
+      bag: runes.length - equipped,
+      junkCount: junk.length,
+      junkGold,
+      dustJunkCount: dustJunk.length,
+      dustJunkDust,
+    };
   }, [runes]);
 
   const list = useMemo(() => {
@@ -39,13 +50,13 @@ export function RunesScreen() {
 
   const handleCleanup = () => {
     if (summary.junkCount === 0) {
-      toast('没有可出售的低星符文（仅出售未装备的 1~2★）', 'info');
+      toast('没有可出售的低星符文（仅出售未装备、未锁定的 1~2★）', 'info');
       return;
     }
     playSfx('click');
     openConfirm({
       title: '整理符文背包',
-      message: `将出售全部未装备的 1~2★ 符文，共 ${summary.junkCount} 枚，预计获得 ${formatNum(summary.junkGold)} 金币。\n3★ 及以上符文与已装备符文不受影响。`,
+      message: `将出售全部未装备且未锁定的 1~2★ 符文，共 ${summary.junkCount} 枚，预计获得 ${formatNum(summary.junkGold)} 金币。\n3★ 及以上符文、已装备与已锁定的符文不受影响。`,
       confirmLabel: '出售',
       onConfirm: () => {
         const res = useGame.getState().cleanupRunes();
@@ -59,6 +70,29 @@ export function RunesScreen() {
     });
   };
 
+  const handleDismantleLow = () => {
+    if (summary.dustJunkCount === 0) {
+      toast('没有可分解的低星符文（仅分解未装备、未锁定的 1~3★）', 'info');
+      return;
+    }
+    playSfx('click');
+    openConfirm({
+      title: '批量分解符文',
+      message: `将分解全部未装备且未锁定的 1~3★ 符文，共 ${summary.dustJunkCount} 枚，预计获得 符文粉尘 +${summary.dustJunkDust}。\n4★ 及以上符文、已装备与已锁定的符文不受影响；分解不可撤销。`,
+      confirmLabel: '分解',
+      danger: true,
+      onConfirm: () => {
+        const res = useGame.getState().dismantleLowRunes();
+        if (res.count > 0) {
+          playSfx('coin');
+          toast(`已分解 ${res.count} 枚符文，获得符文粉尘 +${res.dust}`, 'reward');
+        } else {
+          toast('没有可分解的符文', 'info');
+        }
+      },
+    });
+  };
+
   return (
     <div>
       <div className="panel tight mb8">
@@ -67,8 +101,26 @@ export function RunesScreen() {
             <Icon name="rune" size={18} />
             <span className="fs14 t-gold">符文背包</span>
           </div>
-          <Btn size="xs" variant="ghost" sfx="click" testId="rune-cleanup" onClick={handleCleanup}>
-            <Icon name="trash" size={12} /> 整理（出售≤2★）
+          <div className="row gap4 fs11">
+            <Icon name="rune" size={14} />
+            <span className="t-cyan bold" data-testid="rune-dust">{formatNum(dust)}</span>
+            <span className="t-dim">符文粉尘</span>
+          </div>
+        </div>
+        <div className="row gap6 mb6">
+          <Btn size="xs" variant="ghost" grow sfx="click" testId="rune-cleanup" onClick={handleCleanup}>
+            <Icon name="trash" size={12} /> 出售≤2★
+          </Btn>
+          <Btn
+            size="xs"
+            variant="ghost"
+            grow
+            sfx="click"
+            testId="rune-dismantle-low"
+            disabled={summary.dustJunkCount === 0}
+            onClick={handleDismantleLow}
+          >
+            <Icon name="rune" size={12} /> 分解≤3★（{summary.dustJunkCount}）
           </Btn>
         </div>
         <div className="sweep-stat" style={{ marginBottom: 6 }}>
@@ -87,6 +139,7 @@ export function RunesScreen() {
         </div>
         <div className="fs11 t-muted" style={{ lineHeight: 1.5 }}>
           符文分 1~6 星、可强化至 +15。每 +3 级会随机提升一条副属性或新增副属性。凑齐 2 件 / 4 件同名套装可激活套装效果。
+          分解闲置符文可获得「符文粉尘」，用于在符文详情中定向重铸单条副属性（每枚最多 5 次）；锁定符文可防止误出售 / 误分解。
         </div>
       </div>
 

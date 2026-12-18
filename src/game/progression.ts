@@ -29,6 +29,7 @@ export interface RolledRewards {
   potionSmall: number;
   potionMedium: number;
   potionLarge: number;
+  runeDust: number;
   fodderSpecies: string[];
   runes: Rune[];
 }
@@ -44,6 +45,7 @@ function emptyRolled(firstClear: boolean): RolledRewards {
     potionSmall: 0,
     potionMedium: 0,
     potionLarge: 0,
+    runeDust: 0,
     fodderSpecies: [],
     runes: [],
   };
@@ -56,6 +58,7 @@ function addFirstClear(out: RolledRewards, fc: Partial<RewardBundle>) {
   out.potionSmall += fc.potionSmall ?? 0;
   out.potionMedium += fc.potionMedium ?? 0;
   out.potionLarge += fc.potionLarge ?? 0;
+  out.runeDust += fc.runeDust ?? 0;
 }
 
 export function rollStageRewards(
@@ -217,6 +220,7 @@ export function summarizeRewards(
     potionSmall: rolled.potionSmall,
     potionMedium: rolled.potionMedium,
     potionLarge: rolled.potionLarge,
+    runeDust: rolled.runeDust,
     fodders,
     runes: rolled.runes,
     levelUps,
@@ -236,6 +240,7 @@ export function mergeRewardSummaries(a: RewardSummary, b: RewardSummary): Reward
     potionSmall: a.potionSmall + b.potionSmall,
     potionMedium: a.potionMedium + b.potionMedium,
     potionLarge: a.potionLarge + b.potionLarge,
+    runeDust: a.runeDust + b.runeDust,
     fodders: [...a.fodders, ...b.fodders],
     runes: [...a.runes, ...b.runes],
     levelUps: [...a.levelUps, ...b.levelUps],
@@ -256,6 +261,7 @@ export function emptyRewardSummary(): RewardSummary {
     potionSmall: 0,
     potionMedium: 0,
     potionLarge: 0,
+    runeDust: 0,
     fodders: [],
     runes: [],
     levelUps: [],

@@ -35,10 +35,11 @@ export type MissionsTab = 'tasks' | 'daily' | 'achievements';
 
 interface UiState {
   tab: Tab;
-  adventureTab: 'story' | 'dungeon';
+  adventureTab: 'story' | 'dungeon' | 'tower';
   selectedChapter: number;
   selectedStageId: string;
   selectedFloor: number;
+  selectedTowerFloor: number;
   screen: 'main' | 'battle';
   battleConfig: BattleConfig | null;
   battleKey: number;
@@ -53,16 +54,18 @@ interface UiState {
   missionsTab: MissionsTab;
   shopOpen: boolean;
   settingsOpen: boolean;
+  checkinOpen: boolean;
   gachaResults: GachaResult[] | null;
   sweepModal: SweepModalState | null;
   toasts: ToastItem[];
   confirm: ConfirmState | null;
 
   setTab: (tab: Tab) => void;
-  setAdventureTab: (tab: 'story' | 'dungeon') => void;
+  setAdventureTab: (tab: 'story' | 'dungeon' | 'tower') => void;
   selectChapter: (chapter: number) => void;
   selectStage: (id: string) => void;
   selectFloor: (floor: number) => void;
+  selectTowerFloor: (floor: number) => void;
   startBattle: (config: BattleConfig) => void;
   retryBattle: () => void;
   leaveBattle: () => void;
@@ -83,6 +86,7 @@ interface UiState {
   setMissionsTab: (tab: MissionsTab) => void;
   setShopOpen: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
+  setCheckinOpen: (open: boolean) => void;
   setGachaResults: (results: GachaResult[] | null) => void;
   setSweepModal: (state: SweepModalState | null) => void;
   toast: (text: string, kind?: ToastItem['kind']) => void;
@@ -99,6 +103,7 @@ export const useUi = create<UiState>((set, get) => ({
   selectedChapter: 1,
   selectedStageId: '1-1',
   selectedFloor: 1,
+  selectedTowerFloor: 1,
   screen: 'main',
   battleConfig: null,
   battleKey: 0,
@@ -113,6 +118,7 @@ export const useUi = create<UiState>((set, get) => ({
   missionsTab: 'tasks',
   shopOpen: false,
   settingsOpen: false,
+  checkinOpen: false,
   gachaResults: null,
   sweepModal: null,
   toasts: [],
@@ -123,6 +129,7 @@ export const useUi = create<UiState>((set, get) => ({
   selectChapter: (selectedChapter) => set({ selectedChapter }),
   selectStage: (selectedStageId) => set({ selectedStageId }),
   selectFloor: (selectedFloor) => set({ selectedFloor }),
+  selectTowerFloor: (selectedTowerFloor) => set({ selectedTowerFloor }),
   startBattle: (battleConfig) => {
     track('battle_start', { mode: battleConfig.mode, id: battleConfig.id });
     set((s) => ({
@@ -155,6 +162,7 @@ export const useUi = create<UiState>((set, get) => ({
   setMissionsTab: (missionsTab) => set({ missionsTab }),
   setShopOpen: (shopOpen) => set({ shopOpen }),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  setCheckinOpen: (checkinOpen) => set({ checkinOpen }),
   setGachaResults: (gachaResults) => set({ gachaResults }),
   setSweepModal: (sweepModal) => set({ sweepModal }),
   toast: (text, kind = 'info') => {

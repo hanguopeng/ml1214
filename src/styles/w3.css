@@ -1,0 +1,232 @@
+/* ============ W3：留存（签到 / 星塔 / 周常 / 重铸 / 行动条冷却数字） ============ */
+
+/* ---- 7 日累计签到 ---- */
+.checkin-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+.checkin-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 3px 4px;
+  background: #171235;
+  border: 2px solid #3a2f75;
+  min-width: 0;
+  text-align: center;
+}
+.checkin-day .cd-head {
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.2;
+}
+.checkin-day .cd-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+}
+.checkin-day .cd-reward {
+  font-size: 9px;
+  color: var(--text);
+  line-height: 1.3;
+  word-break: break-all;
+}
+.checkin-day .cd-state {
+  font-size: 9px;
+  color: var(--dim);
+  line-height: 1.2;
+  margin-top: 1px;
+}
+.checkin-day.current {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, #4a3815 0%, #2a2010 100%);
+  box-shadow: 0 0 8px rgba(255, 207, 92, 0.35);
+}
+.checkin-day.current .cd-state {
+  color: var(--gold);
+  font-weight: 700;
+}
+.checkin-day.claimed {
+  border-color: #3f7a52;
+  background: linear-gradient(180deg, #1d3a2a 0%, #152a1f 100%);
+  opacity: 0.82;
+}
+.checkin-day.claimed .cd-state {
+  color: #6fe08a;
+}
+
+/* ---- 符文卡：锁定 / 重铸标记 ---- */
+.rune-card .rune-marks {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  pointer-events: none;
+}
+.rune-lock-mark,
+.rune-reforge-mark {
+  font-size: 8px;
+  line-height: 1;
+  padding: 1px 2px;
+  border: 1px solid var(--ink);
+  color: #1c1430;
+  font-weight: 700;
+}
+.rune-lock-mark {
+  background: var(--gold);
+}
+.rune-reforge-mark {
+  background: #8fd3ff;
+}
+.rune-card.is-locked {
+  box-shadow: 0 0 0 2px var(--ink), 0 0 0 3px var(--gold), 0 3px 0 rgba(0, 0, 0, 0.4);
+}
+
+/* ---- 符文详情：定向重铸 / 管理 ---- */
+.mini-btn {
+  font-size: 10px;
+  line-height: 1;
+  padding: 4px 6px;
+  background: #2a2260;
+  border: 1px solid #6b57c9;
+  color: var(--text);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.mini-btn.active {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #241604;
+  font-weight: 700;
+}
+.stat-line.reforge-picked {
+  background: rgba(255, 207, 92, 0.1);
+  outline: 1px solid rgba(255, 207, 92, 0.5);
+}
+
+/* ---- 星塔 ---- */
+.chapter-banner.tower {
+  background: linear-gradient(120deg, #241a5e 0%, #3c2b8f 45%, #8a5a2c 100%);
+}
+.tower-cell .tc-num {
+  line-height: 1;
+}
+.tower-cell .tc-boss {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  font-size: 7px;
+  line-height: 1;
+  padding: 1px 2px;
+  background: #c43a50;
+  color: #fff;
+  border: 1px solid var(--ink);
+  font-family: var(--font-cn);
+}
+.tower-cell .tc-claim {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  transform: translateX(-50%);
+  font-size: 7px;
+  line-height: 1;
+  padding: 1px 2px;
+  background: rgba(111, 224, 138, 0.9);
+  color: #10241a;
+  border: 1px solid var(--ink);
+  font-family: var(--font-cn);
+  white-space: nowrap;
+}
+.tower-cell.week-claimed {
+  border-color: #3f7a52;
+}
+
+/* ---- 塔顶周常计分关 ---- */
+.weekly-panel {
+  padding: 10px;
+  background: linear-gradient(180deg, #2a2158 0%, #1a143e 100%);
+  border: 2px solid #6b57c9;
+  box-shadow: 0 0 0 2px var(--ink), 0 3px 0 rgba(0, 0, 0, 0.4);
+}
+.weekly-tier {
+  padding: 5px 7px;
+  background: #171235;
+  border: 1px solid #3a2f75;
+}
+.weekly-tier .wt-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+.weekly-tier .wt-label {
+  color: var(--text);
+  font-weight: 700;
+}
+.weekly-tier .wt-score {
+  color: var(--muted);
+  font-family: var(--font-num);
+  font-size: 9px;
+  margin-left: auto;
+}
+.weekly-tier .wt-state {
+  font-size: 9px;
+  color: var(--dim);
+  flex-shrink: 0;
+}
+.weekly-tier .wt-reward {
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.35;
+  margin-top: 2px;
+}
+.weekly-tier.reached {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, #3e3014 0%, #241c0e 100%);
+}
+.weekly-tier.reached .wt-state {
+  color: var(--gold);
+  font-weight: 700;
+}
+.weekly-tier.claimed {
+  border-color: #3f7a52;
+  background: linear-gradient(180deg, #1d3a2a 0%, #152a1f 100%);
+}
+.weekly-tier.claimed .wt-state {
+  color: #6fe08a;
+  font-weight: 700;
+}
+
+/* ---- 周常计分结算 ---- */
+.result-score-box {
+  margin-top: 4px;
+  padding: 4px 0 2px;
+}
+.result-score-num {
+  font-family: var(--font-num);
+  font-size: 26px;
+  line-height: 1.15;
+  color: var(--gold);
+  text-shadow: 2px 2px 0 var(--ink), 0 0 14px rgba(255, 207, 92, 0.5);
+}
+
+/* ---- 行动条冷却数字（覆盖原 13px 时钟图标标记） ---- */
+.to-chip .to-cd {
+  width: 14px;
+  height: 13px;
+  background: #c43a50;
+}
+.to-chip .to-cd .to-cd-num {
+  font-family: var(--font-num);
+  font-size: 7px;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.6);
+}
