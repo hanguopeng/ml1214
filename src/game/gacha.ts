@@ -10,6 +10,14 @@ export interface GachaOutput {
   newSpecies: string[];
 }
 
+export interface GachaOptions {
+  /**
+   * 首十连新手保底：本次十连必出至少 1 只 5★。
+   * 独立于 60 抽保底——不计入也不重置 summonPity（由调用方在 stats.tenPulls === 0 时传入）。
+   */
+  firstTenPull?: boolean;
+}
+
 function rollRarity(rng: Rng): number {
   let r = rng();
   for (const { rarity, rate } of GACHA_RATES) {
@@ -23,6 +31,7 @@ function rollRarity(rng: Rng): number {
  * 召唤核心逻辑（纯函数）
  * - 5★ 基础概率 5%，60 抽保底 5★
  * - 十连必得至少 1 只 4★ 以上
+ * - 首十连新手保底（options.firstTenPull）：必出至少 1 只 5★，不影响 summonPity
  */
 export function performGacha(
   count: 1 | 10,
@@ -30,7 +39,8 @@ export function performGacha(
   ownedSpecies: Iterable<string>,
   rng: Rng,
   now = Date.now(),
-  idFactory: (prefix: string) => string = uid
+  idFactory: (prefix: string) => string = uid,
+  options: GachaOptions = {}
 ): GachaOutput {
   const results: GachaResult[] = [];
   const monsters: Monster[] = [];
@@ -68,6 +78,16 @@ export function performGacha(
     const speciesId = pickOne(rng, SUMMON_POOL[4]);
     const monster = makeMonster(speciesId, 4, idx);
     results[idx] = { speciesId, rarity: 4, monsterId: monster.id, isNew: false };
+    monsters[idx] = monster;
+  }
+
+  // 首十连新手保底：若本次十连没有 5★，将最后一只替换为 5★。
+  // 独立于 60 抽保底：不修改 pity（本次十连已按自然结果累计，不因保底清零）。
+  if (count === 10 && options.firstTenPull && !results.some((r) => r.rarity === 5)) {
+    const idx = results.length - 1;
+    const speciesId = pickOne(rng, SUMMON_POOL[5]);
+    const monster = makeMonster(speciesId, 5, idx);
+    results[idx] = { speciesId, rarity: 5, monsterId: monster.id, isNew: false };
     monsters[idx] = monster;
   }
 

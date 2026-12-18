@@ -1,5 +1,5 @@
 // 体积预算门禁：node scripts/check-budget.mjs [--strict]
-// 读取 dist/ 产物与 budget.json 对照；enforce=false 时只警告不失败（W1 warn，W2 D5 转 fail）。
+// 读取 dist/ 产物与 budget.json 对照；W1 阶段 enforce=false 只警告（warn），W2 D5 起 budget.json enforce=true 转 fail（或传 --strict）。
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';

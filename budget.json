@@ -1,6 +1,6 @@
 {
-  "enforce": false,
-  "note": "W1 先 warn（enforce=false），W2 D5 起转 fail（enforce=true 或 CI 传 --strict）",
+  "enforce": true,
+  "note": "W2 D5 起预算门禁转 fail（enforce=true）；W1 阶段为 warn（enforce=false）",
   "firstScreenJsGzipKb": 125,
   "firstScreenTotalGzipKb": 155,
   "allJsGzipKb": 180,

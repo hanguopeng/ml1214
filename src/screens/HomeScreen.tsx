@@ -12,12 +12,14 @@ import {
   achievementViews,
   collectionViews,
   monsterStats,
+  tutorialView,
 } from '../game/store';
 import { useUi } from '../game/uiStore';
 import { getSpecies } from '../data/species';
 import { ELEMENTS, formatNum, maxStamina } from '../game/constants';
 import { CHAPTERS, DUNGEON_FLOORS } from '../data/stages';
 import { playSfx } from '../audio/sfx';
+import { track } from '../game/telemetry';
 
 export function HomeScreen() {
   const monsters = useGame((s) => s.monsters);
@@ -33,6 +35,8 @@ export function HomeScreen() {
   const collectionClaimed = useGame((s) => s.collectionClaimed);
   const player = useGame((s) => s.player);
   const resources = useGame((s) => s.resources);
+  const tutorialSkipped = useGame((s) => s.tutorialSkipped ?? false);
+  const skipTutorial = useGame((s) => s.skipTutorial);
 
   const setTab = useUi((s) => s.setTab);
   const setAdventureTab = useUi((s) => s.setAdventureTab);
@@ -46,6 +50,8 @@ export function HomeScreen() {
   const setSettingsOpen = useUi((s) => s.setSettingsOpen);
   const openCollection = useUi((s) => s.openCollection);
   const openSpeciesInfo = useUi((s) => s.openSpeciesInfo);
+  const selectFloor = useUi((s) => s.selectFloor);
+  const toast = useUi((s) => s.toast);
 
   const teamList = useMemo(() => teamMonsters({ monsters, team }), [monsters, team]);
   const power = useMemo(() => teamPower({ monsters, team, runes }), [monsters, team, runes]);
@@ -94,8 +100,105 @@ export function HomeScreen() {
     setTab('adventure');
   };
 
+  const tut = useMemo(
+    () => tutorialView({ stats, tutorialSkipped }),
+    [stats, tutorialSkipped]
+  );
+  const showTutorial = !tutorialSkipped && !tut.allDone && !!tut.current;
+
+  const goTutorial = () => {
+    const cur = tut.current;
+    if (!cur) return;
+    playSfx('click');
+    const stepNo = tut.currentIndex + 1;
+    track('onboarding_step', { step: `tutorial_${stepNo}` });
+    switch (cur.id) {
+      case 'm_summon':
+        setTab('summon');
+        break;
+      case 'm_stage11':
+        setAdventureTab('story');
+        selectChapter(1);
+        selectStage('1-1');
+        setTab('adventure');
+        break;
+      case 'm_stage14':
+        setAdventureTab('story');
+        selectChapter(1);
+        selectStage('1-4');
+        setTab('adventure');
+        break;
+      case 'm_dungeon1':
+        setTab('adventure');
+        setAdventureTab('dungeon');
+        selectFloor(1);
+        break;
+      case 'm_star3':
+        setTab('monsters');
+        toast('选一只 2★ 灵兽，点击升星；素材来自 2★ 狗粮', 'info');
+        break;
+      case 'm_equip':
+        setTab('runes');
+        toast('在符文背包中选择符文装备，或在灵兽详情使用「一键配装」', 'info');
+        break;
+      default:
+        break;
+    }
+  };
+
+  const onSkipTutorial = () => {
+    skipTutorial();
+    playSfx('cancel');
+    toast('已跳过新手引导，可随时在「任务」中查看成长目标', 'info');
+  };
+
   return (
     <div>
+      {/* 新手引导 */}
+      {showTutorial && tut.current && (
+        <div className="tut-card" data-testid="tutorial-card">
+          <div className="row between gap6">
+            <div className="row gap6">
+              <Icon name="star" size={16} />
+              <span className="fs13 bold t-gold">新手引导</span>
+            </div>
+            <span className="tut-count" data-testid="tutorial-progress">
+              {tut.doneCount}/{tut.steps.length}
+            </span>
+          </div>
+          <div className="tut-dots">
+            {tut.steps.map((st, i) => (
+              <span
+                key={st.id}
+                className={`tut-dot ${st.done ? 'done' : ''} ${i === tut.currentIndex ? 'active' : ''}`}
+              />
+            ))}
+          </div>
+          <div className="tut-step">
+            <div className="tut-step-icon">
+              <Icon name={tut.current.icon} size={16} />
+            </div>
+            <div className="grow" style={{ minWidth: 0 }}>
+              <div className="fs12 bold">
+                {tut.currentIndex + 1}. {tut.current.title}
+              </div>
+              <div className="fs10 t-muted tut-step-desc">{tut.current.desc}</div>
+            </div>
+            <span className="fs10 t-gold" style={{ flexShrink: 0 }}>
+              {tut.current.progress}/{tut.current.target}
+            </span>
+          </div>
+          <div className="row gap6 mt8">
+            <Btn size="sm" grow sfx={null} testId="tutorial-go" onClick={goTutorial}>
+              <Icon name="sword" size={14} /> 去完成
+            </Btn>
+            <Btn size="sm" variant="ghost" sfx={null} testId="tutorial-skip" onClick={onSkipTutorial}>
+              跳过
+            </Btn>
+          </div>
+        </div>
+      )}
+
       {/* 下一站 */}
       <div className="home-hero">
         <div className="home-hero-art">

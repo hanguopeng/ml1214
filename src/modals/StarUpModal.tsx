@@ -24,6 +24,7 @@ export function StarUpModal() {
   const monsters = useGame((s) => s.monsters);
   const team = useGame((s) => s.team);
   const runes = useGame((s) => s.runes);
+  const starUps = useGame((s) => s.stats.starUps);
 
   const [selected, setSelected] = useState<string[]>([]);
   const [fodderOnly, setFodderOnly] = useState(true);
@@ -173,6 +174,24 @@ export function StarUpModal() {
           </div>
         </div>
       </div>
+
+      {starUps === 0 && !isMaxStar && (
+        <div className="tut-guide mb8" data-testid="starup-guide">
+          {monster.star === 2 ? (
+            <>
+              <div className="bold t-gold fs12 mb4">首次升星指引</div>
+              <div className="fs11" style={{ lineHeight: 1.55 }}>
+                首次升星建议从 2★ 灵兽开始：升到 3★ 需要满级 + 2 只 2★ 素材。
+                素材来源：召唤获得的 2★ 灵兽，或让 2★ 狗粮随队出战升到满级。
+              </div>
+            </>
+          ) : (
+            <div className="fs11" style={{ lineHeight: 1.55 }}>
+              2★→3★ 是最容易完成的第一步升星
+            </div>
+          )}
+        </div>
+      )}
 
       {isMaxStar ? (
         <div className="panel tc" style={{ padding: '18px 10px' }}>

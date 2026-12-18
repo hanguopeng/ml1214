@@ -204,6 +204,9 @@ export function BattleScreen() {
   const [orderTick, setOrderTick] = useState(0);
   const [fx, setFx] = useState<FxItem[]>([]);
   const [shakeKey, setShakeKey] = useState(0);
+  const [strategyMenuOpen, setStrategyMenuOpen] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
+  const [autoTip, setAutoTip] = useState(false);
 
   const theme = meta ? stageTheme(meta.mode, meta.id) : 'meadow';
   const ambient = useMemo(() => makeAmbient(theme), [theme]);
@@ -224,6 +227,8 @@ export function BattleScreen() {
   const fxTimersRef = useRef<number[]>([]);
   const fxResetTimersRef = useRef<Record<string, number>>({});
   const lastSkillRef = useRef<{ icon: SkillIcon; element: Element; role: FxRole } | null>(null);
+  const tutorialShownRef = useRef(false);
+  const topWrapRef = useRef<HTMLDivElement>(null);
 
   autoRef.current = auto;
   strategyRef.current = autoStrategy;
@@ -873,11 +878,9 @@ export function BattleScreen() {
       cfg.mode === 'story'
         ? buildEnemyWaves(STAGE_MAP[cfg.id].waves)
         : buildEnemyWaves(DUNGEON_MAP[Number(cfg.id)].waves);
-    const engine = new BattleEngine({
-      allies,
-      waves,
-      seed: (Date.now() ^ (ui.battleKey * 7919)) >>> 0,
-    });
+    const seed = (Date.now() ^ (ui.battleKey * 7919)) >>> 0;
+    ui.setLastBattleSeed(seed);
+    const engine = new BattleEngine({ allies, waves, seed });
     engineRef.current = engine;
     metaRef.current = { mode: cfg.mode, id: cfg.id };
     teamIdsRef.current = team.map((m) => m.id);
@@ -903,6 +906,26 @@ export function BattleScreen() {
     setPhase('running');
     setWaveInfo({ wave: 1, total: waves.length, boss: false });
     retryBusyRef.current = false;
+    setStrategyMenuOpen(false);
+    tutorialShownRef.current = false;
+    setShowTutorial(false);
+
+    // 第 2 场起：提示可开启自动托管（仅提示一次，写入本机 localStorage）
+    let autoTipSeen = false;
+    try {
+      autoTipSeen = localStorage.getItem('starbond-auto-tip-shown') === '1';
+    } catch {
+      autoTipSeen = false;
+    }
+    const shouldShowAutoTip = useGame.getState().stats.battlesWon >= 1 && !autoRef.current && !autoTipSeen;
+    if (shouldShowAutoTip) {
+      try {
+        localStorage.setItem('starbond-auto-tip-shown', '1');
+      } catch {
+        // 忽略存储不可用
+      }
+    }
+    setAutoTip(shouldShowAutoTip);
 
     const token = ++runTokenRef.current;
     void runLoop(token);
@@ -911,6 +934,33 @@ export function BattleScreen() {
       runTokenRef.current++;
     };
   }, [battleKey, runLoop, clearFx]);
+
+  // 首场手动战斗：首次进入可操作状态时显示教学提示
+  useEffect(() => {
+    if (phase !== 'input' || auto || tutorialShownRef.current) return;
+    if (useGame.getState().stats.battlesWon !== 0) return;
+    tutorialShownRef.current = true;
+    setShowTutorial(true);
+  }, [phase, auto]);
+
+  // 策略面板：点击面板外 / 按 Esc 关闭
+  useEffect(() => {
+    if (!strategyMenuOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (topWrapRef.current && !topWrapRef.current.contains(e.target as Node)) {
+        setStrategyMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setStrategyMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [strategyMenuOpen]);
 
   // ==================== 玩家操作 ====================
 
@@ -968,6 +1018,8 @@ export function BattleScreen() {
     const next = !auto;
     autoRef.current = next;
     setAuto(next);
+    setAutoTip(false);
+    setStrategyMenuOpen(false);
     track('battle_control_toggle', { mode: next ? 'auto' : 'manual' });
     playSfx('click');
     if (next && phase === 'input') {
@@ -985,14 +1037,13 @@ export function BattleScreen() {
     playSfx('click');
   };
 
-  const cycleStrategy = () => {
-    const idx = AUTO_STRATEGIES.indexOf(autoStrategy);
-    const next = AUTO_STRATEGIES[(idx + 1) % AUTO_STRATEGIES.length];
-    strategyRef.current = next;
-    setAutoStrategy(next);
-    useGame.getState().updateSettings({ autoStrategy: next });
-    playSfx('click');
-    toast(`自动策略：${AUTO_STRATEGY_META[next].label}`, 'info');
+  const selectStrategy = (st: AutoStrategy) => {
+    strategyRef.current = st;
+    setAutoStrategy(st);
+    useGame.getState().updateSettings({ autoStrategy: st });
+    playSfx('confirm');
+    toast(`自动策略：${AUTO_STRATEGY_META[st].label}`, 'info');
+    setStrategyMenuOpen(false);
   };
 
   const retreat = () => {
@@ -1038,6 +1089,8 @@ export function BattleScreen() {
     taken: Math.max(1, ...(result?.stats.map((s) => s.taken) ?? [])),
   };
 
+  const tutorialActive = showTutorial && !auto && phase === 'input';
+
   const renderUnit = (u: UnitView) => {
     const selectable = !!targetMode && phase === 'input' && u.side === targetMode.side && u.alive;
     const hpPct = u.maxHp > 0 ? Math.max(0, Math.min(100, (u.hp / u.maxHp) * 100)) : 0;
@@ -1052,7 +1105,7 @@ export function BattleScreen() {
     return (
       <div
         key={u.id}
-        className={`unit ${u.side} ${u.isBoss ? 'boss' : ''} ${u.alive ? '' : 'dead'} ${actingId === u.id && phase !== 'ended' ? 'acting' : ''} ${selectable ? 'selectable' : ''}`}
+        className={`unit ${u.side} ${u.isBoss ? 'boss' : ''} ${u.alive ? '' : 'dead'} ${actingId === u.id && phase !== 'ended' ? 'acting' : ''} ${selectable ? 'selectable' : ''} ${selectable && tutorialActive ? 'tut-target' : ''}`}
         data-testid={`unit-${u.id}`}
         onClick={() => onUnitClick(u.id)}
       >
@@ -1140,46 +1193,72 @@ export function BattleScreen() {
       </div>
 
       {/* 顶部栏 */}
-      <div className="battle-top">
-        <div className="battle-wave grow">
-          第 {waveInfo.wave}/{waveInfo.total} 波
-          <small>
-            {meta ? stageTitle(meta.mode, meta.id) : ''}
-            {waveInfo.boss ? ' · BOSS' : ''}
-          </small>
-        </div>
-        <button
-          type="button"
-          className={`battle-ctrl ${auto ? 'on' : ''}`}
-          data-testid="battle-auto"
-          onClick={toggleAuto}
-          title="自动战斗托管"
-        >
-          <Icon name="auto" size={14} /> 自动 {auto ? '开' : '关'}
-        </button>
-        {auto && (
+      <div className="battle-top-wrap" ref={topWrapRef}>
+        <div className="battle-top">
+          <div className="battle-wave grow">
+            第 {waveInfo.wave}/{waveInfo.total} 波
+            <small>
+              {meta ? stageTitle(meta.mode, meta.id) : ''}
+              {waveInfo.boss ? ' · BOSS' : ''}
+            </small>
+          </div>
           <button
             type="button"
-            className="battle-ctrl strategy"
-            data-testid="battle-strategy"
-            onClick={cycleStrategy}
-            title={`自动策略：${AUTO_STRATEGY_META[autoStrategy].label}（${AUTO_STRATEGY_META[autoStrategy].desc}）`}
+            className={`battle-ctrl ${auto ? 'on' : ''}${autoTip && !auto ? ' tut-hint' : ''}`}
+            data-testid="battle-auto"
+            onClick={toggleAuto}
+            title="自动战斗托管"
           >
-            策略·{AUTO_STRATEGY_META[autoStrategy].short}
+            <Icon name="auto" size={14} /> 自动 {auto ? '开' : '关'}
           </button>
+          {auto && (
+            <button
+              type="button"
+              className={`battle-ctrl strategy${strategyMenuOpen ? ' open' : ''}`}
+              data-testid="battle-strategy"
+              onClick={() => setStrategyMenuOpen((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={strategyMenuOpen}
+              title={`自动策略：${AUTO_STRATEGY_META[autoStrategy].label}（${AUTO_STRATEGY_META[autoStrategy].desc}）`}
+            >
+              策略·{AUTO_STRATEGY_META[autoStrategy].short}
+            </button>
+          )}
+          <button
+            type="button"
+            className="battle-ctrl"
+            data-testid="battle-speed"
+            onClick={cycleSpeed}
+            title="切换战斗速度"
+          >
+            <Icon name="speed" size={14} /> ×{speed}
+          </button>
+          <button type="button" className="battle-ctrl" data-testid="battle-retreat" onClick={retreat} title="撤退">
+            <Icon name="back" size={14} /> 撤退
+          </button>
+        </div>
+        {auto && strategyMenuOpen && (
+          <div className="strategy-menu" data-testid="strategy-menu" role="menu" aria-label="自动战斗策略">
+            {AUTO_STRATEGIES.map((st) => {
+              const info = AUTO_STRATEGY_META[st];
+              const active = autoStrategy === st;
+              return (
+                <button
+                  key={st}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={active}
+                  className={`strategy-opt${active ? ' active' : ''}`}
+                  data-testid={`strategy-opt-${st}`}
+                  onClick={() => selectStrategy(st)}
+                >
+                  <span className="so-label">{info.label}</span>
+                  <span className="so-desc">{info.desc}</span>
+                </button>
+              );
+            })}
+          </div>
         )}
-        <button
-          type="button"
-          className="battle-ctrl"
-          data-testid="battle-speed"
-          onClick={cycleSpeed}
-          title="切换战斗速度"
-        >
-          <Icon name="speed" size={14} /> ×{speed}
-        </button>
-        <button type="button" className="battle-ctrl" data-testid="battle-retreat" onClick={retreat} title="撤退">
-          <Icon name="back" size={14} /> 撤退
-        </button>
       </div>
 
       {/* 行动顺序 */}
@@ -1215,6 +1294,14 @@ export function BattleScreen() {
 
       {/* 战场 */}
       <div className="battle-field" ref={fieldRef}>
+        {autoTip && !auto && phase !== 'ended' && (
+          <div className="battle-auto-tip" data-testid="battle-auto-tip" role="status">
+            <span>觉得手动操作累？点顶部『自动』可托管战斗（自动时还能切换策略）</span>
+            <button type="button" data-testid="battle-auto-tip-close" onClick={() => setAutoTip(false)}>
+              知道了
+            </button>
+          </div>
+        )}
         <div className="battle-side enemy">{enemyUnits.map(renderUnit)}</div>
         <div className="battle-side ally">{allyUnits.map(renderUnit)}</div>
 
@@ -1240,6 +1327,15 @@ export function BattleScreen() {
       <div className="battle-bottom">
         {showInput && inputState && inputActor && (
           <>
+            {tutorialActive && (
+              <div className="battle-tutorial" data-testid="battle-tutorial">
+                {targetMode
+                  ? targetMode.side === 'enemy'
+                    ? '点击高亮敌人选择目标；点『取消』可重选技能'
+                    : '点击高亮友方选择目标；点『取消』可重选技能'
+                  : '① 点选技能（绿色高亮） → ② 再点选高亮目标'}
+              </div>
+            )}
             <div className="battle-actor">
               <span className="ba-name">{inputActor.name}</span>
               <span className="ba-hint">{hintText}</span>
@@ -1287,7 +1383,7 @@ export function BattleScreen() {
                   <button
                     key={sk.id}
                     type="button"
-                    className={`skill-btn ${selected ? 'selected' : ''}${disabled ? ' cooling' : ''}${disabled && descIndex === i ? ' inspecting' : ''}`}
+                    className={`skill-btn ${selected ? 'selected' : ''}${disabled ? ' cooling' : ''}${disabled && descIndex === i ? ' inspecting' : ''}${tutorialActive && !targetMode && !disabled ? ' tut-hint' : ''}`}
                     aria-disabled={disabled || undefined}
                     data-testid={`skill-${i}`}
                     data-cd={cd}

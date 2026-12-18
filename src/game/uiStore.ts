@@ -42,6 +42,7 @@ interface UiState {
   screen: 'main' | 'battle';
   battleConfig: BattleConfig | null;
   battleKey: number;
+  lastBattleSeed: number | null;
   monsterDetailId: string | null;
   teamModalOpen: boolean;
   runeDetailId: string | null;
@@ -65,6 +66,7 @@ interface UiState {
   startBattle: (config: BattleConfig) => void;
   retryBattle: () => void;
   leaveBattle: () => void;
+  setLastBattleSeed: (seed: number) => void;
   openMonster: (id: string) => void;
   closeMonster: () => void;
   openTeamModal: () => void;
@@ -100,6 +102,7 @@ export const useUi = create<UiState>((set, get) => ({
   screen: 'main',
   battleConfig: null,
   battleKey: 0,
+  lastBattleSeed: null,
   monsterDetailId: null,
   teamModalOpen: false,
   runeDetailId: null,
@@ -135,6 +138,7 @@ export const useUi = create<UiState>((set, get) => ({
   },
   retryBattle: () => set((s) => ({ battleKey: s.battleKey + 1 })),
   leaveBattle: () => set({ screen: 'main', battleConfig: null }),
+  setLastBattleSeed: (lastBattleSeed) => set({ lastBattleSeed }),
   openMonster: (id) => set({ monsterDetailId: id }),
   closeMonster: () => set({ monsterDetailId: null }),
   openTeamModal: () => set({ teamModalOpen: true }),

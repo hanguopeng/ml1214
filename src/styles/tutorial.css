@@ -1,0 +1,117 @@
+/* ============================================================
+   新手引导（W2）：首页 6 步引导卡 / 升星与配装提示
+   ============================================================ */
+
+.tut-card {
+  position: relative;
+  margin-bottom: 10px;
+  padding: 9px 10px;
+  background: linear-gradient(180deg, #2b2359 0%, #211a48 100%);
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 0 2px var(--ink), 0 4px 0 rgba(0, 0, 0, 0.38);
+  overflow: hidden;
+}
+
+.tut-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(135deg, rgba(255, 207, 92, 0.1), transparent 45%);
+}
+
+.tut-count {
+  font-family: var(--font-num);
+  font-size: 10px;
+  color: var(--gold);
+  padding: 2px 6px;
+  background: var(--ink);
+  border: 1px solid var(--gold-d);
+  flex-shrink: 0;
+}
+
+.tut-dots {
+  display: flex;
+  gap: 4px;
+  margin: 7px 0;
+}
+
+.tut-dot {
+  flex: 1;
+  height: 5px;
+  background: #3a2f75;
+  border: 1px solid var(--ink);
+}
+
+.tut-dot.done {
+  background: var(--green);
+}
+
+.tut-dot.active {
+  background: var(--gold);
+}
+
+.tut-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: #171235;
+  border: 1px solid var(--line-soft);
+}
+
+.tut-step-icon {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #14102e;
+  border: 2px solid var(--line);
+  color: var(--gold);
+}
+
+.tut-step-desc {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.tut-guide {
+  padding: 8px 10px;
+  background: rgba(111, 227, 255, 0.08);
+  border: 2px solid var(--cyan);
+  box-shadow: 0 0 0 2px var(--ink);
+  color: var(--text);
+}
+
+.tut-guide .fs11,
+.tut-guide .fs12 {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+@keyframes tutPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px var(--ink), 0 0 0 0 rgba(255, 207, 92, 0.8);
+  }
+  50% {
+    box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px rgba(255, 207, 92, 0);
+  }
+}
+
+.tut-pulse {
+  position: relative;
+  z-index: 1;
+  animation: tutPulse 1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tut-pulse {
+    animation: none;
+    outline: 2px solid var(--gold);
+    outline-offset: 1px;
+  }
+}

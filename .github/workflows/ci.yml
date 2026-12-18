@@ -38,9 +38,9 @@ jobs:
       - name: Build
         run: npm run build
 
-      # W1 阶段预算门禁为 warn 模式（budget.json enforce=false），W2 D5 转 fail 后改为 npm run budget:strict
+      # W2 D5 起预算门禁为 fail 模式（budget.json enforce=true），超预算即阻断 CI
       - name: Bundle budget
-        run: npm run budget
+        run: npm run budget:strict
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium

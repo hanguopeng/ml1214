@@ -4,9 +4,10 @@ import { useGame } from '../game/store';
 import { playSfx } from '../audio/sfx';
 import { clockNow } from '../game/clock';
 import { track } from '../game/telemetry';
+import { SPECIES_LIST } from '../data/species';
 
 const FEATS: { icon: 'paw' | 'up' | 'rune' | 'sword'; text: string }[] = [
-  { icon: 'paw', text: '19 只 Q 版像素灵兽，5 大属性互相克制' },
+  { icon: 'paw', text: `${SPECIES_LIST.length} 只 Q 版像素灵兽，5 大属性互相克制` },
   { icon: 'up', text: '升星进化 + 狗粮养成，2★ 素材也能派上大用场' },
   { icon: 'rune', text: '6 槽位符文、9 大套装、+15 强化，自由配装' },
   { icon: 'sword', text: 'ATB 行动条回合制战斗，自动托管与扫荡减负' },

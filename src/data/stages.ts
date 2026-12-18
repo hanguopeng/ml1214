@@ -96,8 +96,8 @@ export const CHAPTERS: ChapterDef[] = [
         playerExp: 50,
         unitExp: 300,
         waves: [
-          [e('fengrong', 3, 5), e('guangying', 3, 5), e('huomiao', 3, 5)],
-          [e('fengling', 3, 10, true), e('fengrong', 3, 7), e('guangying', 3, 7)],
+          [e('fengrong', 2, 4), e('guangying', 2, 4)],
+          [e('fengling', 3, 8, true), e('fengrong', 2, 6)],
         ],
         fodderDrops: ['fengrong', 'guangying'],
         fodderChance: 1.0,
@@ -198,7 +198,7 @@ export const CHAPTERS: ChapterDef[] = [
         unitExp: 560,
         waves: [
           [e('rongyan', 4, 14), e('anye', 4, 14), e('guangtuan', 3, 14)],
-          [e('chiyan', 4, 17, true), e('rongyan', 4, 15), e('fengling', 3, 15)],
+          [e('chiyan', 4, 14, true), e('rongyan', 4, 15), e('fengling', 3, 15)],
         ],
         fodderDrops: ['huomiao', 'guangying'],
         fodderChance: 1.0,
@@ -732,7 +732,7 @@ export const DUNGEON_FLOORS: DungeonFloorDef[] = [
     desc: '残影夜枭会驱散增益并击退行动条，青鸾仙子与玄甲鲸卫则不断拉条支援，抢回节奏才能取胜。',
     theme: 'cave',
     cost: 10,
-    waves: [[e('canying', 6, 29, true), e('qingluan', 5, 28), e('xuanjia', 5, 28)]],
+    waves: [[e('canying', 5, 29, true), e('qingluan', 5, 28), e('xuanjia', 5, 26)]],
     sets: ['swift', 'fatal', 'blade', 'revenge'],
     gradeWeights: { 5: 20, 6: 80 },
     runeCount: [3, 3],

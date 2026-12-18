@@ -82,6 +82,10 @@ import { msSinceFirstSeen, track, trackOnce } from './telemetry';
 export interface GameData {
   version: number;
   onboarded: boolean;
+  /** 是否跳过了 6 步新手引导卡 */
+  tutorialSkipped: boolean;
+  /** 6 步新手引导是否已全部完成（可选，旧档缺省视为 false） */
+  tutorialDone?: boolean;
   player: PlayerInfo;
   resources: Resources;
   items: Items;
@@ -180,6 +184,7 @@ function emptyStats(): GameStats {
     stageClears: {},
     dungeonClears: {},
     runeUpgrades: 0,
+    runeEquips: 0,
     starUps: 0,
     maxStar: 2,
     battlesWon: 0,
@@ -276,6 +281,8 @@ export function createInitialState(now = clockNow()): GameData {
   return {
     version: 1,
     onboarded: false,
+    tutorialSkipped: false,
+    tutorialDone: false,
     player: { name: '星契师', level: 1, exp: 0 },
     resources: { stamina: 80, gems: 1500, scrolls: 30, gold: 30000 },
     items: { potionSmall: 10, potionMedium: 3, potionLarge: 0 },
@@ -303,6 +310,8 @@ function cloneData(s: GameData): GameData {
   return {
     version: s.version,
     onboarded: s.onboarded,
+    tutorialSkipped: s.tutorialSkipped,
+    tutorialDone: s.tutorialDone,
     player: { ...s.player },
     resources: { ...s.resources },
     items: { ...s.items },
@@ -338,6 +347,8 @@ function pickData(s: GameData): GameData {
   return {
     version: s.version,
     onboarded: s.onboarded,
+    tutorialSkipped: s.tutorialSkipped,
+    tutorialDone: s.tutorialDone,
     player: s.player,
     resources: s.resources,
     items: s.items,
@@ -363,6 +374,10 @@ function pickData(s: GameData): GameData {
 
 export interface GameStore extends GameData {
   completeOnboarding: (name: string) => void;
+  /** 跳过 6 步新手引导卡 */
+  skipTutorial: () => void;
+  /** 标记 6 步新手引导已完成 */
+  completeTutorial: () => void;
   tickStamina: (now?: number) => void;
   spendStamina: (amount: number) => boolean;
   summon: (count: 1 | 10) => GachaResult[] | null;
@@ -503,6 +518,13 @@ export function mergePersisted(persisted: unknown, current: GameData): GameData 
   const merged: GameData = {
     version: typeof p.version === 'number' ? p.version : current.version,
     onboarded: typeof p.onboarded === 'boolean' ? p.onboarded : current.onboarded,
+    // 旧档（无 tutorialSkipped 字段）若已有进度则默认跳过引导，避免打扰老玩家
+    tutorialSkipped:
+      typeof p.tutorialSkipped === 'boolean'
+        ? p.tutorialSkipped
+        : arr(p.clearedStages, []).length > 0 ||
+          (typeof p.stats?.battlesWon === 'number' && p.stats.battlesWon > 0),
+    tutorialDone: typeof p.tutorialDone === 'boolean' ? p.tutorialDone : (current.tutorialDone ?? false),
     player: { ...current.player, ...obj(p.player, {}) },
     resources: { ...current.resources, ...obj(p.resources, {}) },
     items: { ...current.items, ...obj(p.items, {}) },
@@ -555,6 +577,14 @@ export const useGame = create<GameStore>()(
         track('onboard');
       },
 
+      skipTutorial: () => {
+        set({ tutorialSkipped: true });
+      },
+
+      completeTutorial: () => {
+        set({ tutorialDone: true });
+      },
+
       tickStamina: (now = clockNow()) => {
         const s = get();
         const { stamina, ts } = computeStaminaRegen(
@@ -600,7 +630,9 @@ export const useGame = create<GameStore>()(
         if (!useScrolls && s.resources.gems < gemCost) return null;
         const now = clockNow();
         const rng = mulberry32((now ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
-        const out = performGacha(count, s.summonPity, s.discovered, rng, now);
+        const out = performGacha(count, s.summonPity, s.discovered, rng, now, undefined, {
+          firstTenPull: s.stats.tenPulls === 0,
+        });
         const resources: Resources = useScrolls
           ? { ...s.resources, scrolls: s.resources.scrolls - scrollCost }
           : { ...s.resources, gems: s.resources.gems - gemCost };
@@ -764,7 +796,11 @@ export const useGame = create<GameStore>()(
           if (oldRuneId && r.id === oldRuneId) return { ...r, equippedBy: null };
           return r;
         });
-        set({ monsters, runes });
+        set({
+          monsters,
+          runes,
+          stats: { ...s.stats, runeEquips: (s.stats.runeEquips ?? 0) + 1 },
+        });
         trackOnce('rune_equip_first', { slot, grade: rune.grade });
         return true;
       },
@@ -797,8 +833,15 @@ export const useGame = create<GameStore>()(
         const chosenIds = new Set(Object.values(chosen));
         const runes = tempRunes.map((r) => (chosenIds.has(r.id) ? { ...r, equippedBy: monsterId } : r));
         const monsters = s.monsters.map((m) => (m.id === monsterId ? { ...m, runes: chosen } : m));
-        set({ runes, monsters });
-        return Object.keys(chosen).length;
+        const equipped = Object.keys(chosen).length;
+        set({
+          runes,
+          monsters,
+          ...(equipped > 0
+            ? { stats: { ...s.stats, runeEquips: (s.stats.runeEquips ?? 0) + 1 } }
+            : {}),
+        });
+        return equipped;
       },
 
       upgradeRune: (runeId, mode) => {
@@ -987,8 +1030,15 @@ export const useGame = create<GameStore>()(
           applied[slotNum] = runeId;
         }
         const monsters = stripped.map((m) => (m.id === monsterId ? { ...m, runes: applied } : m));
-        set({ runes: nextRunes, monsters });
-        return Object.keys(applied).length;
+        const appliedCount = Object.keys(applied).length;
+        set({
+          runes: nextRunes,
+          monsters,
+          ...(appliedCount > 0
+            ? { stats: { ...s.stats, runeEquips: (s.stats.runeEquips ?? 0) + 1 } }
+            : {}),
+        });
+        return appliedCount;
       },
 
       deleteRunePreset: (monsterId, slot) => {
@@ -1242,6 +1292,67 @@ export function missionViews(state: Pick<GameData, 'stats' | 'missionsClaimed'>)
       claimed: state.missionsClaimed.includes(def.id),
     };
   });
+}
+
+/** 6 步新手引导对应的任务 id（顺序即引导顺序） */
+export const TUTORIAL_MISSION_IDS = [
+  'm_summon',
+  'm_stage11',
+  'm_stage14',
+  'm_dungeon1',
+  'm_star3',
+  'm_equip',
+] as const;
+
+export interface TutorialStepView {
+  id: string;
+  title: string;
+  desc: string;
+  icon: MissionDef['icon'];
+  progress: number;
+  target: number;
+  done: boolean;
+}
+
+export interface TutorialView {
+  steps: TutorialStepView[];
+  /** 第一个未完成步骤的下标；全部完成时为步骤总数 */
+  currentIndex: number;
+  current: TutorialStepView | null;
+  doneCount: number;
+  allDone: boolean;
+  skipped: boolean;
+}
+
+export function tutorialView(
+  state: Pick<GameData, 'stats' | 'tutorialSkipped'>
+): TutorialView {
+  const steps: TutorialStepView[] = [];
+  for (const id of TUTORIAL_MISSION_IDS) {
+    const def = MISSION_MAP[id];
+    if (!def) continue;
+    const raw = missionProgress(def, state.stats);
+    const progress = Math.min(def.target, raw);
+    steps.push({
+      id: def.id,
+      title: def.title,
+      desc: def.desc,
+      icon: def.icon,
+      progress,
+      target: def.target,
+      done: raw >= def.target,
+    });
+  }
+  const currentIndex = steps.findIndex((s) => !s.done);
+  const allDone = currentIndex === -1;
+  return {
+    steps,
+    currentIndex: allDone ? steps.length : currentIndex,
+    current: allDone ? null : steps[currentIndex],
+    doneCount: steps.filter((s) => s.done).length,
+    allDone,
+    skipped: state.tutorialSkipped,
+  };
 }
 
 export function dailyMissionViews(state: Pick<GameData, 'daily'>): MissionView[] {

@@ -91,6 +91,25 @@ try {
     await shot('02-home.png');
   });
 
+  await step('新手引导卡：0/6 进度、去完成跳转与窄屏适配', async () => {
+    await page.waitForSelector('[data-testid="tutorial-card"]', { timeout: 5000 });
+    const prog = (await page.locator('[data-testid="tutorial-progress"]').innerText()).trim();
+    expect(prog === '0/6', `引导初始进度应为 0/6，实际 ${prog}`);
+    const cardText = await page.locator('[data-testid="tutorial-card"]').innerText();
+    expect(cardText.includes('初次召唤'), `引导首步应为初次召唤，实际：${cardText}`);
+    await shot('02b-tutorial.png');
+    // 窄屏 360 宽不横向溢出
+    await page.setViewportSize({ width: 360, height: 640 });
+    await waitState(() => document.documentElement.scrollWidth - window.innerWidth <= 1, undefined, 5000);
+    await shot('02c-tutorial-360.png');
+    await page.setViewportSize({ width: 390, height: 844 });
+    // 点击「去完成」应跳到召唤页
+    await page.click('[data-testid="tutorial-go"]');
+    await page.waitForSelector('[data-testid="summon-ten"]', { timeout: 5000 });
+    await page.click('[data-testid="nav-home"]');
+    await page.waitForSelector('[data-testid="tutorial-card"]');
+  });
+
   await step('冒险：选择 1-1 并进入战斗', async () => {
     await page.click('[data-testid="nav-adventure"]');
     await page.waitForSelector('[data-testid="adv-tab-story"]');
@@ -106,6 +125,11 @@ try {
 
   await step('战斗：手动选择技能与目标', async () => {
     await page.waitForSelector('[data-testid="skill-0"]:not([disabled])', { timeout: 20000 });
+    // W2：首场手动战斗显示教学条与可用技能高亮，并记录战斗 seed
+    await page.waitForSelector('[data-testid="battle-tutorial"]', { timeout: 5000 });
+    expect((await page.locator('.skill-btn.tut-hint').count()) >= 1, '首场战斗应高亮可用技能');
+    const battleSeed = await state(() => window.__starbond.ui.getState().lastBattleSeed);
+    expect(typeof battleSeed === 'number' && battleSeed > 0, `战斗 seed 未记录: ${battleSeed}`);
     // 帧动画：待机帧自动循环切换，且呼吸缩放动画生效
     await page.waitForSelector('.battle-side.enemy .unit .unit-sprite img[data-anim="idle"]', { timeout: 5000 });
     const idleAnim = await page.evaluate(() => {
@@ -132,6 +156,9 @@ try {
     expect(skillCount >= 2, `技能按钮数量异常: ${skillCount}`);
     await page.click('[data-testid="skill-0"]');
     // 非群体技能进入选目标模式
+    await page.waitForSelector('.unit.enemy.tut-target', { timeout: 3000 });
+    const tutTarget = await page.locator('[data-testid="battle-tutorial"]').innerText();
+    expect(tutTarget.includes('点击高亮敌人'), `目标教学文案异常: ${tutTarget}`);
     const selectable = await page.locator('.unit.enemy.selectable').count();
     expect(selectable >= 1, '点击单体技能后应出现可选敌人');
     await shot('05-battle-target.png');
@@ -160,6 +187,17 @@ try {
 
   await step('战斗：切换自动托管并完成结算', async () => {
     await page.click('[data-testid="battle-auto"]');
+    // W2：策略按钮展开选择面板并切换策略
+    await page.waitForSelector('[data-testid="battle-strategy"]', { timeout: 5000 });
+    await page.click('[data-testid="battle-strategy"]');
+    await page.waitForSelector('[data-testid="strategy-menu"]', { timeout: 5000 });
+    expect((await page.locator('[data-testid^="strategy-opt-"]').count()) === 4, '策略菜单应有 4 项');
+    await shot('06b-strategy-menu.png');
+    await page.click('[data-testid="strategy-opt-burst"]');
+    await page.waitForSelector('[data-testid="strategy-menu"]', { state: 'detached', timeout: 3000 });
+    await waitState(() => window.__starbond.game.getState().settings.autoStrategy === 'burst', undefined, 3000);
+    const stratTxt = await page.locator('[data-testid="battle-strategy"]').innerText();
+    expect(stratTxt.includes('大招'), `策略按钮未更新: ${stratTxt}`);
     await page.waitForSelector('[data-testid="battle-result"]', { timeout: 90000 });
     await waitState(
       () => (document.querySelector('[data-testid="result-title"]')?.textContent ?? '').includes('战斗胜利'),
@@ -226,6 +264,9 @@ try {
     await page.click('[data-testid="floor-start"]');
     await page.waitForSelector('[data-testid="battle-screen"]', { timeout: 8000 });
     await page.waitForSelector('[data-testid="battle-auto"]');
+    // W2：第 2 场起提示可开自动托管（仅提示一次）
+    await page.waitForSelector('[data-testid="battle-auto-tip"]', { timeout: 5000 });
+    await shot('08a-auto-tip.png');
     const autoOn = await page.locator('[data-testid="battle-auto"]').evaluate((el) => el.classList.contains('on'));
     if (!autoOn) await page.click('[data-testid="battle-auto"]');
     await page.waitForSelector('[data-testid="battle-result"]', { timeout: 90000 });
@@ -265,6 +306,7 @@ try {
       g.setState({
         clearedStages: Array.from(new Set([...s.clearedStages, ...add])),
         stageStars: { ...s.stageStars, ...Object.fromEntries(add.map((id) => [id, 3])) },
+        stats: { ...s.stats, stageClears: { ...s.stats.stageClears, '1-4': (s.stats.stageClears['1-4'] ?? 0) + 1 } },
       });
     });
     await ch4.click();
@@ -292,12 +334,25 @@ try {
     expect(cards === 10, `十连应展示 10 张卡，实际 ${cards}`);
     const high = await page.locator('[data-testid="gacha-grid"] .gacha-card[data-rarity="4"], [data-testid="gacha-grid"] .gacha-card[data-rarity="5"]').count();
     expect(high >= 1, '十连未出现 4★ 以上');
+    // W2：首十连新手保底必出至少 1 只 5★
+    const five = await page.locator('[data-testid="gacha-grid"] .gacha-card[data-rarity="5"]').count();
+    expect(five >= 1, '首十连应必出至少 1 只 5★（新手保底）');
     const monstersAfter = await state(() => window.__starbond.game.getState().monsters.length);
     expect(monstersAfter === monstersBefore + 10, `召唤后灵兽数量异常: ${monstersBefore} -> ${monstersAfter}`);
     await settleFrames();
     await shot('10-gacha.png');
     await page.click('[data-testid="gacha-close"]');
     await page.waitForSelector('[data-testid="gacha-modal"]', { state: 'detached' });
+  });
+
+  await step('新手引导：完成 4 步后进度推进到 4/6', async () => {
+    await page.click('[data-testid="nav-home"]');
+    await page.waitForSelector('[data-testid="tutorial-card"]', { timeout: 5000 });
+    const prog = (await page.locator('[data-testid="tutorial-progress"]').innerText()).trim();
+    expect(prog === '4/6', `完成召唤/1-1/1-4/秘境1层后引导进度应为 4/6，实际 ${prog}`);
+    const cardText = await page.locator('[data-testid="tutorial-card"]').innerText();
+    expect(cardText.includes('初次升星'), `引导当前步应推进到初次升星，实际：${cardText}`);
+    await shot('10b-tutorial-progress.png');
   });
 
   await step('灵兽详情：使用灵露 + 一键配装', async () => {
@@ -331,6 +386,8 @@ try {
       await page.click('[data-testid="monster-quick-equip"]');
       const t2 = await waitToast('符文');
       expect(t2.includes('符文'), `一键配装提示异常: ${t2}`);
+      const runeEquips = await state(() => window.__starbond.game.getState().stats.runeEquips);
+      expect(runeEquips >= 1, `一键配装应计入 runeEquips（首次配装任务），实际 ${runeEquips}`);
     } finally {
       const closeBtn = page.locator('[data-testid="monster-modal"] [data-testid="modal-close"]');
       if ((await closeBtn.count()) > 0) await closeBtn.click().catch(() => {});
@@ -376,6 +433,28 @@ try {
     await shot('14-starup-done.png');
     await page.locator('[data-testid="starup-modal"] [data-testid="modal-close"]').click();
     await page.waitForSelector('[data-testid="starup-modal"]', { state: 'detached' });
+  });
+
+  await step('新手引导：6 步全部完成后引导卡消失', async () => {
+    await page.click('[data-testid="nav-home"]');
+    await page.waitForSelector('[data-testid="tutorial-card"]', { state: 'detached', timeout: 5000 });
+    const info = await state(() => {
+      const s = window.__starbond.game.getState();
+      return {
+        skipped: s.tutorialSkipped,
+        starUps: s.stats.starUps,
+        runeEquips: s.stats.runeEquips,
+        totalSummons: s.stats.totalSummons,
+        cleared11: (s.stats.stageClears['1-1'] ?? 0) > 0,
+        cleared14: (s.stats.stageClears['1-4'] ?? 0) > 0,
+        dungeon1: (s.stats.dungeonClears['1'] ?? 0) > 0,
+      };
+    });
+    expect(
+      !info.skipped && info.starUps >= 1 && info.runeEquips >= 1 && info.totalSummons >= 1 && info.cleared11 && info.cleared14 && info.dungeon1,
+      `6 步引导应全部完成: ${JSON.stringify(info)}`
+    );
+    await shot('14c-tutorial-done.png');
   });
 
   await step('符文方案：保存 / 应用 / 删除', async () => {

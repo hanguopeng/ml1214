@@ -439,6 +439,7 @@ export interface GameStats {
   stageClears: Record<string, number>;
   dungeonClears: Record<string, number>;
   runeUpgrades: number;
+  runeEquips: number;
   starUps: number;
   maxStar: number;
   battlesWon: number;

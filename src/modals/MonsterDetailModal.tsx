@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Bar, Btn, ElementBadge, Icon, Modal, Sprite, Stars, Tag, elementVars } from '../components/ui';
 import { runeMainShort, runeVars } from '../components/RuneCard';
@@ -29,12 +30,18 @@ export function MonsterDetailModal() {
   const openRune = useUi((s) => s.openRune);
   const openStarUp = useUi((s) => s.openStarUp);
   const toast = useUi((s) => s.toast);
+  const setTab = useUi((s) => s.setTab);
+  const [emptyHint, setEmptyHint] = useState(false);
 
   const monsters = useGame((s) => s.monsters);
   const team = useGame((s) => s.team);
   const runes = useGame((s) => s.runes);
   const items = useGame((s) => s.items);
   const runePresets = useGame((s) => s.runePresets);
+
+  useEffect(() => {
+    setEmptyHint(false);
+  }, [id]);
 
   const monster = monsters.find((m) => m.id === id);
   if (!monster) return null;
@@ -73,6 +80,7 @@ export function MonsterDetailModal() {
 
   const quickEquip = () => {
     const n = useGame.getState().quickEquip(monster.id);
+    if (n > 0) setEmptyHint(false);
     playSfx('upgrade');
     toast(n > 0 ? `已为 ${sp.name} 自动装备 ${n} 件符文` : '背包里没有适合它的闲置符文', n > 0 ? 'success' : 'info');
   };
@@ -157,7 +165,15 @@ export function MonsterDetailModal() {
       }
       footer={
         <>
-          <Btn variant="blue" grow size="sm" sfx={null} testId="monster-quick-equip" onClick={quickEquip}>
+          <Btn
+            variant="blue"
+            grow
+            size="sm"
+            sfx={null}
+            testId="monster-quick-equip"
+            className={emptyHint ? 'tut-pulse' : ''}
+            onClick={quickEquip}
+          >
             <Icon name="auto" size={14} /> 一键配装
           </Btn>
           <Btn variant="secondary" grow size="sm" sfx="click" testId="monster-starup" onClick={() => openStarUp(monster.id)}>
@@ -276,6 +292,27 @@ export function MonsterDetailModal() {
           </span>
         )}
       </div>
+      {emptyHint && (
+        <div className="tut-guide mb8" data-testid="rune-empty-guide">
+          <div className="fs11" style={{ lineHeight: 1.55 }}>
+            空槽位：点击下方『一键配装』自动装备最优符文，或前往符文背包手动选择
+          </div>
+          <div className="mt6">
+            <Btn
+              size="xs"
+              variant="secondary"
+              sfx="click"
+              testId="rune-empty-guide-bag"
+              onClick={() => {
+                setTab('runes');
+                close();
+              }}
+            >
+              <Icon name="rune" size={12} /> 前往符文背包
+            </Btn>
+          </div>
+        </div>
+      )}
       <div className="rune-slots mb8">
         {[1, 2, 3, 4, 5, 6].map((slot) => {
           const rid = monster.runes[slot];
@@ -287,7 +324,7 @@ export function MonsterDetailModal() {
                 className="rune-slot-box"
                 onClick={() => {
                   playSfx('click');
-                  toast('点击下方「一键配装」可自动装备最优符文，或从符文背包中选择符文装备', 'info');
+                  setEmptyHint(true);
                 }}
               >
                 <span className="slot-label">{slot}·{SLOT_NAMES[slot]}</span>
