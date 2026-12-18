@@ -7,7 +7,7 @@
 
 > 交接与继续推进请看 [`docs/HANDOVER.md`](docs/HANDOVER.md)（当前进度、关键机制、W4 计划、排错手册）；4 周计划与决策依据见 [`docs/ROADMAP_REVIEW.md`](docs/ROADMAP_REVIEW.md)。
 >
-> **当前进度（2026-12-18）**：W1 工程包（`1577b9f`）、W2「首小时」（`3b996e8`）、W3「留存」（`e6df333`，CI success）均已完成并推送；下一步 **W4「冻结」**（只修不增，清单见 `docs/HANDOVER.md` 第 4 节，接手检查清单见第 7 节）。唯一历史遗留：W2 D5am 真人试玩待负责人安排。
+> **当前进度（2026-12-18）**：W1 工程包（`1577b9f`）、W2「首小时」（`3b996e8`）、W3「留存」（`e6df333`）、W4「冻结」自动化项（功能提交 `ea3e82a`）均已完成并推送；W4 记录见 [`docs/W4_FREEZE_REPORT.md`](docs/W4_FREEZE_REPORT.md)、美术 gate 见 [`docs/W4_ART_GATE.md`](docs/W4_ART_GATE.md)、内测口径见 [`docs/INTERNAL_TEST_CRITERIA.md`](docs/INTERNAL_TEST_CRITERIA.md)。**待人工 / 日历门禁**：真机 PWA 安装验收、W2 D5am 真人试玩（≥3 名新玩家）、跨自然日 ≥2 天回归窗口；关闭前不发对外内测包。
 
 ---
 
@@ -19,18 +19,18 @@ npm run dev          # 本地开发：http://127.0.0.1:5173
 npm run typecheck    # 仅类型检查（tsc --noEmit）
 npm run build        # 类型检查 + 生产构建，产物在 dist/（并生成 dist/sw-manifest.json）
 npm run preview      # 预览生产构建：http://127.0.0.1:4173
-npm test             # 单元测试（Vitest，141 项 / 13 个文件）
+npm test             # 单元测试（Vitest，147 项 / 14 个文件）
 npm run budget       # 体积预算检查（W2 起 fail 模式：超限即失败；budget:strict 等价）
 npm run e2e          # 端到端回归（Playwright，29 步）
-npm run e2e:offline  # 离线可用性验收（断网后刷新 / 页签 / 战斗 / 弹窗）
+npm run e2e:offline  # 离线可用性验收（8 步：断网后刷新 / 页签 / 战斗 / 弹窗 / SW 新版本刷新提示）
 npm run verify       # typecheck + test + build + budget 一键回归
 npm run verify:all   # verify + e2e + e2e:offline 全量回归
 ```
 
 - 构建产物 `dist/` 为纯静态文件，`base: './'`，可直接丢到任意静态托管（Nginx / OSS / GitHub Pages / Vercel / 子路径均可）。
-- 首屏入口已按屏幕拆分懒加载：首屏 JS（gzip）约 119.3 KB，全部 JS（gzip）约 167.4 KB，React/Zustand 独立 `vendor` chunk，各页面与弹窗按需加载；体积阈值见 `budget.json`，由 `scripts/check-budget.mjs` 在构建后校验（W2 D5 起 `enforce: true`，超限即失败并阻断 CI）。
+- 首屏入口已按屏幕拆分懒加载：首屏 JS（gzip）约 119.8 KB（上限 125 KB，余 5.2 KB），全部 JS（gzip）约 168.6 KB，React/Zustand 独立 `vendor` chunk，各页面与弹窗按需加载；体积阈值见 `budget.json`，由 `scripts/check-budget.mjs` 在构建后校验（W2 D5 起 `enforce: true`，超限即失败并阻断 CI）。
 - 字体只加载 woff2（`src/styles/fonts.css` 直接声明 `@font-face`，不走 fontsource 默认 CSS 的 woff 回退），省去约 1.47 MB 冗余字体文件。
-- 生产环境会注册 `sw.js`：构建时由 Vite 插件生成 `dist/sw-manifest.json`（列出全部 hashed 资源 + 构建版本），安装时据此预缓存并绑定缓存名 `starbond-<构建版本>`，页面导航网络优先、失败回退 `index.html` 缓存，静态资源缓存优先并后台回填（`ignoreVary` 匹配，兼容带 `Vary: Origin` 的静态服务），激活时清理旧 `starbond-*` 缓存，支持离线游玩与「添加到主屏幕」。
+- 生产环境会注册 `sw.js`：构建时由 Vite 插件生成 `dist/sw-manifest.json`（列出全部 hashed 资源 + 构建版本），并把本次构建哈希注入 `dist/sw.js`（使 `sw.js` 字节随发版变化，触发浏览器更新检测）；安装时据此预缓存并绑定缓存名 `starbond-<构建版本>`，页面导航网络优先、失败回退 `index.html` 缓存，静态资源缓存优先并后台回填（`ignoreVary` 匹配，兼容带 `Vary: Origin` 的静态服务），激活时清理旧 `starbond-*` 缓存，支持离线游玩与「添加到主屏幕」；已有控制器的页面在新版本 SW 接管后显示非阻塞提示「发现新版本，刷新后生效」（`sw-update-prompt`，首次安装不提示，切回前台主动检查更新）。
 - 存档保存在浏览器 `localStorage`（键 `starbond-save-v1`，备份键 `starbond-save-v1-backup`），带版本迁移链（`src/game/save/migrations.ts`，当前 `CURRENT_SAVE_VERSION = 2`，v1→v2 补齐 W3 新字段）：低版本存档迁移前先备份；JSON 损坏或结构非法时备份原档并从初始状态重开；遇到高于当前版本的存档（降级运行）会备份并锁定写入、提示更新；设置页支持导出 / 导入存档 JSON 与重置存档。
 - 运行期诊断：`ErrorBoundary` 崩溃兜底页 + 全局 `error / unhandledrejection / vite:preloadError` 捕获 + 本地埋点 13 个漏斗事件，均写入独立 localStorage 键，设置页可导出诊断 JSON（不含昵称与完整存档）。
 - CI：`.github/workflows/ci.yml` 在 push / PR 时依次执行 typecheck、单测、构建、体积预算、E2E 与离线验收（CI 下只用 Playwright 自带 Chromium）。
@@ -114,9 +114,9 @@ npm run verify:all   # verify + e2e + e2e:offline 全量回归
 - **商店**：每日限购体力包、召唤卷、金币。
 - **图鉴**：星契图鉴（25 种灵兽）与符文套装图鉴，展示已收集进度；新增**收集里程碑**（发现 5 / 10 / 15 / 20 / 25 种可领取一次性奖励）。
 - **编队**：推荐编队 / 狗粮队一键上阵。
-- **设置**：音效、音乐开关，默认倍速，自动战斗策略，图鉴总数动态显示；「存档与诊断」区支持导出诊断数据、导出存档、导入存档与重置存档；底部展示版本号 / 内容版本 / 构建哈希。
+- **设置**：音效、音乐开关，默认倍速，自动战斗策略，图鉴总数动态显示；可折叠的**生涯统计**（只读汇总 `GameStats`：战斗胜利 / 故事与秘境通关次数及关卡数 / 星塔最高层 / 周常最高分 / 累计签到 / 灵兽与符文收集 / 最高星级 / 已发现灵兽 / 符文强化与配装，不新增存档字段）；「存档与诊断」区支持导出诊断数据、导出存档、导入存档与重置存档；底部展示版本号 / 内容版本 / 构建哈希。
 - **稳定性与诊断**：渲染崩溃时显示 `ErrorBoundary` 兜底页（可刷新、导出诊断、导出存档、重置存档）；未捕获错误与 `vite:preloadError`（发版后旧 chunk 404 自动重载一次）均写入 `starbond-errlog`（环形 30 条，单条 ≤2 KB）。
-- **音频**：WebAudio 实时合成的 17 种 8-bit 音效 + 五声音阶循环 BGM，无任何音频文件。
+- **音频**：WebAudio 实时合成的 17 种 8-bit 音效 + 五声音阶循环 BGM，无任何音频文件；W4 起按场景（首页 / 冒险 / 战斗 / 召唤 / 符文）切换合成器变体（速度 / 移调 / 波形 / 音量，仍零音频资源）。
 - **可访问性**：`prefers-reduced-motion` 压缩动画与过渡、`:focus-visible` 2px 高对比焦点环、`prefers-contrast: more` 提升弱文本对比度。
 
 ### 8. 新手引导（首小时）
@@ -197,7 +197,7 @@ src/
 └── modals/                  # 弹窗：引导、设置（含存档与诊断）、商店、任务（三页签）、图鉴（含里程碑）、编队、召唤、扫荡、升星（狗粮筛选）、灵兽详情（含符文方案）、符文详情（含重铸 / 分解 / 锁定）、签到（7 日累计）、图鉴详情 + ModalHost 宿主
 ```
 
-工程脚本与配置：`scripts/check-budget.mjs` + `budget.json`（体积预算）、`scripts/e2e-common.mjs` / `e2e.mjs` / `e2e-offline.mjs`（Playwright 回归与离线验收）、`vite.config.ts` 中的 `swManifestPlugin`（生成 SW 预缓存清单）、`.github/workflows/ci.yml`（CI）。
+工程脚本与配置：`scripts/check-budget.mjs` + `budget.json`（体积预算）、`scripts/e2e-common.mjs` / `e2e.mjs` / `e2e-offline.mjs`（Playwright 回归与离线验收）、`vite.config.ts` 中的 `swManifestPlugin`（生成 SW 预缓存清单并注入构建哈希到 `dist/sw.js`）、`.github/workflows/ci.yml`（CI）。
 
 ### 关键设计
 
@@ -211,7 +211,7 @@ src/
 - **存档兼容**：`persist` 走 `src/game/save/` 的 `SaveStorage`（`load/save/clear`，接口已预留 `sync` 供 P2 云存档），版本号为 `CURRENT_SAVE_VERSION`，迁移链 `MIGRATIONS[n]` 负责 n→n+1；`merge` 逐字段合并并为旧存档补齐默认值（设置、统计、每日 `counters/claimed`、成就、图鉴里程碑、符文方案），同时修复不变量（队伍只保留存在的灵兽且最多 4 人、悬空符文主人置空）。低版本迁移前自动备份到 `starbond-save-v1-backup`；损坏存档备份后从初始状态重开并 toast 提示；高版本存档（降级运行）备份并锁定写入、提示更新。设置页可导出 / 导入 `starbond-save` 格式 JSON（导入前自动备份当前存档，版本更高时拒绝导入）。
 - **埋点与诊断**：`src/game/telemetry.ts` 记录 13 个漏斗事件（`session_start / onboard / onboarding_step / tutorial_done / battle_start / battle_win / battle_control_toggle / summon_first / stage_1_4 / dungeon_1 / starup_first / rune_equip_first / d1_return`，其中 `onboarding_step` 的 `step` 在引导页为 `view / submit`，在首页 6 步引导链点击「去完成」时为 `tutorial_1 … tutorial_6`），统一字段 `ts / saveVersion / contentVersion / buildHash / sessionId`，不记昵称；事件存 `starbond-telemetry-v1`（环形 500 条），错误存 `starbond-errlog`（环形 30 条、单条 ≤2 KB），会话信息存 `starbond-session-v1`；所有写入失败（隐私模式 / 配额）静默忽略。构建期 `define` 注入 `__APP_VERSION__ / __CONTENT_VERSION__（内容改版手动 +1）/ __BUILD_HASH__`。
 - **体积预算**：`budget.json` 定义首屏 JS（gzip ≤125 KB）、首屏 JS+CSS（≤155 KB）、全部 JS（≤180 KB）、CSS（≤32 KB）、最大懒加载 chunk（≤60 KB）与图片 / `sprites.json` / woff2 的 raw 上限；`scripts/check-budget.mjs` 解析 `dist/index.html` 的入口与 `modulepreload` 计算首屏体积，W2 D5 起 `enforce: true`（超限即失败，CI 使用 `npm run budget:strict`），W1 阶段为 warn 模式（仅告警）。
-- **离线能力**：`sw.js` 读取 `sw-manifest.json` 预缓存全部 hashed 资源，缓存名绑定构建版本，激活时清理旧缓存；`caches.match` 使用 `ignoreVary: true` 以兼容带 `Vary: Origin` 的静态服务（否则 `crossorigin` 模块脚本会全部 miss）；原生壳（`window.Capacitor`）内跳过 SW 注册。
+- **离线能力**：`sw.js` 读取 `sw-manifest.json` 预缓存全部 hashed 资源，缓存名绑定构建版本，激活时清理旧缓存；`caches.match` 使用 `ignoreVary: true` 以兼容带 `Vary: Origin` 的静态服务（否则 `crossorigin` 模块脚本会全部 miss）；构建时把 `BUILD_HASH` 注入 `dist/sw.js`（`public/sw.js` 的 `__STARBOND_BUILD_HASH__` 占位符），使每次发版的 `sw.js` 字节变化、触发新版本安装；`main.tsx` 在已有 controller 的页面检测到 `controllerchange` / `reg.waiting` 后显示 `SwUpdatePrompt`（`sw-update-prompt` / `sw-update-reload`），首次安装不提示；原生壳（`window.Capacitor`）内跳过 SW 注册。
 - **调试句柄**：`window.__starbond = { game: useGame, ui: useUi }`，供自动化测试读写存档状态。
 
 ---
@@ -220,10 +220,10 @@ src/
 
 | 命令 | 覆盖内容 |
 | --- | --- |
-| `npm test` | 141 项单元测试，13 个文件：战斗引擎（ATB、伤害、状态、反击、暴走、多波次、技能冷却与跨波次保留、自动战斗策略加权、伤害/治疗/承伤统计）、符文（强化、套装、配装评分）、召唤（7 项：概率、保底、十连、**首十连必出 5★ 且不重置保底、第二次十连起不强制**）、成长（体力、经验曲线、升星条件）、内容完整性（25 灵兽、5 章 20 关、15 层秘境、技能与掉落合法性、平衡冒烟）、系统（每日计数与跨日重置、每日/成就/图鉴里程碑领取、符文方案保存/应用/删除/升星清理）、帧动画（25 只 × 待机/攻击/受击的尺寸与调色板、专属攻击关键帧唯一性与可见性、补丁叠加规则、首尾归位）、**数值平衡断言闸门**（4 项，n=100 固定种子：新手队 1-1~1-4 胜率 ≥95% 且 1-4 平均回合 ≤22 / 存活 ≥2.5；进阶队 2-1~2-3 ≥90%、2-4 ∈[30%,60%] 且 +2 级与 +4 级 ≥60%；中后期队 13 层 ∈[40%,65%]、14 层 ≥13 层、12 层 ≥13 层、15 层 ≤10%；毕业队 15 层 ≥85%、14 层 ≥15 层）、**新手引导**（7 项：任务前 6 条顺序与 `m_equip`、`runeEquips` 计数与预装不计、一键配装/应用方案计数且空方案不计、`missionProgress`、`tutorialView` 推进到 allDone、`skipTutorial`、`mergePersisted` 旧档兼容）、**战斗可读性**（2 项：CSS 字号 ≥12px、`lastBattleSeed` 初始值与 setter）、**存档迁移**（24 项：版本链顺序、缺版本按 0 处理、幂等、高版本/损坏/结构非法、低版本迁移前备份、高版本写锁、导出导入往返与错误分类、`mergePersisted` 不变量、**v1→v2 迁移链（W2 引导字段 + W3 新字段补齐、不覆盖已有值、链式等价、往返幂等、`mergePersisted` 旧档补默认值）**）、**埋点与诊断**（8 项：统一字段与过滤、环形上限、`trackOnce`、错误日志截断、首启/次日回访、诊断导出不含昵称且不动存档）、**W3 留存**（`tests/w3.test.ts` 31 项：定向重铸纯函数 4 项——费用倍率 ×1.0→×2.0 与满 5 次上限、只重掷指定下标且不与现有副属性重复、非法下标 / 满次返回 null、分解粉尘表；重铸 / 分解 / 锁定 store 6 项；7 日累计签到 4 项——不发卷轴钻石、同日不可重复、连领 7 天、断签不清零且体力封顶；星塔与周常 store 6 项——解锁、不耗体力不产符文、同周重复不发奖、跨周重置保留最高层、非法层抛错、weekly 走独立结算；周常计分结算 3 项——档位自动发奖不重发、`weeklyView` 跨周重置、非法分数归零；战斗定义注册表与星塔数据完整性 3 项——30 层 / BOSS 每 5 层 / 奖励公式 / 物种合法 / BOSS ×1.5、`getBattleDef` 四模式；星塔难度曲线 3 项（n=20 固定种子：新手队 1/3/5F 100%、中后期队 11F 100% 且 30F 0%、毕业队 26F 100% 且 30F 65%）；塔顶周常计分关 2 项——中位分 ADVANCED 5823 / MIDGAME 31271 / GRADUATE 55501 且梯度成立、`weeklyDamageScore` 确定性且等于敌方承伤合计 / 限时 8 回合） |
+| `npm test` | 147 项单元测试，14 个文件：战斗引擎（ATB、伤害、状态、反击、暴走、多波次、技能冷却与跨波次保留、自动战斗策略加权、伤害/治疗/承伤统计）、符文（强化、套装、配装评分）、召唤（7 项：概率、保底、十连、**首十连必出 5★ 且不重置保底、第二次十连起不强制**）、成长（体力、经验曲线、升星条件）、内容完整性（25 灵兽、5 章 20 关、15 层秘境、技能与掉落合法性、平衡冒烟）、系统（每日计数与跨日重置、每日/成就/图鉴里程碑领取、符文方案保存/应用/删除/升星清理）、帧动画（25 只 × 待机/攻击/受击的尺寸与调色板、专属攻击关键帧唯一性与可见性、补丁叠加规则、首尾归位）、**数值平衡断言闸门**（4 项，n=100 固定种子：新手队 1-1~1-4 胜率 ≥95% 且 1-4 平均回合 ≤22 / 存活 ≥2.5；进阶队 2-1~2-3 ≥90%、2-4 ∈[30%,60%] 且 +2 级与 +4 级 ≥60%；中后期队 13 层 ∈[40%,65%]、14 层 ≥13 层、12 层 ≥13 层、15 层 ≤10%；毕业队 15 层 ≥85%、14 层 ≥15 层）、**新手引导**（7 项：任务前 6 条顺序与 `m_equip`、`runeEquips` 计数与预装不计、一键配装/应用方案计数且空方案不计、`missionProgress`、`tutorialView` 推进到 allDone、`skipTutorial`、`mergePersisted` 旧档兼容）、**战斗可读性**（2 项：CSS 字号 ≥12px、`lastBattleSeed` 初始值与 setter）、**存档迁移**（24 项：版本链顺序、缺版本按 0 处理、幂等、高版本/损坏/结构非法、低版本迁移前备份、高版本写锁、导出导入往返与错误分类、`mergePersisted` 不变量、**v1→v2 迁移链（W2 引导字段 + W3 新字段补齐、不覆盖已有值、链式等价、往返幂等、`mergePersisted` 旧档补默认值）**）、**埋点与诊断**（8 项：统一字段与过滤、环形上限、`trackOnce`、错误日志截断、首启/次日回访、诊断导出不含昵称且不动存档）、**W3 留存**（`tests/w3.test.ts` 31 项：定向重铸纯函数 4 项——费用倍率 ×1.0→×2.0 与满 5 次上限、只重掷指定下标且不与现有副属性重复、非法下标 / 满次返回 null、分解粉尘表；重铸 / 分解 / 锁定 store 6 项；7 日累计签到 4 项——不发卷轴钻石、同日不可重复、连领 7 天、断签不清零且体力封顶；星塔与周常 store 6 项——解锁、不耗体力不产符文、同周重复不发奖、跨周重置保留最高层、非法层抛错、weekly 走独立结算；周常计分结算 3 项——档位自动发奖不重发、`weeklyView` 跨周重置、非法分数归零；战斗定义注册表与星塔数据完整性 3 项——30 层 / BOSS 每 5 层 / 奖励公式 / 物种合法 / BOSS ×1.5、`getBattleDef` 四模式；星塔难度曲线 3 项（n=20 固定种子：新手队 1/3/5F 100%、中后期队 11F 100% 且 30F 0%、毕业队 26F 100% 且 30F 65%）；塔顶周常计分关 2 项——中位分 ADVANCED 5823 / MIDGAME 31271 / GRADUATE 55501 且梯度成立、`weeklyDamageScore` 确定性且等于敌方承伤合计 / 限时 8 回合）、**W4 冻结**（`tests/w4.test.ts` 6 项：只读生涯统计初始档与汇总不修改存档、SW 更新通知幂等与订阅取消、`public/sw.js` 占位符与 Vite 注入约束、5 套合成器场景配置互不相同与切换幂等） |
 | `npm run budget` | 体积预算检查（首屏 JS/JS+CSS、全部 JS、CSS、最大懒加载 chunk、单图与图片总量、`sprites.json`、woff2 总量），W2 D5 起 **fail 模式**（超限退出码 1） |
-| `npm run e2e` | Playwright 29 步真实浏览器回归：引导创建角色 → **首页新手引导卡（0/6 进度、去完成跳转、360×640 无溢出）** → 冒险进战斗（校验扣体力与待机帧循环/呼吸动画）→ 手动选技能选目标（校验**首场教学提示、技能高亮、目标高亮**、攻击/受击帧触发与自动复位、**记录战斗 seed**）→ 自动托管并结算（校验**策略面板 4 项与选择持久化**、通关记录、星级、再次挑战）→ 扫荡 ×3 → 符文秘境解锁与通关（校验**第 2 场自动托管提示**）→ 第 4 章解锁提示与秘境 11~15 层 → 十连保底与保底进度（校验**首十连必出 5★**）→ **引导进度推进到 4/6** → 灵兽详情用灵露与一键配装（校验**空槽引导条与前往符文背包**、`runeEquips` 计数）→ 满级升星与素材消耗守恒（校验狗粮筛选与**首次升星指引**）→ **6 步引导全部完成后引导卡消失** → 符文方案保存/应用/删除 → 符文强化装备卸下 → **W3 签到（红点 / 领第 1 天 / 同日不可重复 / 角标消失）** → **W3 星塔（解锁校验 / 1 层不耗体力通关发奖 / 同周重复不发奖 / 2 层解锁）** → **W3 周常（30 层解锁 / 8 回合限时 / 行动条冷却数字 / 计分结算与最高分同步）** → **W3 符文（定向重铸扣费与次数 / 锁定保护 / 单件分解 / 一键分解 ≤3★）** → 任务/每日/成就页签与一键领取 → 商店购买 → 图鉴里程碑领取与设置（动态 `/25`、版本号显示）→ 编队切换 → **导出诊断 / 导出存档 / 导入存档还原与拒绝高版本存档** → 刷新后存档保留 → 360×640 无横向溢出 → **埋点漏斗顺序、统一字段、无昵称与错误日志为空** → 重置存档 → 运行期零 JS 报错 |
-| `npm run e2e:offline` | 离线验收 7 步：SW 激活并预缓存清单全部资源（缓存名绑定构建版本）→ 断网后刷新从缓存进入且存档保留 → 离线遍历 5 个页签 → 离线进入 1-1 自动托管通关 → 离线打开任务 / 商店 / 设置弹窗 → 无应用级 JS 报错 |
+| `npm run e2e` | Playwright 29 步真实浏览器回归：引导创建角色 → **首页新手引导卡（0/6 进度、去完成跳转、360×640 无溢出）** → 冒险进战斗（校验扣体力与待机帧循环/呼吸动画）→ 手动选技能选目标（校验**首场教学提示、技能高亮、目标高亮**、攻击/受击帧触发与自动复位、**记录战斗 seed**）→ 自动托管并结算（校验**策略面板 4 项与选择持久化**、通关记录、星级、再次挑战）→ 扫荡 ×3 → 符文秘境解锁与通关（校验**第 2 场自动托管提示**）→ 第 4 章解锁提示与秘境 11~15 层 → 十连保底与保底进度（校验**首十连必出 5★**）→ **引导进度推进到 4/6** → 灵兽详情用灵露与一键配装（校验**空槽引导条与前往符文背包**、`runeEquips` 计数）→ 满级升星与素材消耗守恒（校验狗粮筛选与**首次升星指引**）→ **6 步引导全部完成后引导卡消失** → 符文方案保存/应用/删除 → 符文强化装备卸下 → **W3 签到（红点 / 领第 1 天 / 同日不可重复 / 角标消失）** → **W3 星塔（解锁校验 / 1 层不耗体力通关发奖 / 同周重复不发奖 / 2 层解锁）** → **W3 周常（30 层解锁 / 8 回合限时 / 行动条冷却数字 / 计分结算与最高分同步）** → **W3 符文（定向重铸扣费与次数 / 锁定保护 / 单件分解 / 一键分解 ≤3★）** → 任务/每日/成就页签与一键领取 → 商店购买 → 图鉴里程碑领取与设置（动态 `/25`、版本号显示、**生涯统计展开并与存档逐项比对**）→ 编队切换 → **导出诊断 / 导出存档 / 导入存档还原与拒绝高版本存档** → 刷新后存档保留（**W4 改为刷新前后快照对比**）→ 360×640 无横向溢出 → **埋点漏斗顺序、统一字段、无昵称与错误日志为空** → 重置存档 → 运行期零 JS 报错 |
+| `npm run e2e:offline` | 离线验收 **8 步**：SW 激活并预缓存清单全部资源（缓存名绑定构建版本；校验 `dist/sw.js` 已注入构建哈希、manifest 为 standalone + 192/512 图标）→ 断网后刷新从缓存进入且存档保留 → 离线遍历 5 个页签 → 离线进入 1-1 自动托管通关 → 离线打开任务 / 商店 / 设置弹窗 → **模拟新版本发布：`registration.update()` 触发 SW 更新、新缓存建立、页面出现「发现新版本」提示、点击刷新后存档保留** → 无应用级 JS 报错 |
 | `npm run verify` | `typecheck → test → build → budget` |
 | `npm run verify:all` | `verify → e2e → e2e:offline` |
 
@@ -248,7 +248,7 @@ python scripts/build_battle_bg.py  # 把 art-source/backgrounds/*.png 处理为 
 
 ## 六、部署
 
-- **静态托管 / PWA**：`npm run build` 后上传 `dist/` 全部内容即可（含构建生成的 `sw-manifest.json`）；`manifest.webmanifest`、`sw.js` 与预缓存清单均使用相对路径，支持部署在子目录。每次发版构建哈希会自动变化，SW 据此更新缓存；内容/数值改版时请手动把 `vite.config.ts` 的 `CONTENT_VERSION` +1（会写入埋点与诊断，便于按内容版本对比漏斗）。
+- **静态托管 / PWA**：`npm run build` 后上传 `dist/` 全部内容即可（含构建生成的 `sw-manifest.json` 与注入哈希的 `sw.js`）；`manifest.webmanifest`、`sw.js` 与预缓存清单均使用相对路径，支持部署在子目录。每次发版构建哈希会自动变化并注入 `sw.js`，SW 据此更新缓存并在已有控制器的页面提示刷新；内容/数值改版时请手动把 `vite.config.ts` 的 `CONTENT_VERSION` +1（会写入埋点与诊断，便于按内容版本对比漏斗）。
 - **打包成 App**：用 Capacitor 或任意 WebView 壳加载 `dist/index.html`，已在竖屏与窄屏下验证布局。
 - **小程序**：作为 WebView 页面嵌入小程序（`web-view` 组件指向托管地址），或将 `src/game` 逻辑层直接复用到小程序原生渲染层——逻辑层不依赖任何浏览器 API，仅渲染层需要重写。
 
