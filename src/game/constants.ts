@@ -145,6 +145,8 @@ export const GACHA_PITY = 60;
 
 export const ELEMENT_ADVANTAGE = 1.25;
 export const ELEMENT_DISADVANTAGE = 0.8;
+/** 单个目标身上的护盾总量上限（占目标生命上限比例） */
+export const SHIELD_MAX_HP_RATIO = 0.5;
 
 export const BUFF_VALUES = {
   ATK_UP: 0.3,

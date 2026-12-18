@@ -1614,6 +1614,14 @@ export interface MissionView {
   claimed: boolean;
 }
 
+/** 可领取奖励的条目排在前面，其余保持原顺序 */
+export function sortMissionViews(views: MissionView[]): MissionView[] {
+  return [
+    ...views.filter((v) => v.complete && !v.claimed),
+    ...views.filter((v) => !(v.complete && !v.claimed)),
+  ];
+}
+
 export function missionViews(state: Pick<GameData, 'stats' | 'missionsClaimed'>): MissionView[] {
   return MISSIONS.map((def) => {
     const progress = Math.min(def.target, missionProgress(def, state.stats));

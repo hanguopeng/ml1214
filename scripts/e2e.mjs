@@ -114,6 +114,17 @@ try {
     await page.click('[data-testid="nav-adventure"]');
     await page.waitForSelector('[data-testid="adv-tab-story"]');
     await page.click('[data-testid="stage-1-1"]');
+    await settleFrames();
+    const previewText = await page.locator('[data-testid="enemy-preview"]').innerText();
+    const previewChips = await page.locator('[data-testid="enemy-preview"] .enemy-chip').count();
+    expect(previewChips === 3, `1-1 出场怪物应按物种去重为 3 种，实际 ${previewChips}`);
+    expect(!previewText.includes('第1波'), `出场怪物不应按波次展示: ${previewText}`);
+    expect(
+      previewText.includes('风绒球') && previewText.includes('火苗猪') && previewText.includes('光萤'),
+      `出场怪物内容异常: ${previewText}`
+    );
+    const dropPreview = await page.locator('.detail-panel').first().innerText();
+    expect(dropPreview.includes('灵兽 5%'), `普通关灵兽掉率预览应为 5%: ${dropPreview}`);
     await shot('03-adventure.png');
     const staminaBefore = await state(() => window.__starbond.game.getState().resources.stamina);
     await page.click('[data-testid="stage-start"]');
@@ -187,6 +198,7 @@ try {
 
   await step('战斗：切换自动托管并完成结算', async () => {
     await page.click('[data-testid="battle-auto"]');
+    await waitState(() => window.__starbond.game.getState().settings.autoBattle === true, undefined, 3000);
     // W2：策略按钮展开选择面板并切换策略
     await page.waitForSelector('[data-testid="battle-strategy"]', { timeout: 5000 });
     await page.click('[data-testid="battle-strategy"]');
@@ -214,6 +226,8 @@ try {
     const staminaBefore = await state(() => window.__starbond.game.getState().resources.stamina);
     await page.click('[data-testid="result-retry"]');
     await page.waitForSelector('[data-testid="battle-result"]', { state: 'detached', timeout: 5000 });
+    await page.waitForSelector('[data-testid="battle-auto"].on', { timeout: 5000 });
+    await waitState(() => window.__starbond.game.getState().settings.autoBattle === true, undefined, 3000);
     const staminaAfter = await state(() => window.__starbond.game.getState().resources.stamina);
     expect(staminaAfter === staminaBefore - 4, `再次挑战应再扣 4 体力：${staminaBefore} -> ${staminaAfter}`);
     await page.waitForSelector('[data-testid="battle-result"]', { timeout: 90000 });
@@ -264,11 +278,10 @@ try {
     await page.click('[data-testid="floor-start"]');
     await page.waitForSelector('[data-testid="battle-screen"]', { timeout: 8000 });
     await page.waitForSelector('[data-testid="battle-auto"]');
-    // W2：第 2 场起提示可开自动托管（仅提示一次）
-    await page.waitForSelector('[data-testid="battle-auto-tip"]', { timeout: 5000 });
-    await shot('08a-auto-tip.png');
+    // 自动战斗状态跨战斗保留：上一场开启后，新战斗直接处于自动托管中
     const autoOn = await page.locator('[data-testid="battle-auto"]').evaluate((el) => el.classList.contains('on'));
-    if (!autoOn) await page.click('[data-testid="battle-auto"]');
+    expect(autoOn, '上一场开启自动托管后，新战斗应保留自动战斗状态');
+    await shot('08a-auto-retained.png');
     await page.waitForSelector('[data-testid="battle-result"]', { timeout: 90000 });
     await waitState(
       () => (document.querySelector('[data-testid="result-title"]')?.textContent ?? '').includes('战斗胜利'),
@@ -582,6 +595,8 @@ try {
     expect(lockToast.includes('解锁'), `未解锁层提示异常: ${lockToast}`);
     await page.click('[data-testid="tower-floor-1"]');
     await page.waitForSelector('[data-testid="tower-start"]');
+    // 关闭自动托管后再进战斗：验证第 2 场起的自动托管提示与开关持久化
+    await state(() => window.__starbond.game.getState().updateSettings({ autoBattle: false }));
     // 把体力设为 50，验证爬塔不扣体力
     await state(() => {
       const g = window.__starbond.game;
@@ -595,8 +610,12 @@ try {
     await page.click('[data-testid="tower-start"]');
     await page.waitForSelector('[data-testid="battle-screen"]', { timeout: 8000 });
     await page.waitForSelector('[data-testid="battle-auto"]');
+    await page.waitForSelector('[data-testid="battle-auto-tip"]', { timeout: 5000 });
+    await shot('08a-auto-tip.png');
     const autoOn = await page.locator('[data-testid="battle-auto"]').evaluate((el) => el.classList.contains('on'));
-    if (!autoOn) await page.click('[data-testid="battle-auto"]');
+    expect(!autoOn, '设置关闭自动托管后，新战斗应保持关闭');
+    await page.click('[data-testid="battle-auto"]');
+    await waitState(() => window.__starbond.game.getState().settings.autoBattle === true, undefined, 3000);
     await page.waitForSelector('[data-testid="battle-result"]', { timeout: 90000 });
     await waitState(
       () => (document.querySelector('[data-testid="result-title"]')?.textContent ?? '').includes('战斗胜利'),
@@ -659,7 +678,12 @@ try {
     await page.waitForSelector('[data-testid="battle-screen"]', { timeout: 8000 });
     await page.waitForSelector('[data-testid="battle-auto"]');
     const autoOn = await page.locator('[data-testid="battle-auto"]').evaluate((el) => el.classList.contains('on'));
-    if (!autoOn) await page.click('[data-testid="battle-auto"]');
+    expect(autoOn, '上一场开启自动托管后，新战斗应保留自动战斗状态');
+    // 战斗中关闭再开启自动托管：两种切换都写回 settings
+    await page.click('[data-testid="battle-auto"]');
+    await waitState(() => window.__starbond.game.getState().settings.autoBattle === false, undefined, 3000);
+    await page.click('[data-testid="battle-auto"]');
+    await waitState(() => window.__starbond.game.getState().settings.autoBattle === true, undefined, 3000);
     // 行动条冷却数字：冷却中的单位显示剩余冷却回合数
     await page.waitForSelector('[data-testid^="battle-to-cd-"]', { timeout: 30000 });
     const cdInfo = await state(() => {
@@ -852,6 +876,11 @@ try {
     await page.waitForSelector('[data-testid="missions-modal"]');
     await settleFrames();
     const claimAll = page.locator('[data-testid="claim-all-missions"]');
+    const taskHasClaimable = (await page.locator('[data-testid="missions-tab-tasks"] .missions-tab-badge').count()) > 0;
+    if (taskHasClaimable) {
+      const firstTask = await page.locator('[data-testid="missions-modal"] .mission-item').first().innerText();
+      expect(firstTask.includes('可领取'), `可领取任务应排最前: ${firstTask}`);
+    }
     const goldBefore = await state(() => window.__starbond.game.getState().resources.gold);
     if (!(await claimAll.isDisabled())) {
       await claimAll.click();
@@ -870,6 +899,11 @@ try {
     await settleFrames();
     await shot('17b-missions-daily.png');
     const dailyClaimAll = page.locator('[data-testid="claim-all-missions"]');
+    const dailyHasClaimable = (await page.locator('[data-testid="missions-tab-daily"] .missions-tab-badge').count()) > 0;
+    if (dailyHasClaimable) {
+      const firstDaily = await page.locator('[data-testid="missions-modal"] .mission-item').first().innerText();
+      expect(firstDaily.includes('可领取'), `可领取每日任务应排最前: ${firstDaily}`);
+    }
     if (!(await dailyClaimAll.isDisabled())) {
       await dailyClaimAll.click();
       const td = await waitToast('领取');
@@ -884,6 +918,11 @@ try {
     await settleFrames();
     const achItems = await page.locator('[data-testid="missions-modal"] .mission-item').count();
     expect(achItems >= 10, `成就列表数量异常: ${achItems}`);
+    const achHasClaimable = (await page.locator('[data-testid="missions-tab-achievements"] .missions-tab-badge').count()) > 0;
+    if (achHasClaimable) {
+      const firstAch = await page.locator('[data-testid="missions-modal"] .mission-item').first().innerText();
+      expect(firstAch.includes('可领取'), `可领取成就应排最前: ${firstAch}`);
+    }
     await shot('17c-missions-achievements.png');
     await page.locator('[data-testid="missions-modal"] [data-testid="modal-close"]').click();
     await page.waitForSelector('[data-testid="missions-modal"]', { state: 'detached' });

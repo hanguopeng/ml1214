@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { SPECIES_LIST, SPECIES_MAP, SUMMON_POOL } from '../src/data/species';
-import { CHAPTERS, STAGES, STORY_RUNE_SETS, DUNGEON_FLOORS } from '../src/data/stages';
+import { CHAPTERS, STAGES, STORY_RUNE_SETS, DUNGEON_FLOORS, previewEnemies } from '../src/data/stages';
 import { RUNE_SETS } from '../src/data/runes';
+import { SHIELD_MAX_HP_RATIO } from '../src/game/constants';
 import { mulberry32 } from '../src/game/rng';
 import { generateRune, upgradeRuneOnce } from '../src/game/runes';
 import type { Monster, Role, Rune, RuneSetId } from '../src/game/types';
@@ -126,6 +127,70 @@ describe('内容数据完整性', () => {
         expect(Object.prototype.hasOwnProperty.call(RUNE_SETS, sid)).toBe(true);
       }
     }
+  });
+
+  it('故事关灵兽掉率：普通关 5%，BOSS 关 10%', () => {
+    let bossCount = 0;
+    for (const st of STAGES) {
+      const boss = st.waves.some((w) => w.some((e) => e.boss));
+      if (boss) bossCount++;
+      expect(st.fodderDrops.length, `${st.id} 应配置灵兽掉落`).toBeGreaterThan(0);
+      expect(st.fodderChance, `${st.id} 灵兽掉率`).toBe(boss ? 0.1 : 0.05);
+    }
+    expect(bossCount).toBe(5);
+  });
+
+  it('关卡出场怪物预览跨波次按物种去重并保留最强规格与 BOSS 标记', () => {
+    const p11 = previewEnemies(STAGES.find((s) => s.id === '1-1')!.waves);
+    expect(p11.map((e) => e.speciesId)).toEqual(['fengrong', 'huomiao', 'guangying']);
+    expect(p11[0]).toMatchObject({ star: 2, level: 2, boss: false });
+
+    const p14 = previewEnemies(STAGES.find((s) => s.id === '1-4')!.waves);
+    expect(p14.map((e) => e.speciesId)).toEqual(['fengrong', 'guangying', 'fengling']);
+    expect(p14.find((e) => e.speciesId === 'fengling')).toMatchObject({ star: 3, level: 8, boss: true });
+    expect(p14.find((e) => e.speciesId === 'fengrong')).toMatchObject({ star: 2, level: 6, boss: false });
+
+    const synth = previewEnemies([
+      [{ speciesId: 'x', star: 2, level: 1 }, { speciesId: 'y', star: 3, level: 5, boss: true }],
+      [{ speciesId: 'x', star: 3, level: 2 }, { speciesId: 'y', star: 4, level: 2 }],
+    ]);
+    expect(synth.find((e) => e.speciesId === 'x')).toMatchObject({ star: 3, level: 2, boss: false });
+    expect(synth.find((e) => e.speciesId === 'y')).toMatchObject({ star: 4, level: 2, boss: true });
+  });
+
+  it('护盾技能系数与技能描述一致，并标注 50% 生命上限', () => {
+    const expected: Record<string, [number, number | null]> = {
+      longji_s2: [0.09, 0.28],
+      yaoguang_s2: [0.09, 0.25],
+      shuangjing_s2: [0.15, 0.5],
+      xuanjia_s3: [0.1, 0.35],
+      linghua_s2: [0.05, 0.25],
+      rongyan_s2: [0.12, 0.25],
+      guangtuan_s2: [0.1, 0.3],
+      paopao_s2: [0.09, null],
+    };
+    const seen = new Set<string>();
+    for (const sp of SPECIES_LIST) {
+      for (const sk of sp.skills) {
+        const eff = sk.effects.find((e) => e.type === 'shield');
+        if (!eff || eff.type !== 'shield') continue;
+        const spec = expected[sk.id];
+        expect(spec, `未登记的护盾技能 ${sk.id}`).toBeDefined();
+        const hp = eff.hpPct ?? 0;
+        const atk = eff.atkPct ?? null;
+        expect(hp).toBe(spec[0]);
+        expect(atk).toBe(spec[1]);
+        expect(sk.desc, `${sk.id} 描述生命系数`).toContain(`自身${Math.round(hp * 100)}%生命`);
+        if (atk != null) {
+          expect(sk.desc, `${sk.id} 描述攻击系数`).toContain(`+${Math.round(atk * 100)}%攻击`);
+        }
+        expect(sk.desc, `${sk.id} 描述应标注护盾上限`).toContain(
+          `上限为目标生命${Math.round(SHIELD_MAX_HP_RATIO * 100)}%`
+        );
+        seen.add(sk.id);
+      }
+    }
+    expect(seen.size).toBe(Object.keys(expected).length);
   });
 
   it('符文秘境层数、套装与星级权重合法', () => {

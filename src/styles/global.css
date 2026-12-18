@@ -13,8 +13,8 @@
   --line-soft: #352b68;
   --ink: #0a0817;
   --text: #f3eeff;
-  --muted: #a79cd6;
-  --dim: #7d72b0;
+  --muted: #b9b0e8;
+  --dim: #9a90cf;
   --gold: #ffcf5c;
   --gold-d: #c98a2b;
   --pink: #ff7aa8;
@@ -149,8 +149,8 @@ img {
 .t-muted { color: var(--muted); }
 .t-dim { color: var(--dim); }
 
-.fs10 { font-size: 10px; }
-.fs11 { font-size: 11px; }
+.fs10 { font-size: 11px; }
+.fs11 { font-size: 12px; }
 .fs12 { font-size: 12px; }
 .fs13 { font-size: 13px; }
 .fs14 { font-size: 14px; }
@@ -243,7 +243,7 @@ img {
 .lv-chip {
   display: inline-flex;
   align-items: center;
-  font-size: 10px;
+  font-size: 11px;
   color: #1c1305;
   background: var(--gold);
   border: 1px solid var(--ink);
@@ -283,10 +283,17 @@ img {
 }
 
 .res .res-val {
-  font-family: var(--font-num);
-  font-size: 8px;
-  letter-spacing: 0.2px;
+  font-family: var(--font-cn);
+  font-size: 12px;
   color: var(--text);
+  line-height: 1;
+}
+.res.stamina {
+  flex: 1.55;
+}
+.res .res-timer {
+  font-size: 11px;
+  color: var(--muted);
   line-height: 1;
 }
 
@@ -356,8 +363,8 @@ img {
   padding: 6px 0 5px;
   cursor: pointer;
   position: relative;
-  color: var(--dim);
-  font-size: 11px;
+  color: var(--muted);
+  font-size: 12px;
   transition: color 0.1s;
 }
 
@@ -520,7 +527,7 @@ img {
 }
 .btn.xs {
   padding: 3px 6px;
-  font-size: 11px;
+  font-size: 12px;
   gap: 2px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 2px 0 #6b4a12;
 }
@@ -536,8 +543,8 @@ img {
   flex: 1;
 }
 .btn .cost {
-  font-family: var(--font-num);
-  font-size: 8px;
+  font-family: var(--font-cn);
+  font-size: 12px;
   opacity: 0.9;
 }
 
@@ -586,7 +593,7 @@ img {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 9px;
+  font-size: 10px;
   color: #fff;
   text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 -1px 0 #000;
   line-height: 1;
@@ -600,7 +607,7 @@ img {
   align-items: center;
   gap: 3px;
   padding: 1px 5px;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.4;
   border: 1px solid var(--ink);
   background: #2e2560;
@@ -639,7 +646,7 @@ img {
   align-items: center;
   gap: 0;
   font-family: var(--font-cn);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1;
   letter-spacing: -1px;
   color: var(--gold);
@@ -673,7 +680,7 @@ img {
   margin-top: 2px;
 }
 .section-head .more {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   cursor: pointer;
 }
@@ -750,25 +757,40 @@ img {
 .stat-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px 10px;
+  gap: 6px 8px;
 }
 .stat-cell {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 3px 6px;
+  gap: 8px;
+  padding: 5px 8px;
   background: rgba(0, 0, 0, 0.22);
   border: 1px solid #352b68;
   font-size: 12px;
 }
 .stat-cell .k {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 1.3;
 }
 .stat-cell .v {
-  font-family: var(--font-num);
-  font-size: 8px;
-  color: var(--text);
+  font-family: var(--font-cn);
+  font-size: 12px;
+  color: #fff;
+  line-height: 1.3;
+}
+.stat-cell .vals {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+.stat-cell .v-add {
+  font-family: var(--font-cn);
+  font-size: 12px;
+  color: var(--green);
+  line-height: 1.3;
 }
 
 /* ============ 灵兽卡片 ============ */
@@ -829,8 +851,8 @@ img {
   position: absolute;
   left: 2px;
   top: 2px;
-  font-family: var(--font-num);
-  font-size: 7px;
+  font-family: var(--font-cn);
+  font-size: 12px;
   color: #fff;
   background: rgba(10, 8, 23, 0.78);
   padding: 2px 3px;
@@ -852,7 +874,7 @@ img {
 .mcard-name {
   width: 100%;
   text-align: center;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text);
   line-height: 1.3;
   overflow: hidden;
@@ -937,25 +959,26 @@ img {
   background: radial-gradient(circle at 50% 45%, var(--rc-soft, rgba(255, 255, 255, 0.18)) 0%, transparent 68%);
 }
 .rune-set-name {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--rc, var(--text));
   line-height: 1.3;
   text-shadow: 0 1px 0 var(--ink);
 }
 .rune-main {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--text);
   line-height: 1.4;
   white-space: nowrap;
 }
 .rune-lv {
-  font-family: var(--font-num);
-  font-size: 7px;
+  font-family: var(--font-cn);
+  font-size: 12px;
+  line-height: 1.2;
   color: var(--gold);
   margin-top: 2px;
 }
 .rune-slot {
-  font-size: 9px;
+  font-size: 11px;
   color: var(--dim);
 }
 
@@ -977,7 +1000,7 @@ img {
   background: #171235;
   border: 2px dashed #3a2f75;
   cursor: pointer;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--dim);
 }
 .rune-slot-box.filled {
@@ -990,7 +1013,7 @@ img {
   position: absolute;
   top: 1px;
   left: 3px;
-  font-size: 9px;
+  font-size: 10px;
   color: var(--dim);
 }
 
@@ -1188,7 +1211,7 @@ img {
   filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.4));
 }
 .team-slot .ts-name {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text);
   max-width: 100%;
   overflow: hidden;
@@ -1199,8 +1222,8 @@ img {
   position: absolute;
   left: 1px;
   top: 1px;
-  font-family: var(--font-num);
-  font-size: 6px;
+  font-family: var(--font-cn);
+  font-size: 12px;
   color: #fff;
   background: rgba(10, 8, 23, 0.8);
   padding: 2px 2px;
@@ -1336,8 +1359,8 @@ img {
   justify-content: center;
   background: #171235;
   border: 2px solid #4b3d8f;
-  font-family: var(--font-num);
-  font-size: 8px;
+  font-family: var(--font-cn);
+  font-size: 12px;
   color: var(--gold);
   line-height: 1.3;
 }
@@ -1347,7 +1370,7 @@ img {
   line-height: 1.3;
 }
 .stage-item .st-desc {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
   line-height: 1.35;
   display: -webkit-box;
@@ -1359,7 +1382,7 @@ img {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
   margin-top: 2px;
 }
@@ -1380,8 +1403,8 @@ img {
   border: 2px solid #4b3d8f;
   box-shadow: 0 0 0 2px var(--ink);
   cursor: pointer;
-  font-family: var(--font-num);
-  font-size: 9px;
+  font-family: var(--font-cn);
+  font-size: 12px;
   color: var(--text);
   gap: 3px;
 }
@@ -1523,8 +1546,8 @@ img {
   display: flex;
   align-items: center;
   gap: 3px;
-  font-family: var(--font-num);
-  font-size: 8px;
+  font-family: var(--font-cn);
+  font-size: 12px;
   opacity: 0.92;
 }
 .summon-btn.one {
@@ -1608,7 +1631,7 @@ img {
   filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.4));
 }
 .gacha-card .gc-name {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.3;
   white-space: nowrap;
   overflow: hidden;
@@ -1619,8 +1642,8 @@ img {
   position: absolute;
   top: 2px;
   left: 2px;
-  font-family: var(--font-num);
-  font-size: 6px;
+  font-family: var(--font-cn);
+  font-size: 12px;
   color: #241604;
   background: var(--gold);
   border: 1px solid var(--ink);
@@ -1747,7 +1770,7 @@ img {
   line-height: 1.3;
 }
 .skill-item .sk-desc {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   line-height: 1.45;
 }
@@ -1766,7 +1789,7 @@ img {
   border: 2px solid #4b3d8f;
   box-shadow: 0 0 0 2px var(--ink), 0 2px 0 rgba(0, 0, 0, 0.4);
   cursor: pointer;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text);
 }
 .potion-btn:active:not(:disabled) {
@@ -1777,13 +1800,15 @@ img {
   cursor: not-allowed;
 }
 .potion-btn .pb-exp {
-  font-family: var(--font-num);
-  font-size: 7px;
+  font-family: var(--font-cn);
+  font-size: 12px;
+  line-height: 1.25;
   color: var(--green);
 }
 .potion-btn .pb-count {
-  font-family: var(--font-num);
-  font-size: 7px;
+  font-family: var(--font-cn);
+  font-size: 12px;
+  line-height: 1.25;
   color: var(--gold);
 }
 
@@ -1841,19 +1866,19 @@ img {
   border: 1px solid #352b68;
 }
 .starup-preview .arrow {
-  font-family: var(--font-num);
-  font-size: 10px;
+  font-family: var(--font-cn);
+  font-size: 12px;
   color: var(--gold);
 }
 .starup-col {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .starup-col .sc-title {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 /* ============ 符文详情 ============ */
@@ -1891,11 +1916,11 @@ img {
   border-bottom: none;
 }
 .stat-line .sl-val {
-  font-family: var(--font-num);
-  font-size: 8px;
+  font-family: var(--font-cn);
+  font-size: 12px;
 }
 .set-bonus-line {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--dim);
   padding: 2px 0;
@@ -1923,7 +1948,7 @@ img {
 }
 .reward-item .rw-label {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -1931,8 +1956,8 @@ img {
   white-space: nowrap;
 }
 .reward-item .rw-val {
-  font-family: var(--font-num);
-  font-size: 8px;
+  font-family: var(--font-cn);
+  font-size: 12px;
   color: var(--gold);
   flex-shrink: 0;
 }
@@ -2459,9 +2484,9 @@ img {
 .unit-shield-num {
   position: absolute;
   right: 1px;
-  top: -11px;
-  font-family: var(--font-num);
-  font-size: 6px;
+  top: -14px;
+  font-family: var(--font-cn);
+  font-size: 12px;
   color: #bfefff;
   text-shadow: 0 1px 0 #000;
   pointer-events: none;
@@ -2857,14 +2882,14 @@ img {
   top: -7px;
   right: -6px;
   z-index: 3;
-  min-width: 22px;
+  min-width: 24px;
   height: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 4px;
-  font-family: var(--font-num);
-  font-size: 10px;
+  padding: 0 3px;
+  font-family: var(--font-cn);
+  font-size: 12px;
   color: #fff;
   background: #c43a50;
   border: 2px solid var(--ink);
@@ -3237,8 +3262,8 @@ img {
   display: flex;
   gap: 6px;
   flex-shrink: 0;
-  font-family: var(--font-num);
-  font-size: 10px;
+  font-family: var(--font-cn);
+  font-size: 12px;
 }
 .rs-vals b {
   font-weight: normal;
@@ -3302,13 +3327,13 @@ img {
   border: 1px solid #352b68;
 }
 .sweep-stat .ss-v {
-  font-family: var(--font-num);
-  font-size: 11px;
+  font-family: var(--font-cn);
+  font-size: 12px;
   color: var(--gold);
   line-height: 1.4;
 }
 .sweep-stat .ss-k {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
 }
 

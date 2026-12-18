@@ -7,7 +7,7 @@ import { useUi } from '../game/uiStore';
 import { getSpecies } from '../data/species';
 import { RUNE_SETS, SLOT_NAMES } from '../data/runes';
 import { ELEMENTS, POTION_EXP, POTION_META, ROLES, formatNum } from '../game/constants';
-import { maxLevelOf, runesOfMonster } from '../game/stats';
+import { computeBaseStats, maxLevelOf, runesOfMonster } from '../game/stats';
 import { unitExpProgress } from '../game/progression';
 import { playSfx } from '../audio/sfx';
 import type { PresetSlot } from '../game/types';
@@ -49,6 +49,7 @@ export function MonsterDetailModal() {
   const sp = getSpecies(monster.speciesId);
   const el = ELEMENTS[sp.element];
   const stats = monsterStats({ runes }, monster);
+  const base = computeBaseStats(sp, monster.star, monster.level);
   const maxLv = maxLevelOf(monster.star);
   const isMaxLv = monster.level >= maxLv;
   const exp = unitExpProgress(monster);
@@ -139,19 +140,28 @@ export function MonsterDetailModal() {
     toast(`已删除方案 ${label}`, 'info');
   };
 
-  const statCells: [string, string][] = [
-    ['生命', formatNum(stats.hp)],
-    ['攻击', formatNum(stats.atk)],
-    ['防御', formatNum(stats.def)],
-    ['速度', String(stats.spd)],
-    ['暴击率', `${Number(stats.critRate.toFixed(1))}%`],
-    ['暴击伤害', `${Number(stats.critDmg.toFixed(1))}%`],
-    ['效果命中', `${Number(stats.acc.toFixed(1))}%`],
-    ['效果抵抗', `${Number(stats.res.toFixed(1))}%`],
+  const pct = (v: number) => `${Number(v.toFixed(1))}%`;
+  /** 附加属性文本（符文/套装加成），无加成或四舍五入为 0 时省略 */
+  const addText = (total: number, baseVal: number, fmt: (v: number) => string): string | null => {
+    const d = total - baseVal;
+    if (!(d > 0)) return null;
+    const s = fmt(d);
+    return /^0(\.0+)?%?$/.test(s) ? null : `+${s}`;
+  };
+
+  const statCells: { k: string; base: string; add: string | null }[] = [
+    { k: '生命', base: formatNum(base.hp), add: addText(stats.hp, base.hp, formatNum) },
+    { k: '攻击', base: formatNum(base.atk), add: addText(stats.atk, base.atk, formatNum) },
+    { k: '防御', base: formatNum(base.def), add: addText(stats.def, base.def, formatNum) },
+    { k: '速度', base: String(base.spd), add: addText(stats.spd, base.spd, formatNum) },
+    { k: '暴击率', base: pct(base.critRate), add: addText(stats.critRate, base.critRate, pct) },
+    { k: '暴击伤害', base: pct(base.critDmg), add: addText(stats.critDmg, base.critDmg, pct) },
+    { k: '效果命中', base: pct(base.acc), add: addText(stats.acc, base.acc, pct) },
+    { k: '效果抵抗', base: pct(base.res), add: addText(stats.res, base.res, pct) },
   ];
-  if (stats.lifesteal > 0) statCells.push(['吸血', `${(stats.lifesteal * 100).toFixed(0)}%`]);
-  if (stats.violentChance > 0) statCells.push(['暴走概率', `${(stats.violentChance * 100).toFixed(0)}%`]);
-  if (stats.counterChance > 0) statCells.push(['反击概率', `${(stats.counterChance * 100).toFixed(0)}%`]);
+  if (stats.lifesteal > 0) statCells.push({ k: '吸血', base: '0%', add: `+${(stats.lifesteal * 100).toFixed(0)}%` });
+  if (stats.violentChance > 0) statCells.push({ k: '暴走概率', base: '0%', add: `+${(stats.violentChance * 100).toFixed(0)}%` });
+  if (stats.counterChance > 0) statCells.push({ k: '反击概率', base: '0%', add: `+${(stats.counterChance * 100).toFixed(0)}%` });
 
   return (
     <Modal
@@ -256,13 +266,25 @@ export function MonsterDetailModal() {
         })}
       </div>
 
-      {/* 属性 */}
-      <div className="fs12 t-gold mb6">属性面板</div>
-      <div className="stat-grid mb8">
-        {statCells.map(([k, v]) => (
-          <div key={k} className="stat-cell">
-            <span className="k">{k}</span>
-            <span className="v">{v}</span>
+      {/* 属性：基础属性（白）+ 附加属性（绿） */}
+      <div className="row between mb6">
+        <span className="fs12 t-gold">属性面板</span>
+        <span className="fs12 t-muted" data-testid="stat-legend">
+          基础<span className="t-green"> + 附加</span>
+        </span>
+      </div>
+      <div className="stat-grid mb8" data-testid="monster-stats">
+        {statCells.map((c) => (
+          <div key={c.k} className="stat-cell">
+            <span className="k">{c.k}</span>
+            <span className="vals">
+              <span className="v">{c.base}</span>
+              {c.add && (
+                <span className="v-add" data-testid={`stat-add-${c.k}`}>
+                  {c.add}
+                </span>
+              )}
+            </span>
           </div>
         ))}
       </div>

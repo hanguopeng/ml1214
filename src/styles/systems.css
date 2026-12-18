@@ -46,16 +46,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 16px;
-  height: 16px;
+  min-width: 18px;
+  height: 18px;
   padding: 0 4px;
-  font-family: var(--font-num);
-  font-size: 7px;
+  font-family: var(--font-cn);
+  font-size: 12px;
   line-height: 1;
   color: #fff;
   background: var(--red);
   border: 1px solid var(--ink);
-  border-radius: 8px;
+  border-radius: 9px;
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
   flex-shrink: 0;
 }
@@ -158,7 +158,7 @@
 }
 
 .milestone-item .ms-reward {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--gold);
   margin-top: 2px;
   line-height: 1.4;
@@ -178,16 +178,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 16px;
-  height: 16px;
+  min-width: 18px;
+  height: 18px;
   padding: 0 4px;
-  font-family: var(--font-num);
-  font-size: 7px;
+  font-family: var(--font-cn);
+  font-size: 12px;
   line-height: 1;
   color: #fff;
   background: var(--red);
   border: 1px solid var(--ink);
-  border-radius: 8px;
+  border-radius: 9px;
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
   pointer-events: none;
 }

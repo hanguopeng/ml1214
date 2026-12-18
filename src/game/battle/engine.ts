@@ -11,6 +11,7 @@ import {
   BUFF_VALUES,
   DEBUFF_IDS,
   ELEMENTS,
+  SHIELD_MAX_HP_RATIO,
   ELEMENT_ADVANTAGE,
   ELEMENT_DISADVANTAGE,
 } from '../constants';
@@ -595,21 +596,25 @@ export class BattleEngine {
 
   private applyShield(target: BattleUnit, amount: number, turns: number, sourceId: string, events: BattleEvent[]) {
     if (!target.alive || amount <= 0) return;
+    const cap = Math.max(1, Math.round(target.maxHp * SHIELD_MAX_HP_RATIO));
     const existing = target.statuses.SHIELD;
+    const current = existing?.value ?? 0;
+    const actual = Math.min(amount, Math.max(0, cap - current));
+    if (actual <= 0) return;
     if (existing) {
-      existing.value += amount;
+      existing.value += actual;
       existing.turns = Math.max(existing.turns, turns);
       if (target.id === sourceId) existing.fresh = true;
     } else {
       target.statuses.SHIELD = {
         id: 'SHIELD',
         turns,
-        value: amount,
+        value: actual,
         fresh: target.id === sourceId,
         sourceId,
       };
     }
-    events.push({ type: 'shield', targetId: target.id, amount, turns });
+    events.push({ type: 'shield', targetId: target.id, amount: actual, turns });
   }
 
   private handleShieldEffect(

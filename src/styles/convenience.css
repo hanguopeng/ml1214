@@ -143,8 +143,8 @@
 }
 
 .starup-filter-count {
-  font-family: var(--font-num);
-  font-size: 7px;
+  font-family: var(--font-cn);
+  font-size: 12px;
   line-height: 1;
   color: var(--dim);
 }
@@ -160,13 +160,13 @@
 
 .starup-filter .chip {
   padding: 3px 7px;
-  font-size: 11px;
+  font-size: 12px;
   border-width: 2px;
   box-shadow: none;
 }
 
 .starup-filter-note {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.4;
   color: var(--orange);
 }
@@ -251,8 +251,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-num);
-  font-size: 7px;
+  font-family: var(--font-cn);
+  font-size: 12px;
   line-height: 1;
   color: #fff;
   text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;

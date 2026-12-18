@@ -211,7 +211,7 @@ export function RuneDetailModal() {
           <div className="row gap6 mt4">
             <Stars count={rune.grade} max={rune.grade} size="md" />
             <span className="fs11 t-muted">{rune.grade}★ 符文</span>
-            <span className="rune-lv" style={{ fontSize: 10 }}>+{rune.level}</span>
+            <span className="rune-lv">+{rune.level}</span>
             {locked && <Tag color="gold">已锁定</Tag>}
           </div>
           <div className="fs11 t-muted mt4">

@@ -62,8 +62,8 @@ export const SPECIES_LIST: Species[] = [
         { type: 'damage', scope: 'targets', mult: 1.0 },
         { type: 'status', scope: 'targets', status: 'FREEZE', turns: 1, chance: 0.35 },
       ]),
-      S('longji_s2', '沧溟龙鳞', 'shield', 3, 'ally', true, '为全体友方施加等同于自身12%生命+40%攻击的护盾（2回合），并提升防御2回合。', [
-        { type: 'shield', scope: 'allAllies', hpPct: 0.12, atkPct: 0.4, turns: 2 },
+      S('longji_s2', '沧溟龙鳞', 'shield', 3, 'ally', true, '为全体友方施加等同于自身9%生命+28%攻击的护盾（2回合，上限为目标生命50%），并提升防御2回合。', [
+        { type: 'shield', scope: 'allAllies', hpPct: 0.09, atkPct: 0.28, turns: 2 },
         { type: 'status', scope: 'allAllies', status: 'DEF_UP', turns: 2, chance: 1 },
       ]),
       S('longji_s3', '冰封龙域', 'frost', 4, 'enemy', true, '展开寒冰龙域，对敌方全体造成90%攻击伤害，60%概率冰冻1回合，60%概率减速2回合。', [
@@ -142,8 +142,8 @@ export const SPECIES_LIST: Species[] = [
         { type: 'damage', scope: 'targets', mult: 1.05 },
         { type: 'heal', scope: 'lowestAlly', atkPct: 0.35 },
       ]),
-      S('yaoguang_s2', '曜光壁垒', 'shield', 3, 'ally', true, '展开曜光壁垒，为全体友方施加等同于自身12%生命+35%攻击的护盾（2回合），净化1个减益并提升防御2回合。', [
-        { type: 'shield', scope: 'allAllies', hpPct: 0.12, atkPct: 0.35, turns: 2 },
+      S('yaoguang_s2', '曜光壁垒', 'shield', 3, 'ally', true, '展开曜光壁垒，为全体友方施加等同于自身9%生命+25%攻击的护盾（2回合，上限为目标生命50%），净化1个减益并提升防御2回合。', [
+        { type: 'shield', scope: 'allAllies', hpPct: 0.09, atkPct: 0.25, turns: 2 },
         { type: 'cleanse', scope: 'allAllies', count: 1 },
         { type: 'status', scope: 'allAllies', status: 'DEF_UP', turns: 2, chance: 1 },
       ]),
@@ -226,7 +226,7 @@ export const SPECIES_LIST: Species[] = [
         { type: 'damage', scope: 'targets', mult: 1.0 },
         { type: 'status', scope: 'targets', status: 'FREEZE', turns: 1, chance: 0.35 },
       ]),
-      S('shuangjing_s2', '霜华护佑', 'shield', 3, 'ally', false, '为一名友方施加等同于自身15%生命+50%攻击的护盾（2回合），并提升防御2回合。', [
+      S('shuangjing_s2', '霜华护佑', 'shield', 3, 'ally', false, '为一名友方施加等同于自身15%生命+50%攻击的护盾（2回合，上限为目标生命50%），并提升防御2回合。', [
         { type: 'shield', scope: 'targets', hpPct: 0.15, atkPct: 0.5, turns: 2 },
         { type: 'status', scope: 'targets', status: 'DEF_UP', turns: 2, chance: 1 },
       ]),
@@ -333,7 +333,7 @@ export const SPECIES_LIST: Species[] = [
         { type: 'status', scope: 'allEnemies', status: 'DEF_DOWN', turns: 2, chance: 0.7 },
         { type: 'atb', scope: 'allAllies', delta: 0.2 },
       ]),
-      S('xuanjia_s3', '玄甲护潮', 'shield', 4, 'ally', true, '为全体友方施加等同于自身10%生命+35%攻击的护盾（2回合），净化1个减益并恢复自身攻击50%的生命。', [
+      S('xuanjia_s3', '玄甲护潮', 'shield', 4, 'ally', true, '为全体友方施加等同于自身10%生命+35%攻击的护盾（2回合，上限为目标生命50%），净化1个减益并恢复自身攻击50%的生命。', [
         { type: 'shield', scope: 'allAllies', hpPct: 0.1, atkPct: 0.35, turns: 2 },
         { type: 'cleanse', scope: 'allAllies', count: 1 },
         { type: 'heal', scope: 'allAllies', atkPct: 0.5 },
@@ -356,10 +356,10 @@ export const SPECIES_LIST: Species[] = [
         { type: 'damage', scope: 'targets', mult: 1.0 },
         { type: 'heal', scope: 'lowestAlly', atkPct: 0.35 },
       ]),
-      S('linghua_s2', '繁花庇护', 'heal', 3, 'ally', true, '撒下治愈花粉，为全体友方恢复自身6%生命+70%攻击的生命，净化1个减益并施加等同于自身6%生命+30%攻击的护盾（2回合）。', [
+      S('linghua_s2', '繁花庇护', 'heal', 3, 'ally', true, '撒下治愈花粉，为全体友方恢复自身6%生命+70%攻击的生命，净化1个减益并施加等同于自身5%生命+25%攻击的护盾（2回合，上限为目标生命50%）。', [
         { type: 'heal', scope: 'allAllies', hpPct: 0.06, atkPct: 0.7 },
         { type: 'cleanse', scope: 'allAllies', count: 1 },
-        { type: 'shield', scope: 'allAllies', hpPct: 0.06, atkPct: 0.3, turns: 2 },
+        { type: 'shield', scope: 'allAllies', hpPct: 0.05, atkPct: 0.25, turns: 2 },
       ]),
       S('linghua_s3', '生命绽放', 'song', 4, 'ally', true, '唤醒花田的生命之力，为全体友方恢复自身10%生命+90%攻击的生命，提升防御2回合并拉条15%。', [
         { type: 'heal', scope: 'allAllies', hpPct: 0.1, atkPct: 0.9 },
@@ -386,8 +386,8 @@ export const SPECIES_LIST: Species[] = [
         { type: 'damage', scope: 'targets', mult: 1.0 },
         { type: 'status', scope: 'targets', status: 'DEF_DOWN', turns: 2, chance: 0.5 },
       ]),
-      S('rongyan_s2', '炽热甲壳', 'shield', 3, 'self', false, '缩入炽热甲壳，获得自身15%生命+30%攻击的护盾（2回合），并提升防御2回合。', [
-        { type: 'shield', scope: 'self', hpPct: 0.15, atkPct: 0.3, turns: 2 },
+      S('rongyan_s2', '炽热甲壳', 'shield', 3, 'self', false, '缩入炽热甲壳，获得自身12%生命+25%攻击的护盾（2回合，上限为目标生命50%），并提升防御2回合。', [
+        { type: 'shield', scope: 'self', hpPct: 0.12, atkPct: 0.25, turns: 2 },
         { type: 'status', scope: 'self', status: 'DEF_UP', turns: 2, chance: 1 },
       ]),
       S('rongyan_s3', '火山喷发', 'flame', 4, 'enemy', true, '引动火山喷发，对敌方全体造成90%攻击伤害，60%概率附加灼烧2回合。', [
@@ -465,7 +465,7 @@ export const SPECIES_LIST: Species[] = [
         { type: 'damage', scope: 'targets', mult: 1.0 },
         { type: 'status', scope: 'targets', status: 'STUN', turns: 1, chance: 0.3 },
       ]),
-      S('guangtuan_s2', '糯糯护盾', 'shield', 3, 'ally', true, '为全体友方施加等同于自身10%生命+30%攻击的护盾（2回合）。', [
+      S('guangtuan_s2', '糯糯护盾', 'shield', 3, 'ally', true, '为全体友方施加等同于自身10%生命+30%攻击的护盾（2回合，上限为目标生命50%）。', [
         { type: 'shield', scope: 'allAllies', hpPct: 0.1, atkPct: 0.3, turns: 2 },
       ]),
       S('guangtuan_s3', '光之壁垒', 'light', 4, 'enemy', true, '展开光之壁垒，对敌方全体造成80%攻击伤害，60%概率降低攻击2回合，并提升我方防御2回合。', [
@@ -644,8 +644,8 @@ export const SPECIES_LIST: Species[] = [
       S('paopao_s1', '泡泡钳', 'drop', 0, 'enemy', false, '挥钳夹向敌人，造成100%攻击伤害。', [
         { type: 'damage', scope: 'targets', mult: 1.0 },
       ]),
-      S('paopao_s2', '硬壳防御', 'shield', 3, 'self', false, '缩进硬壳，获得等同于自身12%生命的护盾（2回合），并提升防御2回合。', [
-        { type: 'shield', scope: 'self', hpPct: 0.12, turns: 2 },
+      S('paopao_s2', '硬壳防御', 'shield', 3, 'self', false, '缩进硬壳，获得等同于自身9%生命的护盾（2回合，上限为目标生命50%），并提升防御2回合。', [
+        { type: 'shield', scope: 'self', hpPct: 0.09, turns: 2 },
         { type: 'status', scope: 'self', status: 'DEF_UP', turns: 2, chance: 1 },
       ]),
     ],

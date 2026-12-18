@@ -10,7 +10,7 @@ import {
   weeklyView,
 } from '../game/store';
 import { useUi } from '../game/uiStore';
-import { CHAPTERS, STAGES, DUNGEON_FLOORS, DUNGEON_MAP, STAGE_MAP } from '../data/stages';
+import { CHAPTERS, STAGES, DUNGEON_FLOORS, DUNGEON_MAP, STAGE_MAP, previewEnemies } from '../data/stages';
 import { TOWER_FLOORS } from '../data/towerFloors';
 import type { WeeklyTierDef } from '../data/tower';
 import { getSpecies } from '../data/species';
@@ -21,22 +21,17 @@ import { playSfx } from '../audio/sfx';
 
 function EnemyPreview({ waves }: { waves: EnemySpec[][] }) {
   return (
-    <div className="col gap4">
-      {waves.map((wave, wi) => (
-        <div key={wi} className="row gap4 wrap">
-          <span className="fs10 t-dim" style={{ width: 34, flexShrink: 0 }}>第{wi + 1}波</span>
-          {wave.map((e, i) => {
-            const sp = getSpecies(e.speciesId);
-            return (
-              <span key={i} className={`enemy-chip ${e.boss ? 'boss' : ''}`} title={`${sp.name} ${e.star}★ Lv.${e.level}`}>
-                <Sprite speciesId={e.speciesId} scale={2} size={22} />
-                {sp.name} {e.star}★ Lv.{e.level}
-                {e.boss ? ' · BOSS' : ''}
-              </span>
-            );
-          })}
-        </div>
-      ))}
+    <div className="enemy-preview" data-testid="enemy-preview">
+      {previewEnemies(waves).map((e) => {
+        const sp = getSpecies(e.speciesId);
+        return (
+          <span key={e.speciesId} className={`enemy-chip ${e.boss ? 'boss' : ''}`} title={`${sp.name} ${e.star}★ Lv.${e.level}`}>
+            <Sprite speciesId={e.speciesId} scale={2} size={22} />
+            {sp.name} {e.star}★ Lv.{e.level}
+            {e.boss ? ' · BOSS' : ''}
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -319,7 +314,7 @@ export function AdventureScreen() {
               <Tag color="dark">星契师经验 +{stage.playerExp}</Tag>
             </div>
             <div className="mb6">
-              <div className="fs11 t-muted mb4">敌方阵容</div>
+              <div className="fs11 t-muted mb4">出场怪物</div>
               <EnemyPreview waves={stage.waves} />
             </div>
             <div className="mb6">
@@ -467,7 +462,7 @@ export function AdventureScreen() {
                 </div>
 
                 <div className="mb6">
-                  <div className="fs11 t-muted mb4">敌方阵容</div>
+                  <div className="fs11 t-muted mb4">出场怪物</div>
                   <EnemyPreview waves={floor.waves} />
                 </div>
 
@@ -579,7 +574,7 @@ export function AdventureScreen() {
             <div className="fs11 t-muted mb6" style={{ lineHeight: 1.45 }}>{towerFloorDef.desc}</div>
 
             <div className="mb6">
-              <div className="fs11 t-muted mb4">敌方阵容</div>
+              <div className="fs11 t-muted mb4">出场怪物</div>
               <EnemyPreview waves={towerFloorDef.waves} />
             </div>
 

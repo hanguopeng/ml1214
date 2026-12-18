@@ -7,6 +7,24 @@ const e = (speciesId: string, star: number, level: number, boss = false): EnemyS
   boss,
 });
 
+/** 关卡预览：合并全部波次并按物种去重，同种取最高星级/等级并保留 BOSS 标记 */
+export function previewEnemies(waves: EnemySpec[][]): EnemySpec[] {
+  const seen = new Map<string, EnemySpec>();
+  for (const wave of waves) {
+    for (const e of wave) {
+      const prev = seen.get(e.speciesId);
+      if (!prev) {
+        seen.set(e.speciesId, { ...e, boss: !!e.boss });
+        continue;
+      }
+      const strongest =
+        e.star > prev.star || (e.star === prev.star && e.level > prev.level) ? e : prev;
+      seen.set(e.speciesId, { ...strongest, boss: !!prev.boss || !!e.boss });
+    }
+  }
+  return [...seen.values()];
+}
+
 export const CHAPTERS: ChapterDef[] = [
   {
     id: 1,
@@ -31,7 +49,7 @@ export const CHAPTERS: ChapterDef[] = [
           [e('fengrong', 2, 2), e('huomiao', 2, 2), e('guangying', 2, 1)],
         ],
         fodderDrops: ['fengrong', 'huomiao'],
-        fodderChance: 0.55,
+        fodderChance: 0.05,
         runeChance: 0,
         runeGrades: [1, 2],
         potionDrops: { small: [1, 2], mediumChance: 0.15, largeChance: 0 },
@@ -54,7 +72,7 @@ export const CHAPTERS: ChapterDef[] = [
           [e('guangying', 2, 3), e('fengrong', 2, 3), e('shuidi', 2, 3)],
         ],
         fodderDrops: ['fengrong', 'shuidi', 'guangying'],
-        fodderChance: 0.6,
+        fodderChance: 0.05,
         runeChance: 0.15,
         runeGrades: [1, 2],
         potionDrops: { small: [1, 2], mediumChance: 0.2, largeChance: 0 },
@@ -77,7 +95,7 @@ export const CHAPTERS: ChapterDef[] = [
           [e('fengling', 3, 5), e('fengrong', 3, 4), e('huomiao', 3, 4)],
         ],
         fodderDrops: ['fengrong', 'guangying'],
-        fodderChance: 0.65,
+        fodderChance: 0.05,
         runeChance: 0.25,
         runeGrades: [1, 2, 3],
         potionDrops: { small: [1, 3], mediumChance: 0.25, largeChance: 0 },
@@ -100,7 +118,7 @@ export const CHAPTERS: ChapterDef[] = [
           [e('fengling', 3, 8, true), e('fengrong', 2, 6)],
         ],
         fodderDrops: ['fengrong', 'guangying'],
-        fodderChance: 1.0,
+        fodderChance: 0.10,
         runeChance: 0.5,
         runeGrades: [2, 3],
         potionDrops: { small: [2, 3], mediumChance: 0.4, largeChance: 0 },
@@ -132,7 +150,7 @@ export const CHAPTERS: ChapterDef[] = [
           [e('rongyan', 3, 10), e('anye', 3, 9), e('huomiao', 3, 9)],
         ],
         fodderDrops: ['huomiao', 'anmeiqiu'],
-        fodderChance: 0.6,
+        fodderChance: 0.05,
         runeChance: 0.35,
         runeGrades: [2, 3],
         potionDrops: { small: [2, 3], mediumChance: 0.3, largeChance: 0 },
@@ -155,7 +173,7 @@ export const CHAPTERS: ChapterDef[] = [
           [e('anye', 3, 12), e('rongyan', 3, 12), e('guangtuan', 3, 11)],
         ],
         fodderDrops: ['huomiao', 'anye'],
-        fodderChance: 0.65,
+        fodderChance: 0.05,
         runeChance: 0.45,
         runeGrades: [2, 3, 4],
         potionDrops: { small: [2, 4], mediumChance: 0.35, largeChance: 0.05 },
@@ -178,7 +196,7 @@ export const CHAPTERS: ChapterDef[] = [
           [e('shuangjing', 4, 13), e('rongyan', 4, 13), e('huomiao', 3, 12)],
         ],
         fodderDrops: ['huomiao', 'anye'],
-        fodderChance: 0.7,
+        fodderChance: 0.05,
         runeChance: 0.5,
         runeGrades: [2, 3, 4],
         potionDrops: { small: [2, 4], mediumChance: 0.4, largeChance: 0.08 },
@@ -201,7 +219,7 @@ export const CHAPTERS: ChapterDef[] = [
           [e('chiyan', 4, 14, true), e('rongyan', 4, 15), e('fengling', 3, 15)],
         ],
         fodderDrops: ['huomiao', 'guangying'],
-        fodderChance: 1.0,
+        fodderChance: 0.10,
         runeChance: 0.7,
         runeGrades: [3, 4],
         potionDrops: { small: [3, 4], mediumChance: 0.5, largeChance: 0.12 },
@@ -233,7 +251,7 @@ export const CHAPTERS: ChapterDef[] = [
           [e('huiguang', 4, 18), e('guangtuan', 4, 19), e('fengling', 3, 18)],
         ],
         fodderDrops: ['guangying', 'anmeiqiu'],
-        fodderChance: 0.65,
+        fodderChance: 0.05,
         runeChance: 0.5,
         runeGrades: [3, 4],
         potionDrops: { small: [3, 5], mediumChance: 0.5, largeChance: 0.1 },
@@ -256,7 +274,7 @@ export const CHAPTERS: ChapterDef[] = [
           [e('yingren', 4, 21), e('huiguang', 4, 21), e('anye', 4, 20)],
         ],
         fodderDrops: ['guangying', 'shuidi'],
-        fodderChance: 0.7,
+        fodderChance: 0.05,
         runeChance: 0.6,
         runeGrades: [3, 4],
         potionDrops: { small: [3, 5], mediumChance: 0.55, largeChance: 0.12 },
@@ -279,7 +297,7 @@ export const CHAPTERS: ChapterDef[] = [
           [e('jifeng', 4, 23), e('huiguang', 4, 23), e('guangtuan', 4, 23)],
         ],
         fodderDrops: ['guangying', 'fengrong'],
-        fodderChance: 0.75,
+        fodderChance: 0.05,
         runeChance: 0.65,
         runeGrades: [3, 4, 5],
         potionDrops: { small: [4, 6], mediumChance: 0.6, largeChance: 0.15 },
@@ -302,7 +320,7 @@ export const CHAPTERS: ChapterDef[] = [
           [e('moyao', 5, 27, true), e('yingren', 4, 25), e('huiguang', 4, 25)],
         ],
         fodderDrops: ['guangying', 'anmeiqiu'],
-        fodderChance: 1.0,
+        fodderChance: 0.10,
         runeChance: 0.85,
         runeGrades: [4, 5],
         potionDrops: { small: [4, 6], mediumChance: 0.7, largeChance: 0.25 },
@@ -334,7 +352,7 @@ export const CHAPTERS: ChapterDef[] = [
           [e('xuanjia', 4, 25), e('chiyan', 4, 25), e('huiguang', 4, 25)],
         ],
         fodderDrops: ['paopao', 'guangying'],
-        fodderChance: 0.75,
+        fodderChance: 0.05,
         runeChance: 0.85,
         runeGrades: [4, 5],
         potionDrops: { small: [5, 7], mediumChance: 0.65, largeChance: 0.2 },
@@ -358,7 +376,7 @@ export const CHAPTERS: ChapterDef[] = [
           [e('linghua', 4, 26), e('xuanjia', 4, 26), e('qingya', 4, 26)],
         ],
         fodderDrops: ['paopao', 'anmeiqiu'],
-        fodderChance: 0.8,
+        fodderChance: 0.05,
         runeChance: 0.9,
         runeGrades: [4, 5],
         potionDrops: { small: [5, 7], mediumChance: 0.7, largeChance: 0.25 },
@@ -382,7 +400,7 @@ export const CHAPTERS: ChapterDef[] = [
           [e('canying', 5, 26), e('linghua', 4, 27), e('xuanjia', 4, 27)],
         ],
         fodderDrops: ['guangying', 'shuidi'],
-        fodderChance: 0.85,
+        fodderChance: 0.05,
         runeChance: 0.95,
         runeGrades: [4, 5, 6],
         potionDrops: { small: [6, 8], mediumChance: 0.75, largeChance: 0.3 },
@@ -406,7 +424,7 @@ export const CHAPTERS: ChapterDef[] = [
           [e('canying', 5, 28, true), e('yaoguang', 5, 27), e('xuanjia', 4, 28)],
         ],
         fodderDrops: ['guangying', 'anmeiqiu'],
-        fodderChance: 1.0,
+        fodderChance: 0.10,
         runeChance: 1.0,
         runeGrades: [5, 6],
         potionDrops: { small: [6, 8], mediumChance: 0.8, largeChance: 0.35 },
@@ -439,7 +457,7 @@ export const CHAPTERS: ChapterDef[] = [
           [e('yaoguang', 5, 27), e('canying', 5, 27), e('xuanjia', 5, 27)],
         ],
         fodderDrops: ['paopao', 'guangying'],
-        fodderChance: 0.9,
+        fodderChance: 0.05,
         runeChance: 0.95,
         runeGrades: [4, 5, 6],
         potionDrops: { small: [6, 8], mediumChance: 0.8, largeChance: 0.35 },
@@ -463,7 +481,7 @@ export const CHAPTERS: ChapterDef[] = [
           [e('canying', 5, 28), e('yaoguang', 5, 28), e('xuanjia', 5, 28)],
         ],
         fodderDrops: ['guangying', 'shuidi'],
-        fodderChance: 0.95,
+        fodderChance: 0.05,
         runeChance: 1.0,
         runeGrades: [5, 6],
         potionDrops: { small: [6, 8], mediumChance: 0.85, largeChance: 0.4 },
@@ -487,7 +505,7 @@ export const CHAPTERS: ChapterDef[] = [
           [e('yaoguang', 5, 29), e('canying', 5, 29), e('linghua', 5, 29)],
         ],
         fodderDrops: ['guangying', 'anmeiqiu'],
-        fodderChance: 1.0,
+        fodderChance: 0.05,
         runeChance: 1.0,
         runeGrades: [5, 6],
         potionDrops: { small: [7, 9], mediumChance: 0.9, largeChance: 0.45 },
@@ -511,7 +529,7 @@ export const CHAPTERS: ChapterDef[] = [
           [e('yaoguang', 5, 30, true), e('canying', 5, 30), e('linghua', 5, 30), e('moyao', 5, 30)],
         ],
         fodderDrops: ['guangying', 'anmeiqiu'],
-        fodderChance: 1.0,
+        fodderChance: 0.10,
         runeChance: 1.0,
         runeGrades: [5, 6],
         potionDrops: { small: [7, 9], mediumChance: 0.9, largeChance: 0.5 },

@@ -5,6 +5,7 @@ import {
   missionViews,
   dailyMissionViews,
   achievementViews,
+  sortMissionViews,
 } from '../game/store';
 import { useUi } from '../game/uiStore';
 import type { MissionsTab } from '../game/uiStore';
@@ -86,7 +87,7 @@ export function MissionsModal() {
     daily: dailyViews,
     achievements: achViews,
   };
-  const activeViews = viewsByTab[tab];
+  const activeViews = sortMissionViews(viewsByTab[tab]);
 
   const claimableByTab: Record<MissionsTab, number> = {
     tasks: taskViews.filter((v) => v.complete && !v.claimed).length,

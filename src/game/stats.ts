@@ -85,6 +85,11 @@ export function computeMonsterStats(monster: Monster, species: Species, allRunes
   return computeStats(species, monster.star, monster.level, runesOfMonster(monster, allRunes));
 }
 
+/** 仅计算基础面板（种族基础 × 星级 × 等级，不含符文与套装） */
+export function computeBaseStats(species: Species, star: number, level: number): ComputedStats {
+  return computeStats(species, star, level, []);
+}
+
 export function maxLevelOf(star: number): number {
   return LEVEL_CAP[star] ?? star * 5;
 }

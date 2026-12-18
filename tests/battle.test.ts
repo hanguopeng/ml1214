@@ -117,6 +117,37 @@ describe('回合制战斗引擎', () => {
     expect(a0.statuses.SHIELD).toBeUndefined();
   });
 
+  it('护盾总量不超过目标生命上限的 50%，重复施放不会叠超上限', () => {
+    const shieldAll: SkillDef = {
+      id: 'shield_all',
+      name: '群体护盾',
+      desc: '',
+      icon: 'shield',
+      cooldown: 0,
+      side: 'ally',
+      aoe: true,
+      effects: [{ type: 'shield', scope: 'allAllies', hpPct: 0.4, turns: 2 }],
+    };
+    const engine = new BattleEngine({
+      allies: [
+        mkUnit('a0', 'ally', { maxHp: 1000, spd: 200, skills: [shieldAll, BASIC] }),
+        mkUnit('a1', 'ally', { maxHp: 1000, spd: 150, skills: [shieldAll, BASIC] }),
+      ],
+      waves: [[mkUnit('e0_0', 'enemy', { spd: 10, maxHp: 9999 })]],
+      seed: 7,
+    });
+    const turn1 = engine.nextTurn();
+    expect(turn1.actorId).toBe('a0');
+    engine.execute('a0', 0, []);
+    expect(engine.getUnit('a0')!.statuses.SHIELD?.value).toBe(400);
+    const turn2 = engine.nextTurn();
+    expect(turn2.actorId).toBe('a1');
+    engine.execute('a1', 0, []);
+    // 两次 400 合计 800 会被 500 上限截断；两名友方均只保留 500
+    expect(engine.getUnit('a0')!.statuses.SHIELD?.value).toBe(500);
+    expect(engine.getUnit('a1')!.statuses.SHIELD?.value).toBe(500);
+  });
+
   it('持续伤害在回合开始结算并可致死', () => {
     const engine = new BattleEngine({
       allies: [mkUnit('a0', 'ally', { spd: 110 })],

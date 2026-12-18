@@ -4,6 +4,7 @@ import {
   collectionViews,
   createInitialState,
   dailyMissionViews,
+  sortMissionViews,
   useGame,
 } from '../src/game/store';
 import { SPECIES_LIST } from '../src/data/species';
@@ -94,6 +95,15 @@ describe('每日任务', () => {
     expect(useGame.getState().claimDailyMission('d_summon1')).toBeNull();
   });
 
+  it('战斗设置：自动战斗开关持久化到 settings 且保留其他字段', () => {
+    const before = useGame.getState().settings;
+    useGame.getState().updateSettings({ autoBattle: true });
+    expect(useGame.getState().settings).toEqual({ ...before, autoBattle: true });
+    useGame.getState().updateSettings({ autoBattle: false });
+    expect(useGame.getState().settings.autoBattle).toBe(false);
+    expect(useGame.getState().settings.autoStrategy).toBe(before.autoStrategy);
+  });
+
   it('每日任务定义完整且指标可解析', () => {
     expect(DAILY_MISSIONS.length).toBeGreaterThanOrEqual(4);
     const ids = DAILY_MISSIONS.map((m) => m.id);
@@ -102,6 +112,28 @@ describe('每日任务', () => {
       expect(m.target).toBeGreaterThan(0);
       expect(m.metric.startsWith('daily')).toBe(true);
     }
+  });
+
+  it('可领取的每日任务排在列表最前，其余保持原顺序', () => {
+    const carry = useGame.getState().monsters[0];
+    useGame.getState().resolveBattleRewards({
+      mode: 'story',
+      id: '1-1',
+      survivors: 4,
+      teamIds: [carry.id],
+    });
+    useGame.getState().summon(1);
+    // 先领取原本排第一的每日首胜，让后面的「每日召唤」成为唯一可领取项
+    expect(useGame.getState().claimDailyMission('d_battle1')).not.toBeNull();
+    const sorted = sortMissionViews(dailyMissionViews(useGame.getState()));
+    expect(sorted.map((v) => v.def.id)).toEqual([
+      'd_summon1',
+      'd_battle1',
+      'd_battle3',
+      'd_rune1',
+      'd_dungeon1',
+    ]);
+    expect(sorted[0].complete && !sorted[0].claimed).toBe(true);
   });
 });
 
@@ -155,6 +187,23 @@ describe('成就系统', () => {
     for (const a of ACHIEVEMENTS) {
       expect(a.target).toBeGreaterThan(0);
     }
+  });
+
+  it('可领取的成就排在已领取/未完成成就之前', () => {
+    const base = createInitialState(NOW);
+    useGame.setState(
+      {
+        ...base,
+        stats: { ...base.stats, battlesWon: 10 },
+        clearedDungeonFloors: [1, 2, 3, 4, 5],
+        achievementsClaimed: ['a_battles_10'],
+      },
+      false
+    );
+    const sorted = sortMissionViews(achievementViews(useGame.getState()));
+    expect(sorted[0].def.id).toBe('a_floor_5');
+    expect(sorted[0].complete && !sorted[0].claimed).toBe(true);
+    expect(sorted[1].def.id).toBe('a_battles_10');
   });
 });
 

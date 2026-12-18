@@ -104,7 +104,7 @@ export function TeamModal() {
               onClick={() => toggle(m.id)}
             >
               {i === 0 ? (
-                <div className="ts-lv" style={{ fontFamily: 'var(--font-cn)', fontSize: 9, color: '#ffcf5c', padding: '1px 3px' }}>
+                <div className="ts-lv" style={{ fontFamily: 'var(--font-cn)', fontSize: 12, color: '#ffcf5c', padding: '1px 3px' }}>
                   队长
                 </div>
               ) : (

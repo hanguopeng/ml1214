@@ -1062,6 +1062,7 @@ export function BattleScreen() {
     const next = !auto;
     autoRef.current = next;
     setAuto(next);
+    useGame.getState().updateSettings({ autoBattle: next });
     setAutoTip(false);
     setStrategyMenuOpen(false);
     track('battle_control_toggle', { mode: next ? 'auto' : 'manual' });

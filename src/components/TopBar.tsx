@@ -70,7 +70,7 @@ export function TopBar() {
         <button type="button" className="res stamina" title="体力：每 60 秒恢复 1 点" onClick={() => { playSfx('click'); setShopOpen(true); }}>
           <Icon name="stamina" size={16} />
           <span className="res-val">{regen.stamina}</span>
-          <span className="fs10 t-dim">{regen.stamina >= 100 + (player.level - 1) * 2 ? 'MAX' : formatDuration(nextMs)}</span>
+          <span className="res-timer">{regen.stamina >= 100 + (player.level - 1) * 2 ? 'MAX' : formatDuration(nextMs)}</span>
           <span className="res-add">
             <Icon name="plus" size={10} />
           </span>
