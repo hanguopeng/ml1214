@@ -42,6 +42,36 @@ describe('符文系统', () => {
     }
   });
 
+  it('新套装「破军 / 圣佑」按 2 件 / 4 件叠加复合词条', () => {
+    // 仅统计套装加成：总面板 = 符文自身主/副词条 + 套装加成
+    const own = (runes: Rune[], stat: Rune['main']['stat']) =>
+      runes.reduce(
+        (a, r) =>
+          a +
+          (r.main.stat === stat ? r.main.value : 0) +
+          r.subs.filter((s) => s.stat === stat).reduce((x, s) => x + s.value, 0),
+        0
+      );
+    const round1 = (n: number) => Number(n.toFixed(1));
+
+    const breaker4 = [1, 2, 3, 4].map((s) => leveled('breaker', s, 5, 0, s + 30));
+    const bagg = aggregateRunes(breaker4);
+    expect(bagg.atkPct).toBe(round1(own(breaker4, 'atkPct') + 22)); // 10 + 12
+    expect(bagg.critRate).toBe(round1(own(breaker4, 'critRate') + 8));
+    expect(bagg.critDmg).toBe(round1(own(breaker4, 'critDmg') + 30));
+    expect(bagg.activeSets.find((s) => s.setId === 'breaker')?.lines).toEqual([
+      '攻击力 +10%、暴击率 +8%',
+      '攻击力 +12%、暴击伤害 +30%',
+    ]);
+
+    const aegis2 = [1, 2].map((s) => leveled('aegis', s, 5, 0, s + 40));
+    const aagg = aggregateRunes(aegis2);
+    expect(aagg.hpPct).toBe(round1(own(aegis2, 'hpPct') + 10));
+    expect(aagg.res).toBe(round1(own(aegis2, 'res') + 15));
+    expect(aagg.defPct).toBe(round1(own(aegis2, 'defPct'))); // 2 件套不触发防御加成
+    expect(aagg.activeSets.find((s) => s.setId === 'aegis')?.lines).toEqual(['生命 +10%、效果抵抗 +15%']);
+  });
+
   it('强化每 3 级提升一次副属性，+15 满级后不可再强化', () => {
     const rng = mulberry32(7);
     let rune = generateRune('blade', 4, 5, rng, 'test');

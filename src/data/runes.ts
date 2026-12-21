@@ -82,6 +82,25 @@ export const RUNE_SETS: Record<RuneSetId, RuneSetDef> = {
     four: { desc: '受到攻击后 15% 概率反击', bonus: { counterChance: 15 } },
     lore: '挨打可不是白挨的，反手就是一爪。',
   },
+  // ===== 内容扩容第一批（2026-12-21）：2 套新符文，只复用 SetBonus 现有字段 =====
+  breaker: {
+    id: 'breaker',
+    name: '破军',
+    icon: 'flame',
+    color: '#ffb14a',
+    two: { desc: '攻击力 +10%、暴击率 +8%', bonus: { atkPct: 10, critRate: 8 } },
+    four: { desc: '攻击力 +12%、暴击伤害 +30%', bonus: { atkPct: 12, critDmg: 30 } },
+    lore: '以命换命的狂战之道，越是孤注一掷，越能打出致命一击。',
+  },
+  aegis: {
+    id: 'aegis',
+    name: '圣佑',
+    icon: 'buff',
+    color: '#9fe8d8',
+    two: { desc: '生命 +10%、效果抵抗 +15%', bonus: { hpPct: 10, res: 15 } },
+    four: { desc: '防御力 +20%、效果抵抗 +15%', bonus: { defPct: 20, res: 15 } },
+    lore: '以星辉织成的守护结界，将一切诅咒与减益拒之门外。',
+  },
 };
 
 export const RUNE_SET_ORDER: RuneSetId[] = [
@@ -94,6 +113,8 @@ export const RUNE_SET_ORDER: RuneSetId[] = [
   'vampire',
   'violent',
   'revenge',
+  'breaker',
+  'aegis',
 ];
 
 export const RUNE_STAT_LABEL: Record<RuneStat, string> = {

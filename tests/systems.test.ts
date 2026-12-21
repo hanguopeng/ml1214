@@ -157,8 +157,10 @@ describe('成就系统', () => {
     expect(byId.a_max_star_6.complete).toBe(true);
     expect(byId.a_codex_10.complete).toBe(true);
     expect(byId.a_codex_25.complete).toBe(false);
+    expect(byId.a_codex_29.complete).toBe(false);
     expect(byId.a_stage_12.complete).toBe(true);
     expect(byId.a_stage_20.complete).toBe(false);
+    expect(byId.a_stage_24.complete).toBe(false);
     expect(byId.a_floor_5.complete).toBe(true);
     expect(byId.a_floor_15.complete).toBe(false);
     expect(byId.a_floor_5.progress).toBe(5);
@@ -223,6 +225,7 @@ describe('图鉴收集里程碑', () => {
     expect(byId.c_5.complete).toBe(true);
     expect(byId.c_10.complete).toBe(true);
     expect(byId.c_15.complete).toBe(false);
+    expect(byId.c_29.complete).toBe(false);
     expect(byId.c_5.progress).toBe(5);
   });
 

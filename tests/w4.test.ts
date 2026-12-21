@@ -22,14 +22,14 @@ describe('生涯统计（只读视图）', () => {
     expect(v.totalSummons).toBe(0);
     expect(v.battlesWon).toBe(0);
     expect(v.stagesCleared).toBe(0);
-    expect(v.stagesTotal).toBe(20);
+    expect(v.stagesTotal).toBe(24);
     expect(v.dungeonsCleared).toBe(0);
     expect(v.dungeonsTotal).toBe(15);
     expect(v.bestTowerFloor).toBe(0);
     expect(v.weeklyBestScore).toBe(0);
     expect(v.checkinDays).toBe(0);
     expect(v.discoveredCount).toBe(4);
-    expect(v.speciesTotal).toBe(25);
+    expect(v.speciesTotal).toBe(29);
     expect(v.monsterCount).toBe(4);
     expect(v.runeCount).toBe(12);
     expect(v.maxStar).toBe(4);

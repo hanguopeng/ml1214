@@ -28,7 +28,9 @@ export type RuneSetId =
   | 'focus'
   | 'vampire'
   | 'violent'
-  | 'revenge';
+  | 'revenge'
+  | 'breaker'
+  | 'aegis';
 
 export type StatusId =
   | 'ATK_UP'

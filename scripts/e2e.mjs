@@ -301,7 +301,7 @@ try {
     await page.waitForSelector('[data-testid="nav-adventure"]', { timeout: 5000 });
   });
 
-  await step('新内容：第 4 章解锁与秘境 11~15 层', async () => {
+  await step('新内容：第 4/6 章解锁与秘境 11~15 层', async () => {
     await page.click('[data-testid="nav-adventure"]');
     await page.waitForSelector('[data-testid="adv-tab-story"]');
     await page.click('[data-testid="adv-tab-story"]');
@@ -325,6 +325,23 @@ try {
     await ch4.click();
     await page.waitForSelector('[data-testid="stage-4-1"]', { timeout: 5000 });
     await shot('08d-chapter4.png');
+    // 第 6 章「星海彼岸」：通关 5-4 后解锁，4 关入口可见
+    await state(() => {
+      const g = window.__starbond.game;
+      const s = g.getState();
+      const add = [];
+      for (const ch of [4, 5]) for (let i = 1; i <= 4; i++) add.push(`${ch}-${i}`);
+      g.setState({
+        clearedStages: Array.from(new Set([...s.clearedStages, ...add])),
+        stageStars: { ...s.stageStars, ...Object.fromEntries(add.map((id) => [id, 3])) },
+      });
+    });
+    const ch6 = page.locator('.chip-row .chip', { hasText: '第6章' });
+    expect((await ch6.count()) === 1, '未找到第 6 章入口');
+    await ch6.click();
+    await page.waitForSelector('[data-testid="stage-6-1"]', { timeout: 5000 });
+    expect((await page.locator('[data-testid="stage-6-4"]').count()) === 1, '缺少第 6 章 6-4 关卡');
+    await shot('08d2-chapter6.png');
     await page.click('[data-testid="adv-tab-dungeon"]');
     await page.waitForSelector('[data-testid="floor-1"]');
     expect((await page.locator('[data-testid="floor-15"]').count()) === 1, '缺少秘境第 15 层');
@@ -1049,7 +1066,7 @@ try {
     await page.click('button[title="设置"]');
     await page.waitForSelector('[data-testid="settings-modal"]');
     const settingsText = await page.locator('[data-testid="settings-modal"]').innerText();
-    expect(settingsText.includes('/25'), '设置页图鉴总数应为动态 /25');
+    expect(settingsText.includes('/29'), '设置页图鉴总数应为动态 /29');
     expect(settingsText.includes('内容 v'), '设置页应显示版本与内容版本号');
     // W4 余量项：生涯统计（只读汇总现有 GameStats）
     await page.click('[data-testid="career-toggle"]');
@@ -1071,7 +1088,7 @@ try {
     const careerText = async (id) => (await page.locator(`[data-testid="${id}"]`).innerText()).trim();
     expect((await careerText('career-battles')) === String(careerExp.battles), '生涯统计战斗胜利不一致');
     const careerStages = await careerText('career-stages');
-    expect(careerStages.includes(`${careerExp.stages} 次`) && careerStages.includes(`${careerExp.stagesCleared}/20 关`), `生涯统计故事通关不一致: ${careerStages}`);
+    expect(careerStages.includes(`${careerExp.stages} 次`) && careerStages.includes(`${careerExp.stagesCleared}/24 关`), `生涯统计故事通关不一致: ${careerStages}`);
     const careerDungeons = await careerText('career-dungeons');
     expect(careerDungeons.includes(`${careerExp.dungeons} 次`), `生涯统计秘境通关不一致: ${careerDungeons}`);
     const careerTower = await careerText('career-tower');

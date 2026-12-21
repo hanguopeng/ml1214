@@ -100,7 +100,7 @@ describe('帧动画数据（待机 / 攻击 / 受击）', () => {
     }
   });
 
-  it('每只灵兽的攻击关键帧都是专属手绘补丁，25 只互不重复', () => {
+  it('每只灵兽的攻击关键帧都是专属手绘补丁，29 只互不重复', () => {
     const signatures = new Set<string>();
     for (const sp of SPECIES_LIST) {
       const strike = atlas.anims[sp.id].attack.find((op) => op.patch);

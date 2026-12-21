@@ -535,6 +535,88 @@
    "..kbk......kbk..",
    "...k........k...",
    "................"
+  ],
+  "kunpeng": [
+   "..kk....yyyy....kk..",
+   ".kBBk...yYYy...kBBk.",
+   ".kBcBk...yy...kBcBk.",
+   "..kBcBk......kBcBk..",
+   "..kBBcBkkkkkkBcBBk..",
+   "...kBBcbbbbbbcBBk...",
+   "...kBBbbbbbbbbBBk...",
+   "....kBbbbbbbbbBk....",
+   "....kBbssssssbBk....",
+   "....kBbwksskwbBk....",
+   "....kBbkksskkbBk....",
+   "....kBbssssssbBk....",
+   ".....kBbyyyybBk.....",
+   ".....kBBbbbbBBk.....",
+   "....kBBbbbbbbBBk....",
+   "....kBBccccccBBk....",
+   ".....kBBccccBBk.....",
+   "......kBbbbbBk......",
+   ".......kbbbbk.......",
+   "........kkkk........"
+  ],
+  "yanjia": [
+   "....yy......yy....",
+   "...yYYy....yYYy...",
+   "...kYYk....kYYk...",
+   "..kYYyyyyyyyyYYk..",
+   "..kOooooooooooOk..",
+   "..kOossssssssoOk..",
+   "..kOowksssskwoOk..",
+   "..kOokksssskkoOk..",
+   "..kOossmmmmssoOk..",
+   "...kOooooooooOk...",
+   "..kOOooooooooOOk..",
+   "..kRRrrrrrrrrRRk..",
+   "..kRRyyyyyyyyRRk..",
+   "..kRRrrrrrrrrRRk..",
+   "...kRRrrrrrrRRk...",
+   "...kOORRRRRROOk...",
+   "....kOORRRROOk....",
+   ".....kkwwwwkk....."
+  ],
+  "tianma": [
+   ".......yyyy.......",
+   "......yYyyYy......",
+   ".....kYYYYYYk.....",
+   "....kwwYYYYwwk....",
+   "....kwwwwwwwwk....",
+   "....kwwsssswwk....",
+   "....kwwksskwwk....",
+   "....kwwsssswwk....",
+   "....kwssmmsswk....",
+   "....kwwwwwwwwk....",
+   "...kwwwwwwwwwwk...",
+   "..kWwwwwyywwwwWk..",
+   "..kWWwwwwwwwwWWk..",
+   "..kWWWwwwwwwWWWk..",
+   "...kWWWwwwwWWWk...",
+   "....kWWWwwWWWk....",
+   ".....kWWkkWWk.....",
+   "......kwkkwk......"
+  ],
+  "shuita": [
+   "..kk..........kk..",
+   ".knnk........knnk.",
+   ".knnnk......knnnk.",
+   "..knnnnnnnnnnnnk..",
+   "..knnssssssssnnk..",
+   "..knnwksssskwnnk..",
+   "..knnkksssskknnk..",
+   "..knnssmmmmssnnk..",
+   "...knnssssssnnk...",
+   "...knnnnnnnnnbb...",
+   "..knnnnnnnnnbBBb..",
+   "..knnsssssssbBcb..",
+   "..knnsssssssbBBb..",
+   "..knnnssssssnbbk..",
+   "...knnnnnnnnnnk...",
+   "....knnkkkknnk....",
+   "....knnk..knnk....",
+   ".....kk....kk....."
   ]
  },
  "anims": {
@@ -1920,6 +2002,226 @@
      "patch": {
       "x": 5,
       "y": 9,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "kunpeng": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": -1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 0,
+     "patch": {
+      "x": 0,
+      "y": 13,
+      "rows": [
+       "..c.b..",
+       ".cbcb..",
+       "cbwbc..",
+       ".cbbc.b",
+       "..cbbcb",
+       ".b.cbc.",
+       "..b.c.."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 13,
+      "y": 13,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "yanjia": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": -1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 0,
+     "patch": {
+      "x": 11,
+      "y": 11,
+      "rows": [
+       "..y.y..",
+       ".yoyoy.",
+       "yoorooy",
+       ".orrro.",
+       "yoorooy",
+       ".yoyoy.",
+       "..y.y.."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 11,
+      "y": 11,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "tianma": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": -1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 0,
+     "patch": {
+      "x": 11,
+      "y": 0,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywWwy.",
+       "ywwWwwy",
+       ".ywWwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 11,
+      "y": 0,
+      "rows": [
+       "...y...",
+       "..ywy..",
+       ".ywrwy.",
+       "ywwrwwy",
+       ".ywrwy.",
+       "..ywy..",
+       "...y..."
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ]
+  },
+  "shuita": {
+   "idle": [
+    {
+     "dy": 0
+    },
+    {
+     "dy": -1
+    }
+   ],
+   "attack": [
+    {
+     "dy": -1
+    },
+    {
+     "dy": 0,
+     "patch": {
+      "x": 7,
+      "y": 0,
+      "rows": [
+       "c.....c",
+       ".c...c.",
+       "..cbc..",
+       "...b...",
+       "..cbc..",
+       ".c...c.",
+       "c.....c"
+      ]
+     }
+    },
+    {
+     "dy": 0
+    }
+   ],
+   "hit": [
+    {
+     "dy": -1,
+     "patch": {
+      "x": 11,
+      "y": 11,
       "rows": [
        "...y...",
        "..ywy..",

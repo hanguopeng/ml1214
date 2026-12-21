@@ -38,8 +38,16 @@ export const COLLECTION_MILESTONES: CollectionMilestoneDef[] = [
     id: 'c_25',
     need: 25,
     title: '星契图鉴大师',
-    desc: '发现全部 25 种灵兽',
+    desc: '发现 25 种灵兽',
     reward: { gems: 800, scrolls: 10, potionLarge: 3 },
+    icon: 'crown',
+  },
+  {
+    id: 'c_29',
+    need: 29,
+    title: '星契全图鉴',
+    desc: '发现全部 29 种灵兽',
+    reward: { gems: 1200, scrolls: 15, potionLarge: 5 },
     icon: 'crown',
   },
 ];

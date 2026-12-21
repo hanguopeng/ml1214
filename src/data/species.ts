@@ -182,6 +182,30 @@ export const SPECIES_LIST: Species[] = [
       ]),
     ],
   },
+  {
+    id: 'kunpeng',
+    name: '星海鲲鹏',
+    title: '溟',
+    element: 'water',
+    role: 'attack',
+    baseStar: 5,
+    base: { hp: 980, atk: 128, def: 64, spd: 104 },
+    spriteSize: 20,
+    lore: '游弋于星海尽头的巨鲲，振翅便化作垂天之鹏。它见过无数星辰沉入彼岸，也见证了每一位敢于渡海而来的灵兽师。',
+    leader: L('critDmg', 25, 'all', '全队暴击伤害 +25%'),
+    skills: [
+      S('kunpeng_s1', '溟海之翼', 'drop', 0, 'enemy', false, '拍击溟海之翼，造成105%攻击伤害，并吸取20%伤害治疗自身。', [
+        { type: 'damage', scope: 'targets', mult: 1.05, lifesteal: 0.2 },
+      ]),
+      S('kunpeng_s2', '鲲鹏振翅', 'wind', 3, 'enemy', true, '振翅掀起星海狂澜，对敌方全体造成90%攻击伤害，50%概率减速2回合，并击退15%行动条。', [
+        { type: 'damage', scope: 'allEnemies', mult: 0.9, reduceAtb: 0.15 },
+        { type: 'status', scope: 'allEnemies', status: 'SPD_DOWN', turns: 2, chance: 0.5 },
+      ]),
+      S('kunpeng_s3', '星海吞天', 'boom', 4, 'enemy', true, '引动星海倒灌，对敌方全体造成135%攻击伤害；目标每损失1%生命伤害提高0.3%，并吸取25%伤害治疗自身。', [
+        { type: 'damage', scope: 'allEnemies', mult: 1.35, bonusMissingHp: 0.3, lifesteal: 0.25 },
+      ]),
+    ],
+  },
 
   // ================= 4★ =================
   {
@@ -368,6 +392,59 @@ export const SPECIES_LIST: Species[] = [
       ]),
     ],
   },
+  {
+    id: 'yanjia',
+    name: '炎甲兽',
+    title: '铠铠',
+    element: 'fire',
+    role: 'defense',
+    baseStar: 4,
+    base: { hp: 1180, atk: 88, def: 88, spd: 96 },
+    spriteSize: 18,
+    lore: '身披赤红熔甲的独角小兽，背甲上的纹路会随着心跳明灭。它话不多，但总会第一个挡在同伴面前。',
+    leader: L('def', 18, 'element', '火属性灵兽防御力 +18%', 'fire'),
+    skills: [
+      S('yanjia_s1', '熔壳冲撞', 'flame', 0, 'enemy', false, '顶着滚烫的甲壳撞向敌人，造成100%攻击伤害，45%概率破甲2回合。', [
+        { type: 'damage', scope: 'targets', mult: 1.0 },
+        { type: 'status', scope: 'targets', status: 'DEF_DOWN', turns: 2, chance: 0.45 },
+      ]),
+      S('yanjia_s2', '炽甲护体', 'shield', 3, 'self', false, '将熔甲覆满全身，获得等同于自身12%生命+20%攻击的护盾（2回合，上限为目标生命50%），并提升防御2回合。', [
+        { type: 'shield', scope: 'self', hpPct: 0.12, atkPct: 0.2, turns: 2 },
+        { type: 'status', scope: 'self', status: 'DEF_UP', turns: 2, chance: 1 },
+      ]),
+      S('yanjia_s3', '熔岩壁垒', 'boom', 4, 'enemy', true, '掀起熔岩壁垒砸向敌方全体，造成85%攻击伤害，60%概率破甲2回合，并提升自身防御2回合。', [
+        { type: 'damage', scope: 'allEnemies', mult: 0.85 },
+        { type: 'status', scope: 'allEnemies', status: 'DEF_DOWN', turns: 2, chance: 0.6 },
+        { type: 'status', scope: 'self', status: 'DEF_UP', turns: 2, chance: 1 },
+      ]),
+    ],
+  },
+  {
+    id: 'tianma',
+    name: '圣辉天马',
+    title: '小飞',
+    element: 'light',
+    role: 'attack',
+    baseStar: 4,
+    base: { hp: 860, atk: 118, def: 54, spd: 106 },
+    spriteSize: 18,
+    lore: '鬃毛如流金般闪耀的小天马，奔跑时会拖出一道圣光。它坚信只要跑得够快，就能把黑暗甩在身后。',
+    leader: L('critRate', 18, 'element', '光属性灵兽暴击率 +18%', 'light'),
+    skills: [
+      S('tianma_s1', '圣翼斩', 'light', 0, 'enemy', false, '挥动圣光之翼斩击敌人，造成105%攻击伤害，并为自身提升暴击2回合。', [
+        { type: 'damage', scope: 'targets', mult: 1.05 },
+        { type: 'status', scope: 'self', status: 'CRIT_UP', turns: 2, chance: 1 },
+      ]),
+      S('tianma_s2', '天马流星', 'star', 3, 'enemy', true, '化作流星掠过战场，对敌方全体造成2段60%攻击伤害，40%概率降低攻击2回合。', [
+        { type: 'damage', scope: 'allEnemies', mult: 0.6, hits: 2 },
+        { type: 'status', scope: 'allEnemies', status: 'ATK_DOWN', turns: 2, chance: 0.4 },
+      ]),
+      S('tianma_s3', '辉耀裁决', 'boom', 4, 'enemy', false, '凝聚圣辉发动裁决一击，对单体敌人造成230%攻击伤害，无视20%防御，并为生命最低的友方恢复自身攻击50%的生命。', [
+        { type: 'damage', scope: 'targets', mult: 2.3, ignoreDef: 20 },
+        { type: 'heal', scope: 'lowestAlly', atkPct: 0.5 },
+      ]),
+    ],
+  },
 
   // ================= 3★ =================
   {
@@ -522,6 +599,31 @@ export const SPECIES_LIST: Species[] = [
       ]),
       S('qingya_s3', '苍羽风暴', 'wind', 4, 'enemy', true, '卷起苍羽风暴，对敌方全体造成90%攻击伤害，50%概率减速2回合。', [
         { type: 'damage', scope: 'allEnemies', mult: 0.9 },
+        { type: 'status', scope: 'allEnemies', status: 'SPD_DOWN', turns: 2, chance: 0.5 },
+      ]),
+    ],
+  },
+  {
+    id: 'shuita',
+    name: '浪尾水獭',
+    title: '浪浪',
+    element: 'water',
+    role: 'attack',
+    baseStar: 3,
+    base: { hp: 850, atk: 104, def: 54, spd: 104 },
+    spriteSize: 18,
+    lore: '在浅滩上追着浪花跑的小水獭，尾巴一甩就能拍起半人高的浪头。它把每一场战斗都当成水边嬉戏。',
+    leader: L('atk', 10, 'element', '水属性灵兽攻击力 +10%', 'water'),
+    skills: [
+      S('shuita_s1', '浪尾拍击', 'drop', 0, 'enemy', false, '甩动尾巴拍向敌人，造成105%攻击伤害，35%概率减速2回合。', [
+        { type: 'damage', scope: 'targets', mult: 1.05 },
+        { type: 'status', scope: 'targets', status: 'SPD_DOWN', turns: 2, chance: 0.35 },
+      ]),
+      S('shuita_s2', '水刃连斩', 'claw', 3, 'enemy', false, '卷起两道水刃连续斩击2次，每次造成65%攻击伤害，并击退目标15%行动条。', [
+        { type: 'damage', scope: 'targets', mult: 0.65, hits: 2, reduceAtb: 0.15 },
+      ]),
+      S('shuita_s3', '漩涡狂潮', 'boom', 4, 'enemy', true, '掀起漩涡狂潮席卷敌方全体，造成95%攻击伤害，50%概率减速2回合。', [
+        { type: 'damage', scope: 'allEnemies', mult: 0.95 },
         { type: 'status', scope: 'allEnemies', status: 'SPD_DOWN', turns: 2, chance: 0.5 },
       ]),
     ],

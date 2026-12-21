@@ -882,6 +882,118 @@ sprites["paopao"] = [
     "................",
 ]
 
+# ================= 内容扩容第一批（4 只：1×5★ + 2×4★ + 1×3★） =================
+# 星海鲲鹏（5★ 水·攻击，第 6 章 BOSS）
+sprites["kunpeng"] = [
+    "..kk....yyyy....kk..",
+    ".kBBk...yYYy...kBBk.",
+    ".kBcBk...yy...kBcBk.",
+    "..kBcBk......kBcBk..",
+    "..kBBcBkkkkkkBcBBk..",
+    sym("...kBBcbbb"),
+    sym("...kBBbbbb"),
+    sym("....kBbbbb"),
+    sym("....kBbsss"),
+    sym("....kBbwks"),
+    sym("....kBbkks"),
+    sym("....kBbsss"),
+    sym(".....kBbyy"),
+    sym(".....kBBbb"),
+    sym("....kBBbbb"),
+    sym("....kBBccc"),
+    sym(".....kBBcc"),
+    sym("......kBbb"),
+    sym(".......kbb"),
+    sym("........kk"),
+]
+
+# 炎甲兽（4★ 火·防御）
+sprites["yanjia"] = [
+    sym("....yy..."),
+    sym("...yYYy.."),
+    sym("...kYYk.."),
+    sym("..kYYyyyy"),
+    sym("..kOooooo"),
+    sym("..kOossss"),
+    sym("..kOowkss"),
+    sym("..kOokkss"),
+    sym("..kOossmm"),
+    sym("...kOoooo"),
+    sym("..kOOoooo"),
+    sym("..kRRrrrr"),
+    sym("..kRRyyyy"),
+    sym("..kRRrrrr"),
+    sym("...kRRrrr"),
+    sym("...kOORRR"),
+    sym("....kOORR"),
+    sym(".....kkww"),
+]
+
+# 圣辉天马（4★ 光·攻击）
+sprites["tianma"] = [
+    sym(".......yy"),
+    sym("......yYy"),
+    sym(".....kYYY"),
+    sym("....kwwYY"),
+    sym("....kwwww"),
+    sym("....kwwss"),
+    sym("....kwwks"),
+    sym("....kwwss"),
+    sym("....kwssm"),
+    sym("....kwwww"),
+    sym("...kwwwww"),
+    sym("..kWwwwwy"),
+    sym("..kWWwwww"),
+    sym("..kWWWwww"),
+    sym("...kWWWww"),
+    sym("....kWWWw"),
+    sym(".....kWWk"),
+    sym("......kwk"),
+]
+
+# 浪尾水獭（3★ 水·攻击）
+shuita_tail = [
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+    ".............bb...",
+    "............bBBb..",
+    "............bBcb..",
+    "............bBBb..",
+    ".............bb...",
+    "..................",
+    "..................",
+    "..................",
+    "..................",
+]
+shuita_base = [
+    sym("..kk....."),
+    sym(".knnk...."),
+    sym(".knnnk..."),
+    sym("..knnnnnn"),
+    sym("..knnssss"),
+    sym("..knnwkss"),
+    sym("..knnkkss"),
+    sym("..knnssmm"),
+    sym("...knnsss"),
+    sym("...knnnnn"),
+    sym("..knnnnnn"),
+    sym("..knnssss"),
+    sym("..knnssss"),
+    sym("..knnnsss"),
+    sym("...knnnnn"),
+    sym("....knnkk"),
+    sym("....knnk."),
+    sym(".....kk.."),
+]
+sprites["shuita"] = overlay(shuita_base, shuita_tail)
+
 # ================= 帧动画：待机 / 攻击 / 受击 =================
 # 帧以「基础矩阵 + 变换指令」描述（dx/dy 位移 + 手绘像素补丁 patch），
 # 运行时由 src/art/frames.ts 展开为完整矩阵，避免把 25×7 份矩阵写进 sprites.json 撑大首屏包体。
@@ -891,6 +1003,7 @@ SPECIES_ELEMENT = {
     "qingluan": "wind", "jifeng": "wind", "fengling": "wind", "fengrong": "wind", "linghua": "wind", "qingya": "wind",
     "yaoguang": "light", "huiguang": "light", "guangtuan": "light", "guangying": "light",
     "moyao": "dark", "canying": "dark", "yingren": "dark", "anye": "dark", "anmeiqiu": "dark",
+    "kunpeng": "water", "yanjia": "fire", "tianma": "light", "shuita": "water",
 }
 
 # 各属性兜底攻击火花（7×7）：新增灵兽尚未手绘专属关键帧时使用
@@ -1200,6 +1313,43 @@ ATTACK_KEYFRAMES = {
         ".p.p.p.p.",
         "..p...p..",
     ],
+    # ---- 内容扩容第一批 ----
+    "kunpeng": [  # 星海鲲鹏：星海潮漩
+        "..c.b..",
+        ".cbcb..",
+        "cbwbc..",
+        ".cbbc.b",
+        "..cbbcb",
+        ".b.cbc.",
+        "..b.c..",
+    ],
+    "yanjia": [  # 炎甲兽：熔岩爆裂
+        "..y.y..",
+        ".yoyoy.",
+        "yoorooy",
+        ".orrro.",
+        "yoorooy",
+        ".yoyoy.",
+        "..y.y..",
+    ],
+    "tianma": [  # 圣辉天马：圣辉十字星
+        "...y...",
+        "..ywy..",
+        ".ywWwy.",
+        "ywwWwwy",
+        ".ywWwy.",
+        "..ywy..",
+        "...y...",
+    ],
+    "shuita": [  # 浪尾水獭：交叉水刃
+        "c.....c",
+        ".c...c.",
+        "..cbc..",
+        "...b...",
+        "..cbc..",
+        ".c...c.",
+        "c.....c",
+    ],
 }
 
 # 受击帧的冲击星芒（7×7）
@@ -1292,6 +1442,7 @@ WIDTHS = {
     "rongyan": 18, "lushui": 18, "fengling": 18, "guangtuan": 18, "anye": 18,
     "jiuwei": 20, "longji": 20, "qingluan": 20, "moyao": 20,
     "yaoguang": 20, "canying": 20, "xuanjia": 18, "linghua": 18, "qingya": 18, "paopao": 16,
+    "kunpeng": 20, "yanjia": 18, "tianma": 18, "shuita": 18,
 }
 
 
