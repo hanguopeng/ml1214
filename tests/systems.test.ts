@@ -90,7 +90,7 @@ describe('每日任务', () => {
     useGame.getState().tickStamina(NOW + 24 * 60 * 60 * 1000);
     const s = useGame.getState();
     expect(s.daily.date).toBe(todayStr(NOW + 24 * 60 * 60 * 1000));
-    expect(s.daily.counters).toEqual({ battlesWon: 0, summons: 0, runeUpgrades: 0, dungeonClears: 0 });
+    expect(s.daily.counters).toEqual({ battlesWon: 0, summons: 0, runeUpgrades: 0, dungeonClears: 0, resourceRuns: 0 });
     expect(s.daily.claimed).toEqual([]);
     expect(useGame.getState().claimDailyMission('d_summon1')).toBeNull();
   });

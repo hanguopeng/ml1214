@@ -2,6 +2,7 @@ import { Btn, Modal, Tag } from '../components/ui';
 import { RewardList } from '../components/RewardList';
 import { useUi } from '../game/uiStore';
 import { STAGE_MAP, DUNGEON_MAP } from '../data/stages';
+import { RESOURCE_STAGE } from '../data/resource';
 import { formatNum } from '../game/constants';
 
 export function SweepModal() {
@@ -11,9 +12,11 @@ export function SweepModal() {
   if (!state) return null;
   const { outcome, mode, id } = state;
   const title =
-    mode === 'story'
-      ? `扫荡 · ${id} ${STAGE_MAP[id]?.name ?? ''}`
-      : `扫荡 · ${DUNGEON_MAP[Number(id)]?.name ?? `第${id}层`}`;
+    mode === 'resource'
+      ? `扫荡 · ${RESOURCE_STAGE.name}`
+      : mode === 'story'
+        ? `扫荡 · ${id} ${STAGE_MAP[id]?.name ?? ''}`
+        : `扫荡 · ${DUNGEON_MAP[Number(id)]?.name ?? `第${id}层`}`;
 
   const failed = outcome.attempts - outcome.wins;
   const reasonText =
@@ -23,7 +26,9 @@ export function SweepModal() {
         ? '战斗中落败，已提前停止'
         : outcome.reason === 'team'
           ? '队伍为空，无法继续'
-          : '';
+          : outcome.reason === 'limit'
+            ? '今日次数已用完，已提前停止'
+            : '';
 
   return (
     <Modal

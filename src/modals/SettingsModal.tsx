@@ -86,6 +86,17 @@ export function SettingsModal() {
         <Toggle on={settings.music} testId="toggle-music" onChange={(v) => update({ music: v })} />
       </div>
 
+      <div className="fs12 t-gold mb6 mt10">显示</div>
+      <div className="setting-row">
+        <span className="row gap6">
+          <Icon name="speed" size={16} /> 省电模式
+        </span>
+        <Toggle on={settings.powerSave} testId="toggle-power-save" onChange={(v) => update({ powerSave: v })} />
+      </div>
+      <div className="fs10 t-dim mb6" style={{ lineHeight: 1.5 }}>
+        关闭待机帧循环与装饰性动画（等同系统「减少动态效果」），降低耗电；不影响战斗结算与存档。
+      </div>
+
       <div className="fs12 t-gold mb6 mt10">战斗</div>
       <div className="setting-row">
         <span className="row gap6">

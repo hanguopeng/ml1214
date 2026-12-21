@@ -17,6 +17,7 @@ import type {
   PresetSlot,
   Resources,
   RewardSummary,
+  ResourceStageDef,
   Rune,
   Settings,
   StageDef,
@@ -47,6 +48,7 @@ import { DAILY_MISSIONS, DAILY_MISSION_MAP } from '../data/daily';
 import { COLLECTION_MILESTONES, COLLECTION_MILESTONE_MAP } from '../data/collection';
 import { CHAPTERS, DUNGEON_FLOORS, DUNGEON_MAP, STAGES, STAGE_MAP, getStage } from '../data/stages';
 import { CHECKIN_REWARDS, type CheckinReward } from '../data/checkin';
+import { RESOURCE_STAGE } from '../data/resource';
 import { WEEKLY_SCORE_TIERS, towerFloorReward, type WeeklyTierDef } from '../data/tower';
 import { computeMonsterStats, addMonsterExp, maxLevelOf, computeStats } from './stats';
 import {
@@ -74,6 +76,7 @@ import {
   grantTeamExp,
   mergeRewardSummaries,
   rollDungeonRewards,
+  rollResourceRewards,
   rollStageRewards,
   summarizeRewards,
   type RolledRewards,
@@ -132,7 +135,7 @@ export interface SweepOutcome {
   summary: RewardSummary | null;
   wins: number;
   attempts: number;
-  reason: '' | 'stamina' | 'defeat' | 'locked' | 'team';
+  reason: '' | 'stamina' | 'defeat' | 'locked' | 'team' | 'limit';
 }
 
 export interface RuneUpgradeOutcome {
@@ -194,7 +197,7 @@ function emptyDaily(date: string): DailyState {
   return {
     date,
     staminaBought: 0,
-    counters: { battlesWon: 0, summons: 0, runeUpgrades: 0, dungeonClears: 0 },
+    counters: { battlesWon: 0, summons: 0, runeUpgrades: 0, dungeonClears: 0, resourceRuns: 0 },
     claimed: [],
   };
 }
@@ -391,7 +394,7 @@ export function createInitialState(now = clockNow()): GameData {
     tower: { bestFloor: 0, weekKey: weekKeyStr(now), weekCleared: 0 },
     checkin: { lastDate: '', totalDays: 0, claimed: [] },
     weekly: { weekKey: weekKeyStr(now), bestScore: 0, claimedTiers: [] },
-    settings: { sfx: true, music: true, autoBattle: false, speed: 2, autoStrategy: 'default' },
+    settings: { sfx: true, music: true, autoBattle: false, speed: 2, autoStrategy: 'default', powerSave: false },
     staminaTs: now,
     daily: emptyDaily(todayStr(now)),
     lastSeen: now,
@@ -523,6 +526,8 @@ export interface GameStore extends GameData {
     teamIds: string[];
   }) => RewardSummary | null;
   sweep: (mode: BattleMode, id: string, runs: number) => SweepOutcome;
+  /** 资源本扫荡：每日限次、每次固定体力；只产金币 / 灵露 / 经验 */
+  sweepResource: (runs: number) => SweepOutcome;
   resetSave: () => void;
   /** 导出存档为 JSON 文本（starbond-save 格式） */
   exportSaveData: () => string;
@@ -670,6 +675,47 @@ function applyWinToDraft(
   return summarizeRewards(rolled, expRes.levelUps, pExp.levelsGained, stars, fodders);
 }
 
+/** 资源本单次胜利结算：只发金币 / 灵露 / 经验，累计每日次数（不产符文与灵兽） */
+function applyResourceWinToDraft(
+  draft: GameData,
+  rolled: RolledRewards,
+  survivors: number,
+  teamIds: string[],
+  now: number
+): RewardSummary {
+  const validTeamIds = teamIds.filter((tid) => draft.monsters.some((m) => m.id === tid));
+  const totalAllies = Math.max(1, validTeamIds.length);
+  const stars = calcStars(survivors, totalAllies);
+
+  draft.resources.gold += rolled.gold;
+  draft.items.potionSmall += rolled.potionSmall;
+  draft.items.potionMedium += rolled.potionMedium;
+  draft.items.potionLarge += rolled.potionLarge;
+
+  const expRes = grantTeamExp(draft.monsters, validTeamIds, rolled.unitExp);
+  draft.monsters = expRes.monsters;
+
+  const pExp = addPlayerExp(draft.player.level, draft.player.exp, rolled.playerExp);
+  draft.player = { ...draft.player, level: pExp.level, exp: pExp.exp };
+  if (pExp.levelsGained > 0) {
+    draft.resources.stamina = Math.min(maxStamina(pExp.level), draft.resources.stamina + pExp.staminaGain);
+    draft.staminaTs = now;
+  }
+
+  draft.stats.battlesWon += 1;
+  const daily = freshDaily(draft.daily, now);
+  draft.daily = {
+    ...daily,
+    counters: {
+      ...daily.counters,
+      battlesWon: daily.counters.battlesWon + 1,
+      resourceRuns: daily.counters.resourceRuns + 1,
+    },
+  };
+  draft.lastSeen = now;
+  return summarizeRewards(rolled, expRes.levelUps, pExp.levelsGained, stars, []);
+}
+
 /**
  * 把持久化数据与当前初始档合并：只做默认值补齐与不变量修复；
  * 跨版本结构转换在 save/migrations.ts 的迁移链里完成。
@@ -755,7 +801,15 @@ export function mergePersisted(persisted: unknown, current: GameData): GameData 
     tower,
     checkin,
     weekly,
-    settings: { ...current.settings, ...obj(p.settings, {}) },
+    settings: {
+      ...current.settings,
+      ...obj(p.settings, {} as Partial<Settings>),
+      // 省电模式为后续新增的可选字段：旧档缺失或类型非法时回退默认值，不升存档版本
+      powerSave:
+        typeof (p.settings as Partial<Settings> | undefined)?.powerSave === 'boolean'
+          ? Boolean((p.settings as Partial<Settings>).powerSave)
+          : current.settings.powerSave,
+    },
     staminaTs: typeof p.staminaTs === 'number' ? p.staminaTs : current.staminaTs,
     daily: {
       ...current.daily,
@@ -1500,6 +1554,66 @@ export const useGame = create<GameStore>()(
             break;
           }
           const sum = applyWinToDraft(draft, mode, id, sim.survivors, draft.team, rng, now);
+          total = total ? mergeRewardSummaries(total, sum) : sum;
+          wins++;
+        }
+
+        if (attempts > 0) {
+          draft.lastSeen = now;
+          set({ ...draft });
+        }
+        if (total) total.runs = wins;
+        return { summary: total, wins, attempts, reason };
+      },
+
+      sweepResource: (runs) => {
+        get().tickStamina();
+        const s = get();
+        const def: ResourceStageDef = RESOURCE_STAGE;
+        if (!s.clearedStages.includes(def.unlockStage)) {
+          return { summary: null, wins: 0, attempts: 0, reason: 'locked' };
+        }
+        if (s.team.length === 0) return { summary: null, wins: 0, attempts: 0, reason: 'team' };
+        const draft = cloneData(s);
+        const now = clockNow();
+        const rng = mulberry32((now ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
+        let wins = 0;
+        let attempts = 0;
+        let reason: SweepOutcome['reason'] = '';
+        let total: RewardSummary | null = null;
+        const want = Math.max(0, Math.floor(runs));
+
+        for (let i = 0; i < want; i++) {
+          if (freshDaily(draft.daily, now).counters.resourceRuns >= def.dailyLimit) {
+            reason = 'limit';
+            break;
+          }
+          if (draft.resources.stamina < def.cost) {
+            reason = 'stamina';
+            break;
+          }
+          const cap = maxStamina(draft.player.level);
+          const wasFull = draft.resources.stamina >= cap;
+          draft.resources.stamina -= def.cost;
+          if (wasFull) draft.staminaTs = now;
+          attempts++;
+
+          const teamMonsters = draft.team
+            .map((tid) => draft.monsters.find((m) => m.id === tid))
+            .filter((m): m is Monster => !!m);
+          if (teamMonsters.length === 0) {
+            reason = 'team';
+            break;
+          }
+          const allies = buildAllyUnits(teamMonsters, draft.runes);
+          const waves = buildEnemyWaves(def.waves);
+          const sim = simulateBattle({ allies, waves, seed: Math.floor(rng() * 0x7fffffff) });
+          if (!sim.victory) {
+            reason = 'defeat';
+            break;
+          }
+          const rolled = rollResourceRewards(def, rng);
+          const sum = applyResourceWinToDraft(draft, rolled, sim.survivors, draft.team, now);
           total = total ? mergeRewardSummaries(total, sum) : sum;
           wins++;
         }

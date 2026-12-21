@@ -25,9 +25,14 @@ export interface BattleConfig {
   id: string;
 }
 
+export type AdventureTab = 'story' | 'dungeon' | 'tower' | 'resource';
+
+/** 可扫荡的模式：战斗模式 + 资源本（资源本只有扫荡，不进入战斗界面） */
+export type SweepMode = BattleMode | 'resource';
+
 export interface SweepModalState {
   outcome: SweepOutcome;
-  mode: BattleMode;
+  mode: SweepMode;
   id: string;
 }
 
@@ -35,7 +40,7 @@ export type MissionsTab = 'tasks' | 'daily' | 'achievements';
 
 interface UiState {
   tab: Tab;
-  adventureTab: 'story' | 'dungeon' | 'tower';
+  adventureTab: AdventureTab;
   selectedChapter: number;
   selectedStageId: string;
   selectedFloor: number;
@@ -61,7 +66,7 @@ interface UiState {
   confirm: ConfirmState | null;
 
   setTab: (tab: Tab) => void;
-  setAdventureTab: (tab: 'story' | 'dungeon' | 'tower') => void;
+  setAdventureTab: (tab: AdventureTab) => void;
   selectChapter: (chapter: number) => void;
   selectStage: (id: string) => void;
   selectFloor: (floor: number) => void;

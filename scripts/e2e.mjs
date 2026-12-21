@@ -871,6 +871,79 @@ try {
     await shot('16l-runes-after-dismantle.png');
   });
 
+  await step('P1 资源本：每日 3 次、每次 5 体力、只产金币灵露，用满后自动禁用', async () => {
+    await page.click('[data-testid="nav-adventure"]');
+    await page.waitForSelector('[data-testid="adv-tab-resource"]');
+    await page.click('[data-testid="adv-tab-resource"]');
+    await page.waitForSelector('[data-testid="resource-sweep"]');
+    await settleFrames();
+    // 体力设为 50 便于断言扣费；记录扫荡前状态
+    const before = await state(() => {
+      const g = window.__starbond.game;
+      g.setState({ resources: { ...g.getState().resources, stamina: 50 } });
+      const s = g.getState();
+      const d = new Date();
+      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      return {
+        gold: s.resources.gold,
+        dust: s.resources.runeDust,
+        runes: s.runes.length,
+        monsters: s.monsters.length,
+        wins: s.stats.battlesWon,
+        runsToday: s.daily.date === today ? s.daily.counters.resourceRuns : 0,
+      };
+    });
+    expect(before.runsToday === 0, `资源本初始今日次数应为 0，实际 ${before.runsToday}`);
+    const sweepText = await page.locator('[data-testid="resource-sweep"]').innerText();
+    expect(sweepText.includes('剩余 3 次'), `资源本按钮应显示剩余 3 次: ${sweepText}`);
+    await shot('16m-resource.png');
+    await page.click('[data-testid="resource-sweep"]');
+    await page.waitForSelector('[data-testid="sweep-dialog"]');
+    // 资源本每日 3 次：只提供 ×1 / ×2 / ×3，不提供 ×5 / ×10
+    expect((await page.locator('[data-testid="sweep-runs-3"]').count()) === 1, '资源本应提供 ×3');
+    expect((await page.locator('[data-testid="sweep-runs-5"]').count()) === 0, '资源本不应提供 ×5');
+    await page.click('[data-testid="sweep-runs-3"]');
+    await page.click('[data-testid="sweep-confirm"]');
+    await page.waitForSelector('[data-testid="sweep-modal"]', { timeout: 30000 });
+    const modalText = await page.locator('[data-testid="sweep-modal"]').innerText();
+    expect(modalText.includes('资源本'), `扫荡结算标题应含资源本: ${modalText.slice(0, 40)}`);
+    expect(modalText.includes('挑战次数'), '扫荡结算应显示挑战次数');
+    const after = await state(() => {
+      const s = window.__starbond.game.getState();
+      const d = new Date();
+      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      return {
+        stamina: s.resources.stamina,
+        gold: s.resources.gold,
+        dust: s.resources.runeDust,
+        runes: s.runes.length,
+        monsters: s.monsters.length,
+        wins: s.stats.battlesWon,
+        runsToday: s.daily.date === today ? s.daily.counters.resourceRuns : 0,
+      };
+    });
+    expect(after.runsToday === 3, `资源本扫荡 3 次后今日次数应为 3，实际 ${after.runsToday}`);
+    // 扣 15 体力；3 次经验可能触发升级 +30 体力
+    expect(after.stamina >= 35 && after.stamina <= 65, `资源本扫荡后体力异常: ${after.stamina}`);
+    const goldGain = after.gold - before.gold;
+    expect(goldGain >= 3 * 600 && goldGain <= 3 * 760, `资源本金币收益异常: ${goldGain}`);
+    expect(after.dust === before.dust, '资源本不应产出符文粉尘');
+    expect(after.runes === before.runes, '资源本不应产出符文');
+    expect(after.monsters === before.monsters, '资源本不应产出灵兽');
+    expect(after.wins === before.wins + 3, `资源本应计入 3 次胜利: ${before.wins} -> ${after.wins}`);
+    await page.click('[data-testid="sweep-ok"]');
+    await page.waitForSelector('[data-testid="sweep-modal"]', { state: 'detached' });
+    // 用满 3 次后按钮禁用，直接调用也返回 limit 且不扣体力
+    expect(await page.locator('[data-testid="resource-sweep"]').isDisabled(), '资源本次数用完后按钮应禁用');
+    const limitRes = await state(() => {
+      const g = window.__starbond.game.getState();
+      const r = g.sweepResource(1);
+      return { wins: r.wins, attempts: r.attempts, reason: r.reason, gold: window.__starbond.game.getState().resources.gold };
+    });
+    expect(limitRes.wins === 0 && limitRes.attempts === 0 && limitRes.reason === 'limit', `超上限应返回 limit: ${JSON.stringify(limitRes)}`);
+    expect(limitRes.gold === after.gold, '超上限不应再发奖');
+  });
+
   await step('任务：一键领取奖励', async () => {
     await page.click('button[title="任务"]');
     await page.waitForSelector('[data-testid="missions-modal"]');
@@ -1016,6 +1089,15 @@ try {
     await page.click('[data-testid="speed-3"]');
     expect((await state(() => window.__starbond.game.getState().settings.speed)) === 3, '速度设置未生效');
     await page.click('[data-testid="speed-2"]');
+    // 省电模式：写入设置并同步 html.power-save 类（关闭后移除）
+    await page.click('[data-testid="toggle-power-save"]');
+    expect((await state(() => window.__starbond.game.getState().settings.powerSave)) === true, '省电模式开关未生效');
+    expect((await state(() => document.documentElement.classList.contains('power-save'))) === true, '省电模式应挂到 html.power-save');
+    await settleFrames();
+    await shot('20c-powersave.png');
+    await page.click('[data-testid="toggle-power-save"]');
+    expect((await state(() => window.__starbond.game.getState().settings.powerSave)) === false, '省电模式关闭未生效');
+    expect((await state(() => document.documentElement.classList.contains('power-save'))) === false, '关闭省电模式后应移除 html.power-save');
     await shot('20-settings.png');
     await page.locator('[data-testid="settings-modal"] [data-testid="modal-close"]').click();
     await page.waitForSelector('[data-testid="settings-modal"]', { state: 'detached' });

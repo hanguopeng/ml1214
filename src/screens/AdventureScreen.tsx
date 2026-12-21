@@ -12,11 +12,13 @@ import {
 import { useUi } from '../game/uiStore';
 import { CHAPTERS, STAGES, DUNGEON_FLOORS, DUNGEON_MAP, STAGE_MAP, previewEnemies } from '../data/stages';
 import { TOWER_FLOORS } from '../data/towerFloors';
+import { RESOURCE_STAGE } from '../data/resource';
 import type { WeeklyTierDef } from '../data/tower';
 import { getSpecies } from '../data/species';
 import { RUNE_SETS } from '../data/runes';
-import { TOWER_MAX_FLOOR, WEEKLY_MAX_TURNS, formatNum, POTION_META } from '../game/constants';
+import { TOWER_MAX_FLOOR, WEEKLY_MAX_TURNS, formatNum, POTION_META, todayStr } from '../game/constants';
 import type { BattleMode, EnemySpec } from '../game/types';
+import type { SweepMode } from '../game/uiStore';
 import { playSfx } from '../audio/sfx';
 
 function EnemyPreview({ waves }: { waves: EnemySpec[][] }) {
@@ -90,8 +92,14 @@ export function AdventureScreen() {
   const team = useGame((s) => s.team);
   const runes = useGame((s) => s.runes);
   const resources = useGame((s) => s.resources);
+  const daily = useGame((s) => s.daily);
 
-  const [sweepTarget, setSweepTarget] = useState<{ mode: BattleMode; id: string; cost: number; runs: number } | null>(null);
+  const [sweepTarget, setSweepTarget] = useState<{ mode: SweepMode; id: string; cost: number; runs: number; maxRuns?: number } | null>(null);
+
+  // 资源本：每日限次（跨日按今日日期重新计数）
+  const resourceRunsToday = daily.date === todayStr() ? daily.counters.resourceRuns : 0;
+  const resourceRemaining = Math.max(0, RESOURCE_STAGE.dailyLimit - resourceRunsToday);
+  const resourceUnlocked = clearedStages.includes(RESOURCE_STAGE.unlockStage);
 
   const power = useMemo(() => teamPower({ monsters, team, runes }), [monsters, team, runes]);
 
@@ -152,7 +160,7 @@ export function AdventureScreen() {
     startBattle({ mode, id });
   };
 
-  const openSweep = (mode: BattleMode, id: string, cost: number, cleared: boolean, unlocked: boolean) => {
+  const openSweep = (mode: SweepMode, id: string, cost: number, cleared: boolean, unlocked: boolean, maxRuns?: number) => {
     if (!unlocked) {
       toast('请先通关前置关卡', 'error');
       playSfx('error');
@@ -164,13 +172,13 @@ export function AdventureScreen() {
       return;
     }
     playSfx('click');
-    setSweepTarget({ mode, id, cost, runs: 1 });
+    setSweepTarget({ mode, id, cost, runs: 1, maxRuns });
   };
 
   const confirmSweep = () => {
     if (!sweepTarget) return;
     const { mode, id, runs } = sweepTarget;
-    const outcome = useGame.getState().sweep(mode, id, runs);
+    const outcome = mode === 'resource' ? useGame.getState().sweepResource(runs) : useGame.getState().sweep(mode, id, runs);
     setSweepTarget(null);
     if (outcome.attempts === 0) {
       const msg =
@@ -180,7 +188,9 @@ export function AdventureScreen() {
             ? '队伍战力不足，扫荡失败'
             : outcome.reason === 'team'
               ? '请先编队上阵'
-              : '尚未满足扫荡条件';
+              : outcome.reason === 'limit'
+                ? '今日资源本次数已用完'
+                : '尚未满足扫荡条件';
       toast(msg, 'error');
       playSfx('error');
       return;
@@ -215,6 +225,14 @@ export function AdventureScreen() {
           onClick={() => { playSfx('click'); setAdventureTab('tower'); }}
         >
           星塔 {tower.bestFloor > 0 ? `${tower.bestFloor}F` : ''}
+        </button>
+        <button
+          type="button"
+          className={adventureTab === 'resource' ? 'active' : ''}
+          data-testid="adv-tab-resource"
+          onClick={() => { playSfx('click'); setAdventureTab('resource'); }}
+        >
+          资源本 {resourceUnlocked ? '' : '🔒'}
         </button>
       </div>
 
@@ -682,6 +700,95 @@ export function AdventureScreen() {
         </>
       )}
 
+      {adventureTab === 'resource' && (
+        <>
+          {!resourceUnlocked ? (
+            <div className="panel tc" style={{ padding: '22px 12px' }}>
+              <Icon name="lock" size={36} style={{ margin: '0 auto 8px' }} />
+              <div className="fs14 t-gold mb6">资源本尚未开启</div>
+              <div className="fs12 t-muted" style={{ lineHeight: 1.6 }}>
+                通关故事篇章 <span className="t-gold">1-4 草原祭坛</span> 后开启资源本。
+                <br />
+                资源本只产出金币、灵露与经验，不产出符文与灵兽。
+              </div>
+              <Btn
+                className="mt10"
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  playSfx('click');
+                  selectChapter(1);
+                  selectStage('1-4');
+                  setAdventureTab('story');
+                }}
+              >
+                前往 1-4 草原祭坛
+              </Btn>
+            </div>
+          ) : (
+            <>
+              <div className="chapter-banner temple mb8">
+                <div className="cb-name">{RESOURCE_STAGE.name}</div>
+                <div className="cb-sub">每日 {RESOURCE_STAGE.dailyLimit} 次 · 每次 {RESOURCE_STAGE.cost} 体力</div>
+                <div className="cb-desc">{RESOURCE_STAGE.desc}</div>
+                <div className="cb-art">
+                  <Sprite speciesId="shuidi" scale={4} />
+                </div>
+              </div>
+
+              <div className="detail-panel" style={{ marginTop: 0 }}>
+                <div className="row between mb6">
+                  <div className="fs16 t-gold bold">{RESOURCE_STAGE.name}</div>
+                  <Tag color={resourceRemaining > 0 ? 'green' : 'dark'}>
+                    今日剩余 {resourceRemaining}/{RESOURCE_STAGE.dailyLimit} 次
+                  </Tag>
+                </div>
+                <div className="fs11 t-muted mb6" style={{ lineHeight: 1.45 }}>{RESOURCE_STAGE.desc}</div>
+
+                <div className="mb6">
+                  <div className="fs11 t-muted mb4">出场怪物</div>
+                  <EnemyPreview waves={RESOURCE_STAGE.waves} />
+                </div>
+
+                <div className="fs11 t-muted mb4">单次产出（不产符文与灵兽）</div>
+                <div className="row wrap gap4 mb8">
+                  <Tag color="gold">金币 {RESOURCE_STAGE.gold[0]}~{RESOURCE_STAGE.gold[1]}</Tag>
+                  <Tag color="dark">{POTION_META.small.name} {RESOURCE_STAGE.potionDrops.small[0]}~{RESOURCE_STAGE.potionDrops.small[1]}</Tag>
+                  <Tag color="dark">{POTION_META.medium.name} {Math.round(RESOURCE_STAGE.potionDrops.mediumChance * 100)}%</Tag>
+                  <Tag color="dark">{POTION_META.large.name} {Math.round(RESOURCE_STAGE.potionDrops.largeChance * 100)}%</Tag>
+                  <Tag color="dark">灵兽经验 +{RESOURCE_STAGE.unitExp}</Tag>
+                  <Tag color="dark">星契师经验 +{RESOURCE_STAGE.playerExp}</Tag>
+                </div>
+
+                <div className="row between fs11 mb8">
+                  <span className="t-muted">我方战力 <span className="t-gold bold">{formatNum(power)}</span></span>
+                  <span className="t-dim">当前体力 {resources.stamina} · 每日 0 点重置</span>
+                </div>
+                <Btn
+                  grow
+                  sfx="confirm"
+                  disabled={!resourceUnlocked || team.length === 0 || resourceRemaining <= 0}
+                  testId="resource-sweep"
+                  onClick={() => {
+                    if (resourceRemaining <= 0) {
+                      toast('今日资源本次数已用完，明日再来', 'error');
+                      playSfx('error');
+                      return;
+                    }
+                    openSweep('resource', RESOURCE_STAGE.id, RESOURCE_STAGE.cost, true, resourceUnlocked, resourceRemaining);
+                  }}
+                >
+                  <Icon name="speed" size={16} /> 扫荡（{RESOURCE_STAGE.cost} 体力 · 剩余 {resourceRemaining} 次）
+                </Btn>
+                {resourceRemaining <= 0 && (
+                  <div className="fs10 t-dim mt6">今日次数已用完，明日 0 点重置（每日上限 {RESOURCE_STAGE.dailyLimit} 次）</div>
+                )}
+              </div>
+            </>
+          )}
+        </>
+      )}
+
       {sweepTarget && (
         <Modal
           title="扫荡确认"
@@ -700,15 +807,21 @@ export function AdventureScreen() {
           }
         >
           <div className="fs12 t-muted mb8" style={{ lineHeight: 1.5 }}>
-            扫荡会连续模拟战斗并直接结算奖励（不播放战斗动画）。若中途失败或体力不足会自动停止。
+            {sweepTarget.mode === 'resource'
+              ? `扫荡会直接结算奖励（不播放战斗动画）。资源本每日限 ${RESOURCE_STAGE.dailyLimit} 次、每次 ${RESOURCE_STAGE.cost} 体力，只产金币 / 灵露 / 经验。`
+              : '扫荡会连续模拟战斗并直接结算奖励（不播放战斗动画）。若中途失败或体力不足会自动停止。'}
           </div>
           <div className="row gap6 mb8">
-            {[1, 3, 5, 10].map((n) => (
+            {(sweepTarget.mode === 'resource'
+              ? [1, 2, 3].filter((n) => n <= (sweepTarget.maxRuns ?? 1))
+              : [1, 3, 5, 10]
+            ).map((n) => (
               <button
                 key={n}
                 type="button"
                 className={`chip ${sweepTarget.runs === n ? 'active' : ''}`}
                 style={{ flex: 1, textAlign: 'center' }}
+                data-testid={`sweep-runs-${n}`}
                 onClick={() => { playSfx('click'); setSweepTarget({ ...sweepTarget, runs: n }); }}
               >
                 ×{n}
@@ -719,6 +832,12 @@ export function AdventureScreen() {
             <span className="k">单次体力</span>
             <span className="v">{sweepTarget.cost}</span>
           </div>
+          {sweepTarget.mode === 'resource' && (
+            <div className="kv">
+              <span className="k">今日剩余次数</span>
+              <span className="v">{sweepTarget.maxRuns ?? 0}</span>
+            </div>
+          )}
           <div className="kv">
             <span className="k">总消耗体力</span>
             <span className="v t-cyan">{sweepTarget.cost * sweepTarget.runs}（当前 {resources.stamina}）</span>

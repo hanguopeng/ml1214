@@ -467,6 +467,26 @@ export interface Settings {
   autoBattle: boolean;
   speed: number;
   autoStrategy: AutoStrategy;
+  /** 省电模式：压缩装饰性动画与待机帧循环（旧档缺省视为 false，走 mergePersisted 补齐，不升存档版本） */
+  powerSave: boolean;
+}
+
+/** 资源本（P1 第一批）：独立轻入口，复用扫荡逻辑，每日限次，只产金币 / 灵露 / 经验 */
+export interface ResourceStageDef {
+  id: string;
+  name: string;
+  desc: string;
+  /** 单次扫荡消耗体力 */
+  cost: number;
+  /** 每日可扫荡次数上限（跨日重置） */
+  dailyLimit: number;
+  /** 解锁所需通关的故事关 id */
+  unlockStage: string;
+  waves: EnemySpec[][];
+  gold: [number, number];
+  unitExp: number;
+  playerExp: number;
+  potionDrops: { small: [number, number]; mediumChance: number; largeChance: number };
 }
 
 export interface DailyCounters {
@@ -474,6 +494,8 @@ export interface DailyCounters {
   summons: number;
   runeUpgrades: number;
   dungeonClears: number;
+  /** 当日资源本已扫荡次数（P1 第一批，每日重置） */
+  resourceRuns: number;
 }
 
 export interface DailyState {

@@ -15,6 +15,16 @@
   }
 }
 
+/* 1b. 省电模式（设置开关，html.power-save）：与「减少动态效果」同效，压缩装饰性动画与过渡时长 */
+html.power-save *,
+html.power-save *::before,
+html.power-save *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
 /* 2. 键盘焦点可见：仅 :focus-visible 生效，不影响鼠标/触摸点击观感 */
 button:focus-visible,
 a:focus-visible,

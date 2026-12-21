@@ -7,22 +7,24 @@
 
 ---
 
-## 执行进度快照（2026-12-18 更新）
+## 执行进度快照（2026-12-21 更新）
 
 > 本节由交接时追加，用于把「计划」与「实际完成」对齐；原评审结论（第一 ~ 八节）保持不变。
 
-| 周 | 主题 | 状态 | 提交 | 验收情况 |
+| 周 / 批次 | 主题 | 状态 | 提交 | 验收情况 |
 | --- | --- | --- | --- | --- |
 | W1 | 工程包 | ✅ 已完成 | `1577b9f`（文档 `38c762b`） | 迁移链 + 导出导入 + ErrorBoundary + 埋点 13 事件 + 字体去 woff + SW 预缓存 + E2E 加固 + CI 全绿；预算 W1 为 warn 模式 |
-| W2 | 首小时 | ✅ 已完成（真人试玩待安排） | `3b996e8` | 断言闸门（n=100）+ 数值校准 3 处 + 6 步引导链 + 首十连必出 5★ + 可读性前两项 + 策略面板 + seed；预算转 fail；**W2 D5am 真人试玩（≥3 名新玩家）未执行** |
+| W2 | 首小时 | ✅ 已完成 | `3b996e8` | 断言闸门（n=100）+ 数值校准 3 处 + 6 步引导链 + 首十连必出 5★ + 可读性前两项 + 策略面板 + seed；预算转 fail；**D5am 真人试玩已关闭**：2026-12-19 试玩 2 名玩家、无明显卡点（低于 ≥3 名口径缺口 1 名，负责人确认关闭，见 `docs/W2_PLAYTEST.md`） |
 | W3 | 留存 | ✅ 已完成 | `e6df333` | 存档 v2（`CURRENT_SAVE_VERSION = 2`）+ 符文定向重铸 / 分解 / 锁定 + 星塔 30 层 + 塔顶周常计分关 + 7 日累计签到 + 行动条冷却数字；单测 141 项 / 13 文件、e2e 29 步、离线 7/7、预算 9 项 PASS |
-| W4 | 冻结 | ✅ 自动化项完成（人工 / 日历门禁待关闭） | `ea3e82a`（文档随提交） | 修 E2E flaky（刷新存档快照对比）+ 全量回归（147 单测 / 14 文件、e2e 29/29、离线 8/8、预算 9 项 PASS）+ 美术正式 gate **不通过（原型未就绪，维持 16~20px）** + SW 构建哈希注入 / 新版本刷新提示 + 生涯统计（只读）+ 合成器 5 场景变体 + N6 内测口径；**待人工：真机 PWA 安装验收、W2 D5am 真人试玩、跨日 ≥2 天回归窗口** |
+| W4 | 冻结 | ✅ 自动化项与人工门禁基本关闭 | `ea3e82a`（文档 `462c1fd`） | 修 E2E flaky + 全量回归（147 单测 / 14 文件、e2e 29/29、离线 8/8、预算 9 项 PASS）+ 美术正式 gate **不通过（原型未就绪，维持 16~20px）** + SW 构建哈希注入 / 新版本刷新提示 + 生涯统计（只读）+ 合成器 5 场景变体 + N6 内测口径；**门禁（2026-12-21）**：W2 真人试玩 ✅（2 名、缺口 1 名）、跨日 ≥2 天回归窗口 ✅（12-18 + 12-21）、真机 PWA ⏸ 延后（发对外内测包前补） |
+| 后续迭代 | 体验 / 平衡 | ✅ 已完成 | `57e2892`（文档 `e4cbbe2`） | 可领取任务置顶、自动战斗开关跨战斗保留、关卡出场怪物去重、普通关/BOSS 关灵兽掉率 5%/10%、护盾总量 50% 上限并校准 8 个护盾技能、可读性字号与属性面板「基础 + 附加」 |
+| P1 第一批（1/2） | 省电模式 + 资源本 | ✅ 已完成 | 本次提交 | 省电模式开关（`settings.powerSave`，不升存档版本；`html.power-save` 压缩动画 + 精灵帧循环停止）；资源本独立轻入口（冒险页第 4 页签，复用扫荡逻辑，每日 3 次 × 5 体力，只产金币 / 灵露 / 经验，每体力产出不超秘境 15 层）；167 单测 / 15 文件、e2e 30 步、离线 8/8、预算 9 项 PASS |
 
-**当前基线（W4 功能提交 `ea3e82a`）**：`npm run verify:all` 连续两次全绿 —— typecheck 通过、**147 单测 / 14 文件**、build、预算 9 项 PASS（首屏 JS **119.8/125 KB**、首屏 JS+CSS 138.4/155、全部 JS 168.6/180、CSS 18.5/32、最大懒加载 17.4/60、单图 194.4/250、图片 600.7/800、`sprites.json` 42.8/60、woff2 600.4/700）、**e2e 29/29**、**离线 8/8**；`CONTENT_VERSION = '2'`；存档 schema 仍为 version 2（键 `starbond-save-v1` 未改）；CI 以 W4 推送后 Actions 最近一次为准。
+**当前基线（2026-12-21，P1 第一批后）**：`npm run verify:all` 全绿 —— typecheck 通过、**167 单测 / 15 文件**、build、预算 9 项 PASS（首屏 JS **120.8/125 KB（余 4.2 KB）**、首屏 JS+CSS 139.4/155、全部 JS 170.7/180、CSS 18.6/32、最大懒加载 17.9/60、单图 194.4/250、图片 600.7/800、`sprites.json` 42.8/60、woff2 600.4/700）、**e2e 30/30**、**离线 8/8**；`CONTENT_VERSION = '4'`；存档 schema 仍为 version 2（键 `starbond-save-v1` 未改）；CI 以最近一次 Actions 为准。
 
-**与计划的偏差与补充**：详见 `docs/HANDOVER.md` §1.6（W4 偏差见 §1.6 第 17~22 条）与 `docs/W4_FREEZE_REPORT.md`（W4-1 flaky 根因是测试把随机狗粮写成硬下界；W4-3 美术 gate 按「原型未就绪 → 不过、不延期」结案，见 `docs/W4_ART_GATE.md`；W4-4 SW 更新提示仅在已有 controller 的页面触发，见 `docs/HANDOVER.md` §1.6 第 18/19 条；W4-5 余量项不新增存档字段；W3 的 `tower.ts / towerFloors.ts` 拆分、周常限时在 `BattleScreen.runLoop` 判定、`resolveBattleRewards` 对 `weekly` 返回 null、分解保护等）。
+**与计划的偏差与补充**：详见 `docs/HANDOVER.md` §1.6（W4 偏差见 §1.6 第 17~22 条；P1 偏差见 §1.8 与 §1.6 第 30~34 条）与 `docs/W4_FREEZE_REPORT.md`（W4-1 flaky 根因；W4-3 美术 gate 结案；W4-4 SW 更新提示；W4-5 余量项不新增存档字段；W3 的 `tower.ts / towerFloors.ts` 拆分、周常限时在 `BattleScreen.runLoop` 判定、`resolveBattleRewards` 对 `weekly` 返回 null、分解保护等；P1 的资源本独立 `sweepResource` action 不扩 `BattleMode`、省电模式走 `mergePersisted` 可选字段补齐、`DailyCounters.resourceRuns` 每日重置）。
 
-**下一步**：W4 自动回归与文档已收口；按 `docs/W4_FREEZE_REPORT.md` §8 与 `docs/INTERNAL_TEST_CRITERIA.md` 完成真机 PWA 验收、W2 D5am 真人试玩与跨日 ≥2 天回归窗口后再发内测包；接手第一天检查清单见 `docs/HANDOVER.md` 第 7 节。
+**下一步**：P1 第一批已完成「省电模式 + 资源本」；后续按路线图 P1 继续：**内容扩容第一批（先 2 套新符文 → 4 只新灵兽 + 第 6 章）**、技能升级、HD 美术 gate 重启、Android Capacitor 壳（各有前置门槛）。真机 PWA 验收延后、发正式对外内测包前补做；接手第一天检查清单见 `docs/HANDOVER.md` 第 7 节。
 
 ---
 
@@ -210,9 +212,9 @@ P2 不进本期；P1 只保留 3 项 MVP（符文定向重铸、无尽爬塔、7
 | 周 | 主题 | 日程（半天粒度） | 验收 |
 | --- | --- | --- | --- |
 | **W1** | 工程包 ✅ | D0/D1am 建仓 + `.gitignore` + 基线提交（qa）→ D1pm–D2pm 迁移链 + 单测（frontend）→ D2pm 错误捕获 + 日志 → D3am `npm run verify` + Actions（qa）→ D3pm–D4am E2E 加固（qa）／字体去 woff + SW 预缓存启动（platform）→ D4am 体积门禁 → D5am 埋点 13 事件 + 导出（growth）→ D5pm 验收 | CI 绿（自带 chromium e2e 跑通）、旧档可读、ErrorBoundary 生效、预算 warn、断网 5 页签 + 战斗 + 弹窗可开（最迟 W2 D1） |
-| **W2** | 首小时 ✅（真人试玩待安排） | D1 断言化（qa）→ D2am 数值 2 处（economy）→ D2pm–D4am 引导链（growth / player / frontend）＋ 可读性前两项并行 → D4pm 压 1-4 回合（economy / combat）→ D5am 试玩（player）→ D5pm 缓冲（SW / 埋点收口） | 断言全绿；6 步无死路；首十连单测；1-4 平均回合 ≤22；≥3 名新玩家试玩卡点 ≤1；e2e 绿 |
+| **W2** | 首小时 ✅（真人试玩已关闭：2 名、无明显卡点） | D1 断言化（qa）→ D2am 数值 2 处（economy）→ D2pm–D4am 引导链（growth / player / frontend）＋ 可读性前两项并行 → D4pm 压 1-4 回合（economy / combat）→ D5am 试玩（player）→ D5pm 缓冲（SW / 埋点收口） | 断言全绿；6 步无死路；首十连单测；1-4 平均回合 ≤22；≥3 名新玩家试玩卡点 ≤1；e2e 绿 |
 | **W3** | 留存 ✅ | D1am 冻结 version 2 schema → D1am–D2pm 重铸 + 迁移（progression / frontend）→ D3am–D4pm 爬塔 30 层（combat / frontend）→ D5am 周常计分关（不达标即砍）+ 签到并行（growth）→ D5pm 验收 + 行动条冷却数字 | 重铸消耗 / 封顶 / 迁移单测；爬塔不耗体力、奖励幂等、周重置单测；签到单测 |
-| **W4** | 冻结 ✅ 自动化项完成（人工 / 日历门禁待关闭） | D1 修 flaky（qa）→ D1–D2 全量回归（只修不增）→ D3 美术正式 gate（art / player / producer）→ D4am PWA 离线 + SW 版本提示验收（platform）→ D4pm 内测口径（growth）→ D5 缓冲发布 +（余量）生涯统计 / 合成器变体 | 自动化：e2e 29/29、离线 8/8、budget 9 项 PASS、147 单测；gate 决策入 `docs/`（美术不过，维持 16~20px）；N6 口径入 `docs/`；**待人工：真机 PWA 验收、W2 真人试玩、跨日 ≥2 天回归窗口；内测包未发** |
+| **W4** | 冻结 ✅（自动化与门禁基本关闭；真机 PWA 延后） | D1 修 flaky（qa）→ D1–D2 全量回归（只修不增）→ D3 美术正式 gate（art / player / producer）→ D4am PWA 离线 + SW 版本提示验收（platform）→ D4pm 内测口径（growth）→ D5 缓冲发布 +（余量）生涯统计 / 合成器变体 | 自动化：e2e 29/29、离线 8/8、budget 9 项 PASS、147 单测；gate 决策入 `docs/`（美术不过，维持 16~20px）；N6 口径入 `docs/`；**待人工：真机 PWA 验收、W2 真人试玩、跨日 ≥2 天回归窗口；内测包未发** |
 
 **W3 超时砍单顺序（从后往前）**：周常计分关 → 签到（整体顺延，保留成长任务链）→ 爬塔（保重铸）→ 重铸（不可砍，保底为 W3 唯一必达）。
 **不可砍底线**：W1 迁移测试 + CI 绿；W2 断言闸门；W3 重铸；W4 全量回归窗口 ≥2 天。

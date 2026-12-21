@@ -9,6 +9,7 @@ import { useUi } from './game/uiStore';
 import { getSaveLoadStatus } from './game/save';
 import { msSinceFirstSeen, trackOnce } from './game/telemetry';
 import { setMusicScene, startMusic, unlockAudio, type MusicScene } from './audio/sfx';
+import { setPowerSave } from './game/powerSave';
 
 // 重型页面与弹窗按需加载，缩小首屏入口体积；首屏依赖组件保持同步加载
 const HomeScreen = lazy(() => import('./screens/HomeScreen').then((m) => ({ default: m.HomeScreen })));
@@ -62,6 +63,12 @@ export default function App() {
   useEffect(() => {
     if (onboarded) trackOnce('tutorial_done', { ms: msSinceFirstSeen() });
   }, [onboarded]);
+
+  // 省电模式：把设置同步到 <html class="power-save">（CSS 压缩动画）与精灵帧循环
+  const powerSave = useGame((s) => s.settings.powerSave);
+  useEffect(() => {
+    setPowerSave(powerSave);
+  }, [powerSave]);
 
   // 体力恢复：每 5 秒结算一次（显示层每秒钟自行推算）
   useEffect(() => {

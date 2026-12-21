@@ -1,9 +1,10 @@
 // 像素风通用 UI 组件
 import type { CSSProperties, ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { iconDataUrl, spriteAnimDataUrls, spriteDataUrl } from '../art/renderer';
 import type { SpriteAnimName } from '../art/frames';
 import { playSfx, type SfxName } from '../audio/sfx';
+import { isPowerSave, subscribePowerSave } from '../game/powerSave';
 import { ELEMENTS } from '../game/constants';
 import type { Element, PixelIconName } from '../game/types';
 
@@ -61,6 +62,7 @@ function spritePhase(id: string, mod: number): number {
 
 export function Sprite({ speciesId, scale = 4, size, className, style, alt, anim }: SpriteProps) {
   const [frame, setFrame] = useState(0);
+  const powerSave = useSyncExternalStore(subscribePowerSave, isPowerSave, () => false);
   const urls = anim ? spriteAnimDataUrls(speciesId, scale) : null;
   const list = urls && anim ? urls[anim] : null;
 
@@ -70,7 +72,8 @@ export function Sprite({ speciesId, scale = 4, size, className, style, alt, anim
       return;
     }
     const frames = spriteAnimDataUrls(speciesId, scale)[anim];
-    if (frames.length <= 1 || prefersReducedMotion()) {
+    // 省电模式与系统「减少动态效果」都只保留静态首帧，不启动帧循环定时器
+    if (frames.length <= 1 || prefersReducedMotion() || powerSave) {
       setFrame(0);
       return;
     }
@@ -115,7 +118,7 @@ export function Sprite({ speciesId, scale = 4, size, className, style, alt, anim
       stopped = true;
       window.clearTimeout(timer);
     };
-  }, [speciesId, scale, anim]);
+  }, [speciesId, scale, anim, powerSave]);
 
   const src = list ? list[Math.min(frame, list.length - 1)] ?? list[0] : spriteDataUrl(speciesId, scale);
   return (

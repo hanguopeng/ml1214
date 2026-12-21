@@ -1,6 +1,7 @@
 import type {
   DungeonFloorDef,
   Monster,
+  ResourceStageDef,
   RewardBundle,
   RewardSummary,
   Rune,
@@ -92,6 +93,18 @@ export function rollStageRewards(
   if (rng() < stage.scrollChance) out.scrolls += 1;
 
   if (isFirstClear) addFirstClear(out, stage.firstClear);
+  return out;
+}
+
+/** 资源本单次奖励：只产金币 / 灵露 / 经验，无符文、无灵兽、无首通 */
+export function rollResourceRewards(stage: ResourceStageDef, rng: Rng): RolledRewards {
+  const out = emptyRolled(false);
+  out.gold = randInt(rng, stage.gold[0], stage.gold[1]);
+  out.playerExp = stage.playerExp;
+  out.unitExp = stage.unitExp;
+  out.potionSmall = randInt(rng, stage.potionDrops.small[0], stage.potionDrops.small[1]);
+  if (rng() < stage.potionDrops.mediumChance) out.potionMedium += 1;
+  if (rng() < stage.potionDrops.largeChance) out.potionLarge += 1;
   return out;
 }
 
