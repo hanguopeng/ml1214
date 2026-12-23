@@ -5,9 +5,11 @@ import { runeMainShort, runeVars } from '../components/RuneCard';
 import { useGame, monsterStats } from '../game/store';
 import { useUi } from '../game/uiStore';
 import { getSpecies } from '../data/species';
+import { loreOf } from '../data/lore';
 import { RUNE_SETS, SLOT_NAMES } from '../data/runes';
 import { ELEMENTS, POTION_EXP, POTION_META, ROLES, formatNum } from '../game/constants';
 import { computeBaseStats, maxLevelOf, runesOfMonster } from '../game/stats';
+import { SKILL_MAX_LEVEL, maxSkillLevelForStar, skillDescAt, skillLevelOf, skillUpgradeCost } from '../game/skills';
 import { unitExpProgress } from '../game/progression';
 import { playSfx } from '../audio/sfx';
 import type { PresetSlot } from '../game/types';
@@ -37,6 +39,7 @@ export function MonsterDetailModal() {
   const team = useGame((s) => s.team);
   const runes = useGame((s) => s.runes);
   const items = useGame((s) => s.items);
+  const gold = useGame((s) => s.resources.gold);
   const runePresets = useGame((s) => s.runePresets);
 
   useEffect(() => {
@@ -449,27 +452,72 @@ export function MonsterDetailModal() {
         })}
       </div>
 
-      {/* 技能 */}
-      <div className="fs12 t-gold mb6">技能</div>
-      {sp.skills.map((sk, i) => (
-        <div key={sk.id} className="skill-item">
-          <div className="skill-icon">
-            <Icon name={sk.icon} size={22} />
-          </div>
-          <div className="grow">
-            <div className="row gap6">
-              <span className="sk-name">{sk.name}</span>
-              <Tag color={i === 0 ? 'dark' : 'blue'}>{i === 0 ? '普通攻击' : sk.cooldown > 0 ? `冷却 ${sk.cooldown} 回合` : '主动'}</Tag>
-              {sk.aoe && <Tag color="purple">群体</Tag>}
+      {/* 技能（可升级：只放大倍率 / 系数 / 概率，不动冷却；上限随星级解锁） */}
+      <div className="row between mb6">
+        <span className="fs12 t-gold">技能</span>
+        <span className="fs10 t-muted">升级消耗金币，技能上限随星级解锁</span>
+      </div>
+      {sp.skills.map((sk, i) => {
+        const lv = skillLevelOf(monster, sk.id);
+        const cap = maxSkillLevelForStar(monster.star);
+        const cost = skillUpgradeCost(monster.star, lv);
+        const desc = skillDescAt(sk, lv);
+        const onUpgrade = () => {
+          const res = useGame.getState().upgradeSkill(monster.id, sk.id);
+          if (!res) {
+            playSfx('error');
+            toast(gold < (cost ?? 0) ? '金币不足，无法升级技能' : '已达当前星级的技能上限', 'error');
+            return;
+          }
+          playSfx('upgrade');
+          toast(`${sk.name} 升至 Lv.${res.level}（-${formatNum(res.cost)} 金币）`, 'success');
+        };
+        return (
+          <div key={sk.id} className="skill-item" data-testid={`skill-item-${i}`}>
+            <div className="skill-icon">
+              <Icon name={sk.icon} size={22} />
             </div>
-            <div className="sk-desc">{sk.desc}</div>
+            <div className="grow">
+              <div className="row gap6 wrap">
+                <span className="sk-name">{sk.name}</span>
+                <Tag color={i === 0 ? 'dark' : 'blue'}>{i === 0 ? '普通攻击' : sk.cooldown > 0 ? `冷却 ${sk.cooldown} 回合` : '主动'}</Tag>
+                {sk.aoe && <Tag color="purple">群体</Tag>}
+                <span data-testid={`skill-lv-${i}`}>
+                  <Tag color={lv > 1 ? 'gold' : 'dark'}>
+                    Lv.{lv}/{cap}
+                  </Tag>
+                </span>
+              </div>
+              <div className="sk-desc">{desc}</div>
+              {cost !== null ? (
+                <div className="row gap6 mt4">
+                  <Btn
+                    size="xs"
+                    variant="gold"
+                    sfx={null}
+                    testId={`skill-up-${i}`}
+                    disabled={gold < cost}
+                    title={gold < cost ? '金币不足' : `升至 Lv.${lv + 1}`}
+                    onClick={onUpgrade}
+                  >
+                    <Icon name="up" size={12} /> 升级（{formatNum(cost)} 金币）
+                  </Btn>
+                </div>
+              ) : (
+                <div className="fs10 t-muted mt4" data-testid={`skill-cap-${i}`}>
+                  {lv >= SKILL_MAX_LEVEL
+                    ? '已满级'
+                    : `已达 ${monster.star}★ 技能上限 Lv.${cap}，升星后上限提升`}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
 
       {/* 故事 */}
       <div className="fs12 t-gold mb6">灵兽档案</div>
-      <div className="fs11 t-muted" style={{ lineHeight: 1.65 }}>{sp.lore}</div>
+      <div className="fs11 t-muted" style={{ lineHeight: 1.65 }}>{loreOf(sp.id)}</div>
     </Modal>
   );
 }

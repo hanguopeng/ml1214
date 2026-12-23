@@ -4,7 +4,7 @@ import { useGame, missionViews } from '../game/store';
 import { useUi } from '../game/uiStore';
 import { STAMINA_REGEN_MS, formatDuration, formatNum } from '../game/constants';
 import { computeStaminaRegen, msToNextStamina, playerExpProgress } from '../game/progression';
-import { playSfx } from '../audio/sfx';
+import { playSfx } from '../audio/sfxBridge';
 
 export function TopBar() {
   const player = useGame((s) => s.player);

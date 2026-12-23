@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Icon } from './ui';
 import { useUi, type Tab } from '../game/uiStore';
 import { useGame, missionViews } from '../game/store';
-import { playSfx } from '../audio/sfx';
+import { playSfx } from '../audio/sfxBridge';
 
 const TABS: { id: Tab; label: string; icon: 'home' | 'sword' | 'paw' | 'star' | 'rune' }[] = [
   { id: 'home', label: '主页', icon: 'home' },

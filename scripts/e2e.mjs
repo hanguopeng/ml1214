@@ -418,6 +418,39 @@ try {
       expect(t2.includes('符文'), `一键配装提示异常: ${t2}`);
       const runeEquips = await state(() => window.__starbond.game.getState().stats.runeEquips);
       expect(runeEquips >= 1, `一键配装应计入 runeEquips（首次配装任务），实际 ${runeEquips}`);
+
+      // 技能升级：赤焰狐 4★ 技能上限 Lv.3，首次升级消耗 1500×1×4 = 6000 金币
+      await state(() => {
+        const g = window.__starbond.game.getState();
+        if (g.resources.gold < 6000) {
+          window.__starbond.game.setState({ resources: { ...g.resources, gold: 20000 } });
+        }
+      });
+      const skillBefore = await state(() => {
+        const g = window.__starbond.game.getState();
+        const m = g.monsters.find((x) => x.speciesId === 'chiyan');
+        return { gold: g.resources.gold, lv: m.skillLv?.chiyan_s1 ?? 1 };
+      });
+      expect(skillBefore.lv === 1, `初始技能等级应为 1，实际 ${skillBefore.lv}`);
+      const skillUp = page.locator('[data-testid="skill-up-0"]');
+      await skillUp.scrollIntoViewIfNeeded();
+      await skillUp.click();
+      const t3 = await waitToast('升至 Lv.2');
+      expect(t3.includes('Lv.2'), `技能升级提示异常: ${t3}`);
+      const skillAfter = await state(() => {
+        const g = window.__starbond.game.getState();
+        const m = g.monsters.find((x) => x.speciesId === 'chiyan');
+        return { gold: g.resources.gold, lv: m.skillLv?.chiyan_s1 ?? 1 };
+      });
+      expect(skillAfter.lv === 2, `技能应升到 Lv.2，实际 ${skillAfter.lv}`);
+      expect(
+        skillAfter.gold === skillBefore.gold - 6000,
+        `技能升级应扣 6000 金币：${skillBefore.gold} -> ${skillAfter.gold}`
+      );
+      const lvText = (await page.locator('[data-testid="skill-lv-0"]').innerText()).trim();
+      expect(lvText.includes('Lv.2/3'), `技能等级标签应显示 Lv.2/3，实际 ${lvText}`);
+      await settleFrames();
+      await shot('12b-skill-upgrade.png');
     } finally {
       const closeBtn = page.locator('[data-testid="monster-modal"] [data-testid="modal-close"]');
       if ((await closeBtn.count()) > 0) await closeBtn.click().catch(() => {});

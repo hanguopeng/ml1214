@@ -4,6 +4,7 @@ import { Bar, Btn, ElementBadge, Icon, Modal, Sprite, Stars, Tag } from '../comp
 import { useGame, collectionViews } from '../game/store';
 import { useUi } from '../game/uiStore';
 import { SPECIES_LIST, SPECIES_MAP } from '../data/species';
+import { loreOf } from '../data/lore';
 import { ELEMENTS, ROLES, formatNum } from '../game/constants';
 import { computeStats } from '../game/stats';
 import { playSfx } from '../audio/sfx';
@@ -244,7 +245,7 @@ export function SpeciesInfoModal() {
         </div>
       </div>
 
-      <div className="fs12 t-muted mb8" style={{ lineHeight: 1.6 }}>{sp.lore}</div>
+      <div className="fs12 t-muted mb8" style={{ lineHeight: 1.6 }}>{loreOf(sp.id)}</div>
 
       <div className="fs12 t-gold mb6">初始面板（{sp.baseStar}★ Lv.1 · 无符文）</div>
       <div className="stat-grid mb8">

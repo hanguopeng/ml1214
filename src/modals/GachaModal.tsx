@@ -4,6 +4,7 @@ import { Btn, ElementBadge, Icon, Modal, Sprite, Stars, Tag, elementVars } from 
 import { useGame } from '../game/store';
 import { useUi } from '../game/uiStore';
 import { getSpecies } from '../data/species';
+import { loreOf } from '../data/lore';
 import { GACHA_COST, GACHA_RATES } from '../game/constants';
 import { playSfx } from '../audio/sfx';
 
@@ -89,7 +90,7 @@ export function GachaModal() {
               {count === 1 && (
                 <div className="row gap4 mt6">
                   <ElementBadge element={sp.element} size="sm" />
-                  <span className="fs11 t-muted">{sp.leader?.desc ?? sp.lore.slice(0, 18)}</span>
+                  <span className="fs11 t-muted">{sp.leader?.desc ?? loreOf(sp.id).slice(0, 18)}</span>
                 </div>
               )}
             </div>

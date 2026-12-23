@@ -4,6 +4,7 @@ import { Btn, Icon, SectionHead, Sprite, Stars, Tag, withAlpha } from '../compon
 import { useGame } from '../game/store';
 import { useUi } from '../game/uiStore';
 import { SUMMON_POOL, SPECIES_LIST, speciesByRarity } from '../data/species';
+import { loreOf } from '../data/lore';
 import { ELEMENTS, GACHA_COST, GACHA_PITY, GACHA_RATES, formatNum } from '../game/constants';
 import { playSfx } from '../audio/sfx';
 
@@ -202,7 +203,7 @@ export function SummonScreen() {
                 <span className="fs13 t-gold bold">{sp.name}</span>
                 <span className="fs10 t-muted">「{sp.title}」</span>
               </div>
-              <div className="fs10 t-muted ellipsis" style={{ maxWidth: 240 }}>{sp.leader?.desc ?? sp.lore}</div>
+              <div className="fs10 t-muted ellipsis" style={{ maxWidth: 240 }}>{sp.leader?.desc ?? loreOf(sp.id)}</div>
             </div>
             <Tag color="dark">{ELEMENTS[sp.element].name}</Tag>
           </div>

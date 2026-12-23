@@ -30,7 +30,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 5,
     base: { hp: 900, atk: 132, def: 58, spd: 106 },
     spriteSize: 20,
-    lore: '生于星火之中的九尾灵狐，每一尾都寄宿着一簇不灭的狐火。她只对真心相待的灵兽师展露笑颜。',
     leader: L('atk', 28, 'element', '火属性灵兽攻击力 +28%', 'fire'),
     skills: [
       S('jiuwei_s1', '狐火', 'flame', 0, 'enemy', false, '吐出狐火攻击敌人，造成110%攻击伤害，60%概率附加灼烧2回合。', [
@@ -55,7 +54,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 5,
     base: { hp: 1260, atk: 88, def: 92, spd: 98 },
     spriteSize: 20,
-    lore: '镇守沧溟海眼的龙族少女，性格清冷寡言，却会为受伤的同伴撑起一整片冰晶海域。',
     leader: L('def', 22, 'all', '全队防御力 +22%'),
     skills: [
       S('longji_s1', '龙息凝霜', 'frost', 0, 'enemy', false, '凝聚寒霜龙息，造成100%攻击伤害，35%概率冰冻目标1回合。', [
@@ -82,7 +80,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 5,
     base: { hp: 1020, atk: 100, def: 66, spd: 114 },
     spriteSize: 20,
-    lore: '青鸾一族的幺女，歌声能让枯木逢春、清风驻足。她总说，最快的胜利是让同伴先一步抵达战场。',
     leader: L('spd', 14, 'all', '全队速度 +14%'),
     skills: [
       S('qingluan_s1', '青羽拂风', 'wind', 0, 'enemy', false, '挥出青羽风刃，造成100%攻击伤害，40%概率减速目标2回合。', [
@@ -110,7 +107,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 5,
     base: { hp: 860, atk: 136, def: 56, spd: 108 },
     spriteSize: 20,
-    lore: '从星渊裂缝里钻出来的小魔童，看起来只是个爱恶作剧的孩子，认真起来却能一口吞掉整颗星辰。',
     leader: L('critRate', 22, 'element', '暗属性灵兽暴击率 +22%', 'dark'),
     skills: [
       S('moyao_s1', '暗影爪', 'claw', 0, 'enemy', false, '挥出暗影之爪，造成105%攻击伤害，并吸取30%伤害治疗自身。', [
@@ -135,7 +131,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 5,
     base: { hp: 1220, atk: 90, def: 90, spd: 98 },
     spriteSize: 20,
-    lore: '踏着晨曦而来的圣兽麒麟，鬃毛间流转着不灭的曜光。它相信只要守护还在，同伴就永远不会倒下。',
     leader: L('res', 25, 'all', '全队效果抵抗 +25%'),
     skills: [
       S('yaoguang_s1', '圣角', 'light', 0, 'enemy', false, '以圣角顶撞敌人，造成105%攻击伤害，并为生命最低的友方恢复自身攻击35%的生命。', [
@@ -162,7 +157,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 5,
     base: { hp: 880, atk: 120, def: 60, spd: 110 },
     spriteSize: 20,
-    lore: '只在月蚀之夜现身的夜枭刺客，振翅时只留下一道残影。等敌人回过神来，身上的护体灵光早已被撕得粉碎。',
     leader: L('acc', 25, 'all', '全队效果命中 +25%'),
     skills: [
       S('canying_s1', '影羽连刺', 'claw', 0, 'enemy', false, '振翅射出两枚影羽，连续攻击2次，每次造成55%攻击伤害，30%概率破甲2回合。', [
@@ -191,7 +185,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 5,
     base: { hp: 980, atk: 128, def: 64, spd: 104 },
     spriteSize: 20,
-    lore: '游弋于星海尽头的巨鲲，振翅便化作垂天之鹏。它见过无数星辰沉入彼岸，也见证了每一位敢于渡海而来的灵兽师。',
     leader: L('critDmg', 25, 'all', '全队暴击伤害 +25%'),
     skills: [
       S('kunpeng_s1', '溟海之翼', 'drop', 0, 'enemy', false, '拍击溟海之翼，造成105%攻击伤害，并吸取20%伤害治疗自身。', [
@@ -217,7 +210,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 4,
     base: { hp: 840, atk: 120, def: 52, spd: 102 },
     spriteSize: 18,
-    lore: '新手灵兽师最好的伙伴，尾尖跳动着永不熄灭的小火苗。虽然偶尔会烧到自己的尾巴，但战斗时绝不含糊。',
     leader: L('atk', 18, 'element', '火属性灵兽攻击力 +18%', 'fire'),
     skills: [
       S('chiyan_s1', '烈焰爪', 'claw', 0, 'enemy', false, '带着火苗的利爪，造成105%攻击伤害，40%概率附加灼烧2回合。', [
@@ -243,7 +235,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 4,
     base: { hp: 860, atk: 102, def: 58, spd: 114 },
     spriteSize: 18,
-    lore: '由极北冰晶孕育的小精灵，走到哪里哪里就结霜。她本人对此很抱歉，但冻住敌人时从不手软。',
     leader: L('def', 14, 'all', '全队防御力 +14%'),
     skills: [
       S('shuangjing_s1', '冰晶箭', 'frost', 0, 'enemy', false, '射出锋利的冰晶，造成100%攻击伤害，35%概率冰冻目标1回合。', [
@@ -269,7 +260,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 4,
     base: { hp: 830, atk: 110, def: 52, spd: 118 },
     spriteSize: 18,
-    lore: '草原上速度最快的猎手，双镰快得只能看见残影。它最大的爱好是比赛谁先出手——目前从未输过。',
     leader: L('spd', 14, 'element', '风属性灵兽速度 +14%', 'wind'),
     skills: [
       S('jifeng_s1', '镰刃连斩', 'claw', 0, 'enemy', false, '挥舞双镰连续斩击2次，每次造成55%攻击伤害，40%概率破甲2回合。', [
@@ -294,7 +284,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 4,
     base: { hp: 960, atk: 94, def: 64, spd: 104 },
     spriteSize: 18,
-    lore: '头顶光环的小小天使，坚信每一只受伤的灵兽都值得被温柔对待。她的圣光总能及时落在最需要的人身上。',
     leader: L('hp', 16, 'all', '全队生命 +16%'),
     skills: [
       S('huiguang_s1', '圣光弹', 'light', 0, 'enemy', false, '射出圣光弹造成100%攻击伤害，并为生命最低的友方恢复35%攻击的生命。', [
@@ -321,7 +310,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 4,
     base: { hp: 830, atk: 122, def: 50, spd: 112 },
     spriteSize: 18,
-    lore: '游荡在夜色里的猫忍者，爪子上淬着能放倒一头蛮牛的毒素。喜欢小鱼干，讨厌别人碰它的围巾。',
     leader: L('critDmg', 25, 'element', '暗属性灵兽暴击伤害 +25%', 'dark'),
     skills: [
       S('yingren_s1', '毒牙', 'poison', 0, 'enemy', false, '用淬毒的利爪攻击，造成100%攻击伤害，70%概率使目标中毒2回合。', [
@@ -345,7 +333,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 4,
     base: { hp: 900, atk: 100, def: 62, spd: 100 },
     spriteSize: 18,
-    lore: '披着玄铁甲壳的小鲸卫，平时慢悠悠地浮在海面上晒太阳，打起架来却能用一嗓子把整片浪潮掀翻。',
     leader: L('def', 14, 'element', '水属性灵兽防御力 +14%', 'water'),
     skills: [
       S('xuanjia_s1', '潮盾猛击', 'drop', 0, 'enemy', false, '举盾撞向敌人，造成105%攻击伤害，45%概率破甲2回合。', [
@@ -373,7 +360,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 4,
     base: { hp: 900, atk: 102, def: 58, spd: 108 },
     spriteSize: 18,
-    lore: '住在风铃花田里的花之精灵，裙摆上沾着的花粉能让伤口瞬间愈合。她最讨厌有人踩到花田，生气时会用藤蔓把对方捆成粽子。',
     leader: L('res', 20, 'all', '全队效果抵抗 +20%'),
     skills: [
       S('linghua_s1', '花语飞叶', 'wind', 0, 'enemy', false, '甩出锋利的花叶造成100%攻击伤害，并为生命最低的友方恢复自身攻击35%的生命。', [
@@ -401,7 +387,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 4,
     base: { hp: 1180, atk: 88, def: 88, spd: 96 },
     spriteSize: 18,
-    lore: '身披赤红熔甲的独角小兽，背甲上的纹路会随着心跳明灭。它话不多，但总会第一个挡在同伴面前。',
     leader: L('def', 18, 'element', '火属性灵兽防御力 +18%', 'fire'),
     skills: [
       S('yanjia_s1', '熔壳冲撞', 'flame', 0, 'enemy', false, '顶着滚烫的甲壳撞向敌人，造成100%攻击伤害，45%概率破甲2回合。', [
@@ -428,7 +413,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 4,
     base: { hp: 860, atk: 118, def: 54, spd: 106 },
     spriteSize: 18,
-    lore: '鬃毛如流金般闪耀的小天马，奔跑时会拖出一道圣光。它坚信只要跑得够快，就能把黑暗甩在身后。',
     leader: L('critRate', 18, 'element', '光属性灵兽暴击率 +18%', 'light'),
     skills: [
       S('tianma_s1', '圣翼斩', 'light', 0, 'enemy', false, '挥动圣光之翼斩击敌人，造成105%攻击伤害，并为自身提升暴击2回合。', [
@@ -456,7 +440,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 3,
     base: { hp: 1100, atk: 82, def: 86, spd: 94 },
     spriteSize: 18,
-    lore: '住在火山口的小蜥蜴，背甲上流淌着温热的岩浆。性格慢吞吞的，但壳特别硬。',
     leader: L('def', 12, 'element', '火属性灵兽防御力 +12%', 'fire'),
     skills: [
       S('rongyan_s1', '熔岩撞击', 'flame', 0, 'enemy', false, '用滚烫的脑袋撞击敌人，造成100%攻击伤害，50%概率破甲2回合。', [
@@ -482,7 +465,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 3,
     base: { hp: 940, atk: 92, def: 62, spd: 102 },
     spriteSize: 18,
-    lore: '清晨荷叶上凝结的露珠所化的小锦鲤，传说它跃过的龙门会洒下治愈的甘霖。是新手队伍最可靠的小奶妈。',
     leader: L('hp', 10, 'all', '全队生命 +10%'),
     skills: [
       S('lushui_s1', '水泡', 'drop', 0, 'enemy', false, '吐出一个水泡攻击敌人，造成100%攻击伤害，30%概率减速目标2回合。', [
@@ -508,7 +490,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 3,
     base: { hp: 880, atk: 90, def: 56, spd: 112 },
     spriteSize: 18,
-    lore: '屋檐下风铃吸收月光化成的精灵，铃音响起时，同伴们的脚步都会变得轻快起来。',
     leader: L('spd', 10, 'element', '风属性灵兽速度 +10%', 'wind'),
     skills: [
       S('fengling_s1', '风铃音刃', 'wind', 0, 'enemy', false, '振出音刃攻击敌人，造成100%攻击伤害，30%概率降低攻击2回合。', [
@@ -535,7 +516,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 3,
     base: { hp: 1180, atk: 76, def: 88, spd: 92 },
     spriteSize: 18,
-    lore: '一团软乎乎的光属性团子，最喜欢晒太阳。看起来很好捏，实际上防御力惊人。',
     leader: L('def', 12, 'all', '全队防御力 +12%'),
     skills: [
       S('guangtuan_s1', '弹弹撞击', 'light', 0, 'enemy', false, '弹起来撞向敌人，造成100%攻击伤害，30%概率眩晕目标1回合。', [
@@ -561,7 +541,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 3,
     base: { hp: 840, atk: 102, def: 52, spd: 114 },
     spriteSize: 18,
-    lore: '倒挂在古堡屋檐下的小蝙蝠，看似凶巴巴，其实只要给它一颗浆果就会乖乖听话。',
     leader: L('atk', 10, 'element', '暗属性灵兽攻击力 +10%', 'dark'),
     skills: [
       S('anye_s1', '吸血獠牙', 'claw', 0, 'enemy', false, '用獠牙吸取敌人鲜血，造成100%攻击伤害，并吸取30%伤害治疗自身。', [
@@ -587,7 +566,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 3,
     base: { hp: 860, atk: 102, def: 54, spd: 110 },
     spriteSize: 18,
-    lore: '盘旋在草原上空的青色猎隼，俯冲时快得像一道闪电。它只认准第一个给它喂肉干的人，其他人一概不理。',
     leader: L('atk', 10, 'all', '全队攻击力 +10%'),
     skills: [
       S('qingya_s1', '隼羽斩', 'wind', 0, 'enemy', false, '俯冲挥出羽刃，造成105%攻击伤害，35%概率破甲2回合。', [
@@ -612,7 +590,6 @@ export const SPECIES_LIST: Species[] = [
     baseStar: 3,
     base: { hp: 850, atk: 104, def: 54, spd: 104 },
     spriteSize: 18,
-    lore: '在浅滩上追着浪花跑的小水獭，尾巴一甩就能拍起半人高的浪头。它把每一场战斗都当成水边嬉戏。',
     leader: L('atk', 10, 'element', '水属性灵兽攻击力 +10%', 'water'),
     skills: [
       S('shuita_s1', '浪尾拍击', 'drop', 0, 'enemy', false, '甩动尾巴拍向敌人，造成105%攻击伤害，35%概率减速2回合。', [
@@ -640,7 +617,6 @@ export const SPECIES_LIST: Species[] = [
     base: { hp: 720, atk: 66, def: 46, spd: 94 },
     spriteSize: 16,
     isFodder: true,
-    lore: '鼻尖顶着一簇小火苗的小猪，是星契师最常用的升星素材，但偶尔也能在前期顶上一阵子。',
     skills: [
       S('huomiao_s1', '肉弹冲撞', 'flame', 0, 'enemy', false, '用力撞向敌人，造成100%攻击伤害。', [
         { type: 'damage', scope: 'targets', mult: 1.0 },
@@ -660,7 +636,6 @@ export const SPECIES_LIST: Species[] = [
     base: { hp: 760, atk: 58, def: 50, spd: 96 },
     spriteSize: 16,
     isFodder: true,
-    lore: '由清晨露水凝成的小史莱姆，软软弹弹。作为狗粮口感…啊不，资质最佳。',
     skills: [
       S('shuidi_s1', '水弹', 'drop', 0, 'enemy', false, '吐出水弹，造成100%攻击伤害。', [
         { type: 'damage', scope: 'targets', mult: 1.0 },
@@ -680,7 +655,6 @@ export const SPECIES_LIST: Species[] = [
     base: { hp: 700, atk: 62, def: 44, spd: 106 },
     spriteSize: 16,
     isFodder: true,
-    lore: '被风一吹就会滚出去好远的蒲公英绒球，是草原上最常见的灵兽，也是升星路上的好帮手。',
     skills: [
       S('fengrong_s1', '绒毛飞弹', 'wind', 0, 'enemy', false, '射出绒毛，造成100%攻击伤害。', [
         { type: 'damage', scope: 'targets', mult: 1.0 },
@@ -700,7 +674,6 @@ export const SPECIES_LIST: Species[] = [
     base: { hp: 720, atk: 60, def: 46, spd: 100 },
     spriteSize: 16,
     isFodder: true,
-    lore: '夏夜里提着灯笼的小萤火虫，微弱的荧光却能照亮同伴回家的路。',
     skills: [
       S('guangying_s1', '荧光弹', 'light', 0, 'enemy', false, '弹出一团荧光，造成100%攻击伤害。', [
         { type: 'damage', scope: 'targets', mult: 1.0 },
@@ -720,7 +693,6 @@ export const SPECIES_LIST: Species[] = [
     base: { hp: 700, atk: 70, def: 44, spd: 98 },
     spriteSize: 16,
     isFodder: true,
-    lore: '从灶台灰烬里滚出来的小煤球，黑乎乎的一团，生气时会冒出小火星。',
     skills: [
       S('anmeiqiu_s1', '煤球滚', 'dark', 0, 'enemy', false, '滚过去撞敌人，造成100%攻击伤害。', [
         { type: 'damage', scope: 'targets', mult: 1.0 },
@@ -741,7 +713,6 @@ export const SPECIES_LIST: Species[] = [
     base: { hp: 780, atk: 58, def: 54, spd: 94 },
     spriteSize: 16,
     isFodder: true,
-    lore: '躲在浅滩礁石缝里吐泡泡的小螃蟹，壳比看上去硬得多。虽然只是狗粮，但被它夹一下还是挺疼的。',
     skills: [
       S('paopao_s1', '泡泡钳', 'drop', 0, 'enemy', false, '挥钳夹向敌人，造成100%攻击伤害。', [
         { type: 'damage', scope: 'targets', mult: 1.0 },

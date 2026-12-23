@@ -3,12 +3,12 @@ import { TopBar } from './components/TopBar';
 import { BottomNav } from './components/BottomNav';
 import { ToastHost, ConfirmHost } from './components/Overlays';
 import { SwUpdatePrompt } from './components/SwUpdatePrompt';
-import { Onboarding } from './modals/Onboarding';
 import { useGame } from './game/store';
 import { useUi } from './game/uiStore';
 import { getSaveLoadStatus } from './game/save';
 import { msSinceFirstSeen, trackOnce } from './game/telemetry';
-import { setMusicScene, startMusic, unlockAudio, type MusicScene } from './audio/sfx';
+import { setMusicScene, startMusic, unlockAudio } from './audio/sfxBridge';
+import type { MusicScene } from './audio/sfx';
 import { setPowerSave } from './game/powerSave';
 
 // 重型页面与弹窗按需加载，缩小首屏入口体积；首屏依赖组件保持同步加载
@@ -19,6 +19,7 @@ const SummonScreen = lazy(() => import('./screens/SummonScreen').then((m) => ({ 
 const RunesScreen = lazy(() => import('./screens/RunesScreen').then((m) => ({ default: m.RunesScreen })));
 const BattleScreen = lazy(() => import('./screens/BattleScreen').then((m) => ({ default: m.BattleScreen })));
 const ModalHost = lazy(() => import('./modals/ModalHost').then((m) => ({ default: m.ModalHost })));
+const Onboarding = lazy(() => import('./modals/Onboarding').then((m) => ({ default: m.Onboarding })));
 
 function ScreenFallback() {
   return (
@@ -127,7 +128,11 @@ export default function App() {
       <SwUpdatePrompt />
       <ToastHost />
       <ConfirmHost />
-      {!onboarded && <Onboarding />}
+      {!onboarded && (
+        <Suspense fallback={null}>
+          <Onboarding />
+        </Suspense>
+      )}
     </div>
   );
 }

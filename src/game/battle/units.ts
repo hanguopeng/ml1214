@@ -1,6 +1,7 @@
 import type { EnemySpec, LeaderSkill, Monster, Rune } from '../types';
 import { getSpecies } from '../../data/species';
 import { computeMonsterStats, computeStats } from '../stats';
+import { scaleSkill, skillLevelOf } from '../skills';
 import { clamp } from '../rng';
 import type { BattleUnitInput } from './types';
 
@@ -62,7 +63,8 @@ export function buildAllyUnits(teamMonsters: Monster[], allRunes: Rune[]): Battl
       lifesteal: st.lifesteal,
       violentChance: st.violentChance,
       counterChance: st.counterChance,
-      skills: sp.skills,
+      // 我方按灵兽技能等级放大倍率 / 概率；敌方始终按 Lv.1 基础技能
+      skills: sp.skills.map((sk) => scaleSkill(sk, skillLevelOf(m, sk.id))),
     };
   });
   if (teamMonsters.length > 0) {

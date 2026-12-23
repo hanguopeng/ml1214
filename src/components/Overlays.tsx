@@ -1,6 +1,6 @@
 import { Btn, Modal, Icon } from './ui';
 import { useUi } from '../game/uiStore';
-import { playSfx } from '../audio/sfx';
+import { playSfx } from '../audio/sfxBridge';
 
 export function ToastHost() {
   const toasts = useUi((s) => s.toasts);

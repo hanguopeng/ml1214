@@ -83,6 +83,7 @@ import {
 } from './progression';
 import { buildAllyUnits, buildEnemyWaves } from './battle/units';
 import { simulateBattle } from './battle/simulate';
+import { skillLevelOf, skillUpgradeCost } from './skills';
 import { clockNow } from './clock';
 import {
   CURRENT_SAVE_VERSION,
@@ -489,6 +490,8 @@ export interface GameStore extends GameData {
   autoTeamFodder: () => void;
   recommendTeam: () => void;
   starUp: (monsterId: string, materialIds: string[]) => number | null;
+  /** 技能升级：消耗金币，等级受星级上限约束（2★=1 ~ 6★=5）；返回新等级与消耗，失败返回 null */
+  upgradeSkill: (monsterId: string, skillId: string) => { level: number; cost: number } | null;
   equipRune: (runeId: string, monsterId: string) => boolean;
   unequipRune: (runeId: string) => void;
   quickEquip: (monsterId: string) => number;
@@ -1032,6 +1035,24 @@ export const useGame = create<GameStore>()(
           trackOnce('starup_first', { star: newStar, elapsedMs: msSinceFirstSeen() });
         }
         return newStar;
+      },
+
+      upgradeSkill: (monsterId, skillId) => {
+        const s = get();
+        const monster = s.monsters.find((m) => m.id === monsterId);
+        const skill = monster ? SPECIES_MAP[monster.speciesId]?.skills.find((k) => k.id === skillId) : undefined;
+        if (!monster || !skill) return null;
+        const cur = skillLevelOf(monster, skillId);
+        const cost = skillUpgradeCost(monster.star, cur);
+        if (cost === null || s.resources.gold < cost) return null;
+        const level = cur + 1;
+        set({
+          resources: { ...s.resources, gold: s.resources.gold - cost },
+          monsters: s.monsters.map((m) =>
+            m.id === monsterId ? { ...m, skillLv: { ...(m.skillLv ?? {}), [skillId]: level } } : m
+          ),
+        });
+        return { level, cost };
       },
 
       equipRune: (runeId, monsterId) => {

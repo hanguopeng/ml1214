@@ -246,7 +246,8 @@ export interface Species {
   base: SpeciesBaseStats;
   skills: SkillDef[];
   leader?: LeaderSkill;
-  lore: string;
+  /** 灵兽档案文本已拆到 data/lore.ts（懒加载，仅展示用）；此处保留可选字段兼容旧引用 */
+  lore?: string;
   /** 是否为狗粮/素材类灵兽 */
   isFodder?: boolean;
   /** 像素立绘尺寸（格子数） */
@@ -263,6 +264,8 @@ export interface Monster {
   runes: Record<number, string>;
   locked: boolean;
   createdAt: number;
+  /** 技能等级（技能 id -> 1~5，缺省 1；受星级上限约束，旧档无此字段视为全部 Lv.1） */
+  skillLv?: Record<string, number>;
 }
 
 // ============ 符文 ============
