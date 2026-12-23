@@ -18,6 +18,10 @@ export interface FrameOp {
   dy?: number;
   /** 手绘像素补丁：只填补角色轮廓外的透明格，不覆盖已有像素 */
   patch?: FramePatch;
+  /** 覆盖补丁（HD 原型）：非 '.' 像素直接覆盖已有像素，用于重画关键帧 / 火焰扇 / 受击星芒 */
+  over?: FramePatch;
+  /** 帧时长（毫秒，可选；未填时按动画类型使用默认时长） */
+  ms?: number;
 }
 
 export interface AnimDef {
@@ -68,10 +72,31 @@ export function applyPatch(rows: string[], patch: FramePatch): string[] {
   return grid.map((r) => r.join(''));
 }
 
-/** 把单帧指令展开为像素矩阵 */
+/** 覆盖补丁：非 '.' 像素直接覆盖已有像素（'.' 不擦除原像素），用于 HD 关键帧重画 */
+export function applyOver(rows: string[], patch: FramePatch): string[] {
+  if (rows.length === 0) return rows;
+  const grid = rows.map((r) => r.split(''));
+  const h = grid.length;
+  for (let py = 0; py < patch.rows.length; py++) {
+    const y = patch.y + py;
+    if (y < 0 || y >= h) continue;
+    const prow = patch.rows[py];
+    for (let px = 0; px < prow.length; px++) {
+      const ch = prow[px];
+      if (ch === '.') continue;
+      const x = patch.x + px;
+      if (x < 0 || x >= grid[y].length) continue;
+      grid[y][x] = ch;
+    }
+  }
+  return grid.map((r) => r.join(''));
+}
+
+/** 把单帧指令展开为像素矩阵：位移 → patch（只补透明格）→ over（覆盖） */
 export function expandFrame(base: string[], op: FrameOp): string[] {
   let rows = shiftMatrix(base, op.dx ?? 0, op.dy ?? 0);
   if (op.patch) rows = applyPatch(rows, op.patch);
+  if (op.over) rows = applyOver(rows, op.over);
   return rows;
 }
 

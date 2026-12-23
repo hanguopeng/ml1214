@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Bar, Btn, ElementBadge, Icon, Modal, Sprite, Stars, Tag, elementVars } from '../components/ui';
+import { HdSprite } from '../components/HdSprite';
+import { HD_PROTOTYPE_IDS } from '../art/hd';
+import type { SpriteAnimName } from '../art/frames';
 import { runeMainShort, runeVars } from '../components/RuneCard';
 import { useGame, monsterStats } from '../game/store';
 import { useUi } from '../game/uiStore';
@@ -34,6 +37,8 @@ export function MonsterDetailModal() {
   const toast = useUi((s) => s.toast);
   const setTab = useUi((s) => s.setTab);
   const [emptyHint, setEmptyHint] = useState(false);
+  const [hdAnim, setHdAnim] = useState<SpriteAnimName>('idle');
+  const [hdToken, setHdToken] = useState(0);
 
   const monsters = useGame((s) => s.monsters);
   const team = useGame((s) => s.team);
@@ -44,6 +49,7 @@ export function MonsterDetailModal() {
 
   useEffect(() => {
     setEmptyHint(false);
+    setHdAnim('idle');
   }, [id]);
 
   const monster = monsters.find((m) => m.id === id);
@@ -226,6 +232,44 @@ export function MonsterDetailModal() {
           </div>
         </div>
       </div>
+
+      {/* HD 原型预览（仅评估用；战斗内仍使用现行 16~20px 占位立绘） */}
+      {HD_PROTOTYPE_IDS.includes(monster.speciesId) && (
+        <div className="panel tight dark mb8" data-testid="hd-prototype">
+          <div className="row between mb4">
+            <span className="fs12 t-gold">HD 原型预览（评估用）</span>
+            <span className="fs10 t-muted">48×48 画布 · 40×40 安全区 · 2× 整数放大</span>
+          </div>
+          <div className="hd-proto-grid">
+            <div className="hd-proto-cell">
+              <Sprite speciesId={monster.speciesId} scale={4} size={80} anim="idle" />
+              <span className="fs10 t-muted">现行 20px 占位（4× = 80px）</span>
+            </div>
+            <div className="hd-proto-cell">
+              <HdSprite speciesId={monster.speciesId} anim={hdAnim} playToken={hdToken} size={96} />
+              <span className="fs10 t-muted">HD 原型 48×48（安全区 → 80px）</span>
+            </div>
+          </div>
+          <div className="row wrap gap6 mt6">
+            {(['idle', 'attack', 'hit'] as const).map((a) => (
+              <Btn
+                key={a}
+                size="xs"
+                variant={hdAnim === a ? 'gold' : 'secondary'}
+                sfx={null}
+                testId={`hd-anim-${a}`}
+                onClick={() => {
+                  setHdAnim(a);
+                  setHdToken((t) => t + 1);
+                }}
+              >
+                {a === 'idle' ? '待机' : a === 'attack' ? '攻击' : '受击'}
+              </Btn>
+            ))}
+            <span className="fs10 t-muted">仅原型评估，战斗仍用现行立绘</span>
+          </div>
+        </div>
+      )}
 
       {/* 等级 */}
       <div className="panel tight dark mb8">

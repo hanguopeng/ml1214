@@ -16,7 +16,8 @@
     "e2e": "node scripts/e2e.mjs",
     "e2e:offline": "node scripts/e2e-offline.mjs",
     "verify": "npm run typecheck && npm test && npm run build && npm run budget",
-    "verify:all": "npm run verify && npm run e2e && npm run e2e:offline"
+    "verify:all": "npm run verify && npm run e2e && npm run e2e:offline",
+    "hd:gate": "node scripts/hd-gate.mjs"
   },
   "dependencies": {
     "@fontsource/fusion-pixel-12px-proportional-sc": "^5.3.1",
