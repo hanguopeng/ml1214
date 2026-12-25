@@ -136,7 +136,7 @@ describe('内容数据完整性', () => {
       const boss = st.waves.some((w) => w.some((e) => e.boss));
       if (boss) bossCount++;
       expect(st.fodderDrops.length, `${st.id} 应配置灵兽掉落`).toBeGreaterThan(0);
-      expect(st.fodderChance, `${st.id} 灵兽掉率`).toBe(boss ? 0.1 : 0.05);
+      expect(st.fodderChance, `${st.id} 灵兽掉率`).toBe(boss ? 0.35 : 0.2);
     }
     expect(bossCount).toBe(6);
   });

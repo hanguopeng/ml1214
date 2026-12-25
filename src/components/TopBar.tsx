@@ -3,7 +3,7 @@ import { Icon, Bar } from './ui';
 import { useGame, missionViews } from '../game/store';
 import { useUi } from '../game/uiStore';
 import { STAMINA_REGEN_MS, formatDuration, formatNum } from '../game/constants';
-import { computeStaminaRegen, msToNextStamina, playerExpProgress } from '../game/progression';
+import { computeStaminaRegen, msToNextStamina, playerExpProgress, staminaDisplay } from '../game/progression';
 import { playSfx } from '../audio/sfxBridge';
 
 export function TopBar() {
@@ -69,8 +69,8 @@ export function TopBar() {
       <div className="res-row">
         <button type="button" className="res stamina" title="体力：每 60 秒恢复 1 点" onClick={() => { playSfx('click'); setShopOpen(true); }}>
           <Icon name="stamina" size={16} />
-          <span className="res-val">{regen.stamina}</span>
-          <span className="res-timer">{regen.stamina >= 100 + (player.level - 1) * 2 ? 'MAX' : formatDuration(nextMs)}</span>
+          <span className="res-val">{staminaDisplay(Math.max(resources.stamina, regen.stamina), player.level).text}</span>
+          <span className="res-timer">{staminaDisplay(Math.max(resources.stamina, regen.stamina), player.level).full ? 'MAX' : formatDuration(nextMs)}</span>
           <span className="res-add">
             <Icon name="plus" size={10} />
           </span>

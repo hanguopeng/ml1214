@@ -38,6 +38,15 @@ export const MISSIONS: MissionDef[] = [
     icon: 'rune',
   },
   {
+    id: 'm_team',
+    title: '初次编队',
+    desc: '打开编队，确认队长与队长技，并上阵 / 下阵 1 只灵兽（队长由第一只上阵灵兽担任）',
+    metric: 'teamEdits',
+    target: 1,
+    reward: { gold: 2000, potionSmall: 2 },
+    icon: 'sword',
+  },
+  {
     id: 'm_star3',
     title: '初次升星',
     desc: '将任意灵兽升至 3 星（需要满级 + 2 只同星级素材）',

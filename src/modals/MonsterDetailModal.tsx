@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Bar, Btn, ElementBadge, Icon, Modal, Sprite, Stars, Tag, elementVars } from '../components/ui';
 import { HdSprite } from '../components/HdSprite';
-import { HD_PROTOTYPE_IDS } from '../art/hd';
+import { HD_PROTOTYPE_IDS, isHdPreviewEnabled } from '../art/hd';
 import type { SpriteAnimName } from '../art/frames';
 import { runeMainShort, runeVars } from '../components/RuneCard';
 import { useGame, monsterStats } from '../game/store';
@@ -10,7 +10,7 @@ import { useUi } from '../game/uiStore';
 import { getSpecies } from '../data/species';
 import { loreOf } from '../data/lore';
 import { RUNE_SETS, SLOT_NAMES } from '../data/runes';
-import { ELEMENTS, POTION_EXP, POTION_META, ROLES, formatNum } from '../game/constants';
+import { ELEMENTS, POTION_EXP, POTION_META, ROLES, STAR_UP_COST, formatNum } from '../game/constants';
 import { computeBaseStats, maxLevelOf, runesOfMonster } from '../game/stats';
 import { SKILL_MAX_LEVEL, maxSkillLevelForStar, skillDescAt, skillLevelOf, skillUpgradeCost } from '../game/skills';
 import { unitExpProgress } from '../game/progression';
@@ -37,6 +37,7 @@ export function MonsterDetailModal() {
   const toast = useUi((s) => s.toast);
   const setTab = useUi((s) => s.setTab);
   const [emptyHint, setEmptyHint] = useState(false);
+  const [pickerSlot, setPickerSlot] = useState<number | null>(null);
   const [hdAnim, setHdAnim] = useState<SpriteAnimName>('idle');
   const [hdToken, setHdToken] = useState(0);
 
@@ -49,6 +50,7 @@ export function MonsterDetailModal() {
 
   useEffect(() => {
     setEmptyHint(false);
+    setPickerSlot(null);
     setHdAnim('idle');
   }, [id]);
 
@@ -110,6 +112,59 @@ export function MonsterDetailModal() {
         : `使用${meta.name}：获得 ${POTION_EXP[size]} 经验`,
       'success'
     );
+  };
+
+  // P1-15：批量使用灵露直到满级或灵露耗尽（优先用低阶，避免溢出浪费）
+  const usePotionsToMax = () => {
+    if (isMaxLv) {
+      playSfx('error');
+      toast('已达当前星级等级上限，请先升星', 'error');
+      return;
+    }
+    const from = monster.level;
+    let used = 0;
+    let lastTo = from;
+    for (let guard = 0; guard < 300; guard++) {
+      const st = useGame.getState();
+      const cur = st.monsters.find((x) => x.id === monster.id);
+      if (!cur || cur.level >= maxLevelOf(cur.star)) break;
+      const size = (['small', 'medium', 'large'] as const).find((sz) => {
+        const key = POTION_META[sz].key as keyof typeof st.items;
+        return st.items[key] > 0;
+      });
+      if (!size) break;
+      const res = st.usePotion(monster.id, size);
+      if (!res) break;
+      used += 1;
+      lastTo = res.to;
+    }
+    if (used === 0) {
+      playSfx('error');
+      toast('没有可用灵露，去冒险或商店获取吧', 'error');
+      return;
+    }
+    playSfx('upgrade');
+    toast(`批量使用灵露 ${used} 瓶：Lv.${from} → Lv.${lastTo}`, 'success');
+  };
+
+  // P1-17：空槽位可选符文列表（同槽位、未被装备，按星级/等级降序）
+  const pickerRunes = pickerSlot
+    ? runes
+        .filter((r) => r.slot === pickerSlot && !r.equippedBy)
+        .sort((a, b) => b.grade - a.grade || b.level - a.level)
+    : [];
+
+  const equipFromPicker = (runeId: string, label: string) => {
+    const ok = useGame.getState().equipRune(runeId, monster.id);
+    if (!ok) {
+      playSfx('error');
+      toast('装备失败，请重试', 'error');
+      return;
+    }
+    playSfx('confirm');
+    toast(`已为 ${sp.name} 装备 ${label}`, 'success');
+    setPickerSlot(null);
+    setEmptyHint(false);
   };
 
   const monsterPresets = runePresets[monster.id];
@@ -206,7 +261,7 @@ export function MonsterDetailModal() {
     >
       {/* 头部 */}
       <div className="detail-hero mb8" style={elementVars(sp.element, 0.75) as CSSProperties}>
-        <div className="detail-art">
+        <div className={`detail-art ${monster.star >= 5 ? 'star-aura' : ''}`}>
           <div className="da-el">
             <ElementBadge element={sp.element} size="lg" />
           </div>
@@ -234,7 +289,7 @@ export function MonsterDetailModal() {
       </div>
 
       {/* HD 原型预览（仅评估用；战斗内仍使用现行 16~20px 占位立绘） */}
-      {HD_PROTOTYPE_IDS.includes(monster.speciesId) && (
+      {HD_PROTOTYPE_IDS.includes(monster.speciesId) && isHdPreviewEnabled() && (
         <div className="panel tight dark mb8" data-testid="hd-prototype">
           <div className="row between mb4">
             <span className="fs12 t-gold">HD 原型预览（评估用）</span>
@@ -284,7 +339,7 @@ export function MonsterDetailModal() {
         <Bar kind="exp" value={exp.isMax ? 1 : monster.exp} max={exp.isMax ? 1 : exp.need} />
         {isMaxLv && monster.star < 6 && (
           <div className="fs11 t-gold mt6">
-            已达到 {monster.star}★ 等级上限，前往「升星」突破到 {monster.star + 1}★（需要 {monster.star + 1} 只同星级素材）
+            已达到 {monster.star}★ 等级上限，前往「升星」突破到 {monster.star + 1}★（需要 {STAR_UP_COST[monster.star] ?? 0} 只同星级素材）
           </div>
         )}
       </div>
@@ -311,6 +366,19 @@ export function MonsterDetailModal() {
             </button>
           );
         })}
+      </div>
+      <div className="row between gap6 mb8">
+        <Btn
+          size="xs"
+          variant="secondary"
+          sfx="click"
+          testId="potion-max"
+          disabled={isMaxLv || items.potionSmall + items.potionMedium + items.potionLarge <= 0}
+          onClick={usePotionsToMax}
+        >
+          <Icon name="potion" size={12} /> 一键用灵露升满
+        </Btn>
+        <span className="fs10 t-muted">持有：小 {items.potionSmall} / 中 {items.potionMedium} / 大 {items.potionLarge}</span>
       </div>
 
       {/* 属性：基础属性（白）+ 附加属性（绿） */}
@@ -391,9 +459,11 @@ export function MonsterDetailModal() {
               <div
                 key={slot}
                 className="rune-slot-box"
+                data-testid={`monster-rune-empty-${slot}`}
                 onClick={() => {
                   playSfx('click');
                   setEmptyHint(true);
+                  setPickerSlot(slot);
                 }}
               >
                 <span className="slot-label">{slot}·{SLOT_NAMES[slot]}</span>
@@ -424,6 +494,38 @@ export function MonsterDetailModal() {
           );
         })}
       </div>
+      {pickerSlot !== null && (
+        <div className="panel tight dark mb8 rune-picker" data-testid="rune-picker">
+          <div className="row between mb6">
+            <span className="fs12 t-gold">{pickerSlot}·{SLOT_NAMES[pickerSlot]} 可选符文（{pickerRunes.length}）</span>
+            <button type="button" className="fs11 t-muted" style={{ textDecoration: 'underline' }} onClick={() => setPickerSlot(null)}>
+              收起
+            </button>
+          </div>
+          {pickerRunes.length === 0 ? (
+            <div className="fs11 t-muted">背包中没有该槽位的闲置符文，去符文秘境刷取，或卸下其他灵兽的符文。</div>
+          ) : (
+            <div className="rune-pick-list">
+              {pickerRunes.map((r) => {
+                const set = RUNE_SETS[r.setId];
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    className="rune-pick-item"
+                    style={runeVars(r) as CSSProperties}
+                    data-testid={`rune-pick-${r.id}`}
+                    onClick={() => equipFromPicker(r.id, `${set.name} ${r.grade}★ +${r.level}`)}
+                  >
+                    <span className="rpi-name" style={{ color: set.color }}>{set.name} {r.grade}★ +{r.level}</span>
+                    <span className="fs10 t-muted">{runeMainShort(r)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
       {stats.activeSets.length > 0 && (
         <div className="panel tight dark mb8">
           {stats.activeSets.map((as) => (
@@ -533,6 +635,11 @@ export function MonsterDetailModal() {
                 </span>
               </div>
               <div className="sk-desc">{desc}</div>
+              {cost !== null && (
+                <div className="fs10 t-muted mt2" data-testid={`skill-next-${i}`}>
+                  下一级 Lv.{lv + 1}：{skillDescAt(sk, lv + 1)}
+                </div>
+              )}
               {cost !== null ? (
                 <div className="row gap6 mt4">
                   <Btn

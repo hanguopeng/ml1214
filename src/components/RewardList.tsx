@@ -80,7 +80,7 @@ export function RewardList({ summary, hideRunes }: RewardListProps) {
                 <div key={`${f.monsterId}-${i}`} className="enemy-chip" style={{ padding: '2px 6px 2px 2px' }}>
                   <Sprite speciesId={f.speciesId} scale={3} size={26} />
                   <span>{sp.name}</span>
-                  <Stars count={2} max={2} size="sm" />
+                  <Stars count={f.star ?? 2} max={f.star ?? 2} size="sm" />
                 </div>
               );
             })}

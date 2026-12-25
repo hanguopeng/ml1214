@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createInitialState, mergePersisted, useGame } from '../src/game/store';
 import { RESOURCE_STAGE } from '../src/data/resource';
 import { DUNGEON_FLOORS } from '../src/data/stages';
+import { CHAPTERS } from '../src/data/stages';
 import { SPECIES_MAP } from '../src/data/species';
 import { rollResourceRewards } from '../src/game/progression';
 import { isPowerSave, setPowerSave, subscribePowerSave } from '../src/game/powerSave';
@@ -99,9 +100,9 @@ describe('省电模式（设置开关）', () => {
 // ==================== 资源本 ====================
 
 describe('资源本：数据与产出约束', () => {
-  it('单次 5 体力、每日 3 次、1-4 解锁，怪物物种合法，无符文 / 灵兽产出字段', () => {
+  it('单次 5 体力、每日 5 次、1-4 解锁，怪物物种合法，无符文 / 灵兽产出字段', () => {
     expect(RESOURCE_STAGE.cost).toBe(5);
-    expect(RESOURCE_STAGE.dailyLimit).toBe(3);
+    expect(RESOURCE_STAGE.dailyLimit).toBe(5);
     expect(RESOURCE_STAGE.unlockStage).toBe('1-4');
     for (const wave of RESOURCE_STAGE.waves) {
       expect(wave.length).toBeGreaterThan(0);
@@ -193,20 +194,19 @@ describe('资源本：store 扫荡', () => {
     expect(after.player.level > before.player.level || after.player.exp > before.player.exp).toBe(true);
   });
 
-  it('每日上限 3 次：一次请求 5 次只结算 3 次并返回 limit；第 4 次不再扣体力', () => {
+  it('每日上限 5 次：一次请求 8 次只结算 5 次并返回 limit；第 6 次不再扣体力', () => {
     resetUnlocked();
     const before = useGame.getState();
-    const res = useGame.getState().sweepResource(5);
+    const res = useGame.getState().sweepResource(8);
     expect(res.wins).toBe(RESOURCE_STAGE.dailyLimit);
     expect(res.attempts).toBe(RESOURCE_STAGE.dailyLimit);
     expect(res.reason).toBe('limit');
     expect(res.summary!.runs).toBe(RESOURCE_STAGE.dailyLimit);
     let s = useGame.getState();
-    expect(s.daily.counters.resourceRuns).toBe(3);
-    // 3 次扫荡的星契师经验可能触发升级 +30 体力：体力应在「扣 15 后」到「再多 +30」之间
-    const spent = 3 * RESOURCE_STAGE.cost;
-    expect(s.resources.stamina).toBeGreaterThanOrEqual(before.resources.stamina - spent);
-    expect(s.resources.stamina).toBeLessThanOrEqual(before.resources.stamina - spent + 30);
+    expect(s.daily.counters.resourceRuns).toBe(RESOURCE_STAGE.dailyLimit);
+    // 扫荡期间升级不发放升级体力：体力严格等于「初始 - 5 × 单次消耗」
+    const spent = RESOURCE_STAGE.dailyLimit * RESOURCE_STAGE.cost;
+    expect(s.resources.stamina).toBe(before.resources.stamina - spent);
 
     const goldAfter = s.resources.gold;
     const staminaAfter = s.resources.stamina;
@@ -215,13 +215,13 @@ describe('资源本：store 扫荡', () => {
     s = useGame.getState();
     expect(s.resources.gold).toBe(goldAfter);
     expect(s.resources.stamina).toBe(staminaAfter);
-    expect(s.daily.counters.resourceRuns).toBe(3);
+    expect(s.daily.counters.resourceRuns).toBe(RESOURCE_STAGE.dailyLimit);
   });
 
-  it('跨日后每日次数重置，可再次扫荡 3 次', () => {
+  it('跨日后每日次数重置，可再次扫荡 5 次', () => {
     resetUnlocked();
-    useGame.getState().sweepResource(3);
-    expect(useGame.getState().daily.counters.resourceRuns).toBe(3);
+    useGame.getState().sweepResource(RESOURCE_STAGE.dailyLimit);
+    expect(useGame.getState().daily.counters.resourceRuns).toBe(RESOURCE_STAGE.dailyLimit);
     expect(useGame.getState().sweepResource(1).reason).toBe('limit');
 
     setClock(() => NOW + DAY);
@@ -254,5 +254,58 @@ describe('资源本：store 扫荡', () => {
       initial
     );
     expect(merged.daily.counters).toEqual({ battlesWon: 2, summons: 1, runeUpgrades: 3, dungeonClears: 4, resourceRuns: 0 });
+  });
+});
+
+// ==================== 试玩修复 P0-5：扫荡体力净减少 / 掉落星级 ====================
+
+describe('主线扫荡：连续 10 次体力严格等于 初始 - 10×消耗（升级不返体力）', () => {
+  beforeEach(() => setClock(() => NOW));
+  afterEach(() => resetClock());
+
+  function setup() {
+    const base = createInitialState(NOW);
+    const strong: Monster = { ...base.monsters[0], star: 6, level: 30 };
+    useGame.setState(
+      {
+        ...base,
+        monsters: [strong],
+        team: [strong.id],
+        clearedStages: ['1-1'],
+        stageStars: { '1-1': 3 },
+        resources: { ...base.resources, stamina: 50 },
+      },
+      false
+    );
+    return { strong };
+  }
+
+  it('扫荡 1-1 十次：玩家升级但体力净减少 10×4=40，不因升级回体', () => {
+    setup();
+    const before = useGame.getState();
+    const res = useGame.getState().sweep('story', '1-1', 10);
+    expect(res.wins).toBe(10);
+    expect(res.reason).toBe('');
+    const after = useGame.getState();
+    expect(after.player.level).toBeGreaterThan(before.player.level);
+    expect(after.resources.stamina).toBe(50 - 10 * 4);
+    expect(after.resources.gold).toBeGreaterThan(before.resources.gold);
+  });
+
+  it('扫荡后体力不足：剩余 9 体力时只扫 2 次，返回 stamina 且体力 = 1', () => {
+    setup();
+    useGame.setState({ resources: { ...useGame.getState().resources, stamina: 9 } }, false);
+    const res = useGame.getState().sweep('story', '1-1', 10);
+    expect(res.wins).toBe(2);
+    expect(res.reason).toBe('stamina');
+    expect(useGame.getState().resources.stamina).toBe(1);
+  });
+
+  it('3 章起灵宠掉落带星级（3★ 起），1 章仍为 2★', () => {
+    const chapters = CHAPTERS.flatMap((c) => c.stages);
+    const ch1 = chapters.filter((s) => s.chapter === 1);
+    const ch3 = chapters.filter((s) => s.chapter === 3);
+    expect(ch1.every((s) => (s.fodderStar ?? 2) === 2)).toBe(true);
+    expect(ch3.every((s) => s.fodderStar === 3)).toBe(true);
   });
 });

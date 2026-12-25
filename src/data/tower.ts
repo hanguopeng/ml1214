@@ -21,7 +21,7 @@ export function towerFloorReward(floor: number): TowerFloorReward {
   const boss = f % 5 === 0;
   const mul = boss ? 1.5 : 1;
   return {
-    gold: Math.round((500 + f * 160) * mul),
+    gold: Math.round((700 + f * 220) * mul),
     runeDust: Math.round((5 + f * 1.5) * mul),
     potionSmall: 1 + Math.floor(f / 6),
     potionMedium: f >= 5 ? 1 + Math.floor((f - 5) / 8) : 0,
@@ -57,10 +57,10 @@ export const WEEKLY_SCORE_TIERS: WeeklyTierDef[] = [
 export const WEEKLY_BOSS: EnemySpec = {
   speciesId: 'moyao',
   star: 6,
-  level: 30,
+  level: 28,
   boss: true,
   name: '周常首领·星渊魔童',
-  hpScale: 4,
+  hpScale: 3.8,
 };
 
 export function weeklyWaves(): EnemySpec[][] {

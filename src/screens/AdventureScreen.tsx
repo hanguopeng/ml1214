@@ -355,6 +355,9 @@ export function AdventureScreen() {
               <span className="t-muted">我方战力 <span className="t-gold bold">{formatNum(power)}</span></span>
               <span className="t-dim">当前体力 {resources.stamina}</span>
             </div>
+            <div className="fs10 t-dim mb8" data-testid="stage-star-rule">
+              星级标准：全员存活 3★ · 存活不少于半数 2★ · 至少 1 只存活 1★
+            </div>
             <div className="row gap6">
               <Btn
                 grow
@@ -813,7 +816,7 @@ export function AdventureScreen() {
           </div>
           <div className="row gap6 mb8">
             {(sweepTarget.mode === 'resource'
-              ? [1, 2, 3].filter((n) => n <= (sweepTarget.maxRuns ?? 1))
+              ? [1, 2, 3, 5].filter((n) => n <= (sweepTarget.maxRuns ?? 1))
               : [1, 3, 5, 10]
             ).map((n) => (
               <button

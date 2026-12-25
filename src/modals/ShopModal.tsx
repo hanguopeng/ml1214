@@ -2,6 +2,7 @@ import { Btn, Icon, Modal, Tag } from '../components/ui';
 import { useGame } from '../game/store';
 import { useUi } from '../game/uiStore';
 import { SHOP_PRICES, formatNum, maxStamina } from '../game/constants';
+import { staminaDisplay } from '../game/progression';
 import { playSfx } from '../audio/sfx';
 
 export function ShopModal() {
@@ -69,7 +70,7 @@ export function ShopModal() {
           <Icon name="gem" size={16} /> <span className="t-pink bold">{formatNum(resources.gems)}</span>
         </span>
         <span className="row gap4 fs12">
-          <Icon name="stamina" size={16} /> <span className="t-cyan bold">{resources.stamina}/{cap}</span>
+          <Icon name="stamina" size={16} /> <span className="t-cyan bold">{staminaDisplay(resources.stamina, player.level).overflow > 0 ? staminaDisplay(resources.stamina, player.level).text : `${resources.stamina}/${cap}`}</span>
         </span>
         <span className="row gap4 fs12">
           <Icon name="gold" size={16} /> <span className="t-gold bold">{formatNum(resources.gold)}</span>
@@ -139,6 +140,8 @@ export function ShopModal() {
           · 灵兽师升级会立刻恢复 30 点体力。
           <br />
           · 通关关卡与完成成就任务也会赠送钻石与召唤卷。
+          <br />
+          · 离线期间体力仍按每 60 秒 1 点恢复；本作是单机刷取养成，当前版本暂无竞技场与离线挂机收益，商店为常驻兑换入口。
         </div>
       </div>
     </Modal>

@@ -100,9 +100,9 @@ import { msSinceFirstSeen, track, trackOnce } from './telemetry';
 export interface GameData {
   version: number;
   onboarded: boolean;
-  /** 是否跳过了 6 步新手引导卡 */
+  /** 是否跳过了 7 步新手引导卡 */
   tutorialSkipped: boolean;
-  /** 6 步新手引导是否已全部完成（可选，旧档缺省视为 false） */
+  /** 7 步新手引导是否已全部完成（可选，旧档缺省视为 false） */
   tutorialDone?: boolean;
   player: PlayerInfo;
   resources: Resources;
@@ -278,6 +278,7 @@ function emptyStats(): GameStats {
     towerClears: {},
     runeUpgrades: 0,
     runeEquips: 0,
+    teamEdits: 0,
     starUps: 0,
     maxStar: 2,
     battlesWon: 0,
@@ -477,9 +478,9 @@ function pickData(s: GameData): GameData {
 
 export interface GameStore extends GameData {
   completeOnboarding: (name: string) => void;
-  /** 跳过 6 步新手引导卡 */
+  /** 跳过 7 步新手引导卡 */
   skipTutorial: () => void;
-  /** 标记 6 步新手引导已完成 */
+  /** 标记 7 步新手引导已完成 */
   completeTutorial: () => void;
   tickStamina: (now?: number) => void;
   spendStamina: (amount: number) => boolean;
@@ -546,7 +547,8 @@ function applyWinToDraft(
   survivors: number,
   teamIds: string[],
   rng: () => number,
-  now: number
+  now: number,
+  opts: { noLevelStamina?: boolean } = {}
 ): RewardSummary {
   let rolled: RolledRewards;
   let stars = 0;
@@ -613,6 +615,7 @@ function applyWinToDraft(
       potionLarge,
       runeDust,
       fodderSpecies: [],
+      fodderStar: 2,
       runes: [],
     };
     stars = calcStars(survivors, totalAllies);
@@ -634,12 +637,13 @@ function applyWinToDraft(
   draft.items.potionMedium += rolled.potionMedium;
   draft.items.potionLarge += rolled.potionLarge;
 
-  const fodders: { speciesId: string; monsterId: string }[] = [];
+  const fodders: { speciesId: string; monsterId: string; star?: number }[] = [];
+  const fodderStar = rolled.fodderStar ?? 2;
   rolled.fodderSpecies.forEach((sp, i) => {
     const m: Monster = {
       id: uid('m'),
       speciesId: sp,
-      star: 2,
+      star: fodderStar,
       level: 1,
       exp: 0,
       runes: {},
@@ -648,7 +652,7 @@ function applyWinToDraft(
     };
     draft.monsters.push(m);
     if (!draft.discovered.includes(sp)) draft.discovered.push(sp);
-    fodders.push({ speciesId: sp, monsterId: m.id });
+    fodders.push({ speciesId: sp, monsterId: m.id, star: fodderStar });
   });
 
   draft.runes.push(...rolled.runes);
@@ -659,7 +663,8 @@ function applyWinToDraft(
 
   const pExp = addPlayerExp(draft.player.level, draft.player.exp, rolled.playerExp);
   draft.player = { ...draft.player, level: pExp.level, exp: pExp.exp };
-  if (pExp.levelsGained > 0) {
+  // 扫荡（opts.noLevelStamina）不发放升级体力，避免升级回体覆盖扫荡消耗
+  if (pExp.levelsGained > 0 && !opts.noLevelStamina) {
     draft.resources.stamina = Math.min(maxStamina(pExp.level), draft.resources.stamina + pExp.staminaGain);
     draft.staminaTs = now;
   }
@@ -684,7 +689,8 @@ function applyResourceWinToDraft(
   rolled: RolledRewards,
   survivors: number,
   teamIds: string[],
-  now: number
+  now: number,
+  opts: { noLevelStamina?: boolean } = {}
 ): RewardSummary {
   const validTeamIds = teamIds.filter((tid) => draft.monsters.some((m) => m.id === tid));
   const totalAllies = Math.max(1, validTeamIds.length);
@@ -700,7 +706,7 @@ function applyResourceWinToDraft(
 
   const pExp = addPlayerExp(draft.player.level, draft.player.exp, rolled.playerExp);
   draft.player = { ...draft.player, level: pExp.level, exp: pExp.exp };
-  if (pExp.levelsGained > 0) {
+  if (pExp.levelsGained > 0 && !opts.noLevelStamina) {
     draft.resources.stamina = Math.min(maxStamina(pExp.level), draft.resources.stamina + pExp.staminaGain);
     draft.staminaTs = now;
   }
@@ -901,7 +907,9 @@ export const useGame = create<GameStore>()(
         if (!useScrolls && s.resources.gems < gemCost) return null;
         const now = clockNow();
         const rng = mulberry32((now ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
-        const out = performGacha(count, s.summonPity, s.discovered, rng, now, undefined, {
+        // NEW 判定同时参考图鉴已发现与当前已拥有灵兽，避免重复单位被标 NEW
+        const ownedForNew = new Set<string>([...s.discovered, ...s.monsters.map((m) => m.speciesId)]);
+        const out = performGacha(count, s.summonPity, ownedForNew, rng, now, undefined, {
           firstTenPull: s.stats.tenPulls === 0,
         });
         const resources: Resources = useScrolls
@@ -962,7 +970,11 @@ export const useGame = create<GameStore>()(
       setTeam: (ids) => {
         const s = get();
         const valid = ids.filter((id, i) => ids.indexOf(id) === i && s.monsters.some((m) => m.id === id)).slice(0, 4);
-        set({ team: valid });
+        const changed = valid.length !== s.team.length || valid.some((id, i) => s.team[i] !== id);
+        set({
+          team: valid,
+          ...(changed ? { stats: { ...s.stats, teamEdits: (s.stats.teamEdits ?? 0) + 1 } } : {}),
+        });
       },
 
       autoTeamFodder: () => {
@@ -1574,7 +1586,7 @@ export const useGame = create<GameStore>()(
             reason = 'defeat';
             break;
           }
-          const sum = applyWinToDraft(draft, mode, id, sim.survivors, draft.team, rng, now);
+          const sum = applyWinToDraft(draft, mode, id, sim.survivors, draft.team, rng, now, { noLevelStamina: true });
           total = total ? mergeRewardSummaries(total, sum) : sum;
           wins++;
         }
@@ -1634,7 +1646,7 @@ export const useGame = create<GameStore>()(
             break;
           }
           const rolled = rollResourceRewards(def, rng);
-          const sum = applyResourceWinToDraft(draft, rolled, sim.survivors, draft.team, now);
+          const sum = applyResourceWinToDraft(draft, rolled, sim.survivors, draft.team, now, { noLevelStamina: true });
           total = total ? mergeRewardSummaries(total, sum) : sum;
           wins++;
         }
@@ -1735,9 +1747,12 @@ export function autoSelectStarUpMaterials(
   if (!target) return [];
   const need = STAR_UP_COST[target.star] ?? 0;
   const candidates = eligibleStarUpMaterials(state, monsterId).sort((a, b) => {
+    // 优先未培养（Lv.1）的狗粮，避免把玩家练过的单位自动喂掉
+    const al = a.level > 1 ? 1 : 0;
+    const bl = b.level > 1 ? 1 : 0;
     const af = SPECIES_MAP[a.speciesId]?.isFodder ? 0 : 1;
     const bf = SPECIES_MAP[b.speciesId]?.isFodder ? 0 : 1;
-    return af - bf || a.star - b.star || a.level - b.level || a.createdAt - b.createdAt;
+    return al - bl || af - bf || a.star - b.star || a.level - b.level || a.createdAt - b.createdAt;
   });
   return candidates.slice(0, need).map((m) => m.id);
 }
@@ -1769,12 +1784,13 @@ export function missionViews(state: Pick<GameData, 'stats' | 'missionsClaimed'>)
   });
 }
 
-/** 6 步新手引导对应的任务 id（顺序即引导顺序） */
+/** 7 步新手引导对应的任务 id（顺序即引导顺序） */
 export const TUTORIAL_MISSION_IDS = [
   'm_summon',
   'm_stage11',
   'm_stage14',
   'm_dungeon1',
+  'm_team',
   'm_star3',
   'm_equip',
 ] as const;

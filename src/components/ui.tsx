@@ -254,11 +254,15 @@ export function Stars({ count, max = 6, size }: { count: number; max?: number; s
   for (let i = 0; i < total; i++) {
     items.push(
       <span key={i} className={i < count ? '' : 'off'}>
-        ★
+        {i < count ? '★' : '☆'}
       </span>
     );
   }
-  return <span className={cls}>{items}</span>;
+  return (
+    <span className={cls} data-lit={count} data-max={total}>
+      {items}
+    </span>
+  );
 }
 
 export function ElementBadge({ element, size = 'md' }: { element: Element; size?: 'sm' | 'md' | 'lg' }) {

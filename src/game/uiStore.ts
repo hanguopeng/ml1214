@@ -172,7 +172,8 @@ export const useUi = create<UiState>((set, get) => ({
   setSweepModal: (sweepModal) => set({ sweepModal }),
   toast: (text, kind = 'info') => {
     const id = toastSeq++;
-    set((s) => ({ toasts: [...s.toasts.slice(-2), { id, text, kind }] }));
+    // 同一时刻只保留最新一条 toast，避免连续操作时多条提示叠在一起遮挡弹窗内容
+    set({ toasts: [{ id, text, kind }] });
     setTimeout(() => {
       get().dismissToast(id);
     }, 2600);

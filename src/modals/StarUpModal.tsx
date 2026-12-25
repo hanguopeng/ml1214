@@ -5,6 +5,7 @@ import { useUi } from '../game/uiStore';
 import { SPECIES_MAP, getSpecies } from '../data/species';
 import { MAX_STAR, STAR_UP_COST, formatNum } from '../game/constants';
 import { previewStarUp, maxLevelOf, runesOfMonster } from '../game/stats';
+import { SKILL_MAX_LEVEL, maxSkillLevelForStar } from '../game/skills';
 import { playSfx } from '../audio/sfx';
 
 type StarUpSort = 'fodder' | 'star' | 'level';
@@ -29,12 +30,18 @@ export function StarUpModal() {
   const [selected, setSelected] = useState<string[]>([]);
   const [fodderOnly, setFodderOnly] = useState(true);
   const [sortMode, setSortMode] = useState<StarUpSort>('fodder');
+  /** 升星成功后的成功态（不再直接跳到下一星级条件） */
+  const [success, setSuccess] = useState<{ name: string; fromStar: number; toStar: number; cap: number } | null>(null);
   const monster = monsters.find((m) => m.id === id);
   const star = monster?.star ?? 0;
 
   useEffect(() => {
     setSelected([]);
   }, [id, star]);
+
+  useEffect(() => {
+    setSuccess(null);
+  }, [id]);
 
   const eligible = useMemo(() => {
     if (!id) return [];
@@ -107,10 +114,21 @@ export function StarUpModal() {
     setSelected(auto);
     playSfx(auto.length > 0 ? 'confirm' : 'error');
     if (auto.length === 0) toast('没有可用的同星级素材', 'error');
+    else {
+      const mats = auto.map((sid) => monsters.find((m) => m.id === sid)).filter((m): m is NonNullable<typeof m> => Boolean(m));
+      const leveled = mats.filter((m) => m.level > 1).length;
+      toast(
+        leveled > 0
+          ? `已智能填充 ${auto.length} 只素材（含 ${leveled} 只已升级单位，请核对名单）`
+          : `已智能填充 ${auto.length} 只 Lv.1 素材，请核对名单`,
+        'info'
+      );
+    }
   };
 
   const confirm = () => {
     if (isMaxStar || !isFullLevel || validSelected.length !== need) return;
+    const fromStar = monster.star;
     const newStar = useGame.getState().starUp(monster.id, validSelected);
     if (newStar === null) {
       playSfx('error');
@@ -119,7 +137,13 @@ export function StarUpModal() {
     }
     playSfx('starup');
     toast(`升星成功！${sp.name} 升至 ${newStar}★，等级上限提升至 ${maxLevelOf(newStar)} 级`, 'reward');
+    setSuccess({ name: sp.name, fromStar, toStar: newStar, cap: maxLevelOf(newStar) });
   };
+
+  const selectedMats = validSelected
+    .map((sid) => eligible.find((e) => e.id === sid))
+    .filter((m): m is NonNullable<typeof m> => Boolean(m));
+  const leveledSelected = selectedMats.filter((m) => m.level > 1);
 
   const statRows: [string, number, number][] = [
     ['生命', preview.before.hp, preview.after.hp],
@@ -128,6 +152,50 @@ export function StarUpModal() {
     ['速度', preview.before.spd, preview.after.spd],
     ['战力', preview.before.power, preview.after.power],
   ];
+
+  if (success) {
+    return (
+      <Modal
+        title={`升星成功 · ${success.name}`}
+        onClose={close}
+        testId="starup-modal"
+        footer={
+          <Btn grow onClick={close} testId="starup-success-ok">
+            完成
+          </Btn>
+        }
+      >
+        <div className="tc" data-testid="starup-success" style={{ padding: '12px 6px' }}>
+          <div className={`row star-aura ${success.toStar >= 5 ? 'high-star' : ''}`} style={{ justifyContent: 'center' }}>
+            <Sprite speciesId={monster.speciesId} scale={6} size={84} />
+          </div>
+          <div className="fs16 t-gold bold mt8">升星成功！</div>
+          <div className="row gap6 mt6" style={{ justifyContent: 'center' }}>
+            <Stars count={success.fromStar} max={6} size="lg" />
+            <span className="t-gold">→</span>
+            <Stars count={success.toStar} max={6} size="lg" />
+          </div>
+          <div className="fs12 mt6">
+            {success.name} 已升至 {success.toStar}★，等级上限提升至 Lv.{success.cap}
+          </div>
+          {success.toStar >= 5 && (
+            <div className="starup-milestone mt8" data-testid="starup-milestone">
+              <div className="fs12 t-gold bold">
+                {success.toStar >= 6 ? '★ 6★ 里程碑达成 · 终极形态' : '★ 5★ 里程碑达成 · 解锁光环形象'}
+              </div>
+              <div className="fs11 mt2">
+                已解锁 {success.toStar}★ 专属光环形象与技能等级上限 Lv.{Math.min(SKILL_MAX_LEVEL, maxSkillLevelForStar(success.toStar))}；
+                {success.toStar < 6
+                  ? `升至 6★ 还需满级 Lv.${maxLevelOf(success.toStar)} + ${STAR_UP_COST[success.toStar] ?? 0} 只 ${success.toStar}★ 素材。`
+                  : '技能可继续升级至 Lv.5，享受完整成长。'}
+              </div>
+            </div>
+          )}
+          <div className="fs10 t-muted mt6">继续升级、强化符文，或为下一次升星准备同星级素材吧。</div>
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal
@@ -263,6 +331,33 @@ export function StarUpModal() {
               <Icon name="auto" size={12} /> 智能填充
             </Btn>
           </div>
+
+          {selectedMats.length > 0 && (
+            <div className="panel tight dark mb8" data-testid="starup-selected-list">
+              <div className="fs10 t-muted mb4">
+                已选素材名单（升星后将被消耗）：
+              </div>
+              <div className="row wrap gap4">
+                {selectedMats.map((m) => {
+                  const msp = getSpecies(m.speciesId);
+                  return (
+                    <span
+                      key={m.id}
+                      className={`starup-mat-chip ${m.level > 1 ? 'warn' : ''}`}
+                      data-testid={`starup-selected-${m.id}`}
+                    >
+                      {msp.name} {m.star}★ Lv.{m.level}
+                    </span>
+                  );
+                })}
+              </div>
+              {leveledSelected.length > 0 && (
+                <div className="fs10 t-red mt4" data-testid="starup-leveled-warn">
+                  注意：其中有 {leveledSelected.length} 只已升级的单位（Lv.{leveledSelected.map((m) => m.level).join('/')}），确认后会被作为素材消耗。
+                </div>
+              )}
+            </div>
+          )}
 
           {eligible.length > 0 && (
             <div className="starup-filter mb8">

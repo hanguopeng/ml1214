@@ -695,8 +695,8 @@ describe('战斗定义注册表与星塔数据完整性', () => {
   it('BOSS 层奖励 ×1.5 倍率', () => {
     const normal = towerFloorReward(4);
     const boss = towerFloorReward(5);
-    expect(normal.gold).toBe(500 + 4 * 160);
-    expect(boss.gold).toBe(Math.round((500 + 5 * 160) * 1.5));
+    expect(normal.gold).toBe(700 + 4 * 220);
+    expect(boss.gold).toBe(Math.round((700 + 5 * 220) * 1.5));
     expect(boss.runeDust).toBe(Math.round((5 + 5 * 1.5) * 1.5));
   });
 

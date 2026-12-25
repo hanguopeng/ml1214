@@ -13,6 +13,8 @@ export function missionProgress(mission: MissionDef, stats: GameStats): number {
       return stats.runeUpgrades;
     case 'runeEquips':
       return stats.runeEquips ?? 0;
+    case 'teamEdits':
+      return stats.teamEdits ?? 0;
     case 'starUps':
       return stats.starUps;
     case 'maxStar':

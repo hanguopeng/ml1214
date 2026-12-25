@@ -13,9 +13,11 @@ import { simulateBattle } from '../src/game/battle/simulate';
  * 规则：n = 100 场、固定种子（seed = 1000 + i * 7919），结果完全可复现。
  * 阈值来源：docs/ROADMAP_REVIEW.md D2 裁定表（W2 D1 落地，W2 D2 两处微调后校准冻结）：
  *  - 新手队 1-4：胜率 ≥ 95%、平均回合 ≤ 22（W2 已把 1-4 压到 20.2 回合）、平均存活 ≥ 2.5
- *  - 进阶队 2-4：胜率 ∈ [30%, 60%]（实测 53%，落在调参目标 35~55% 内）；可突破：+2 级 / +4 级 vs 2-4 ≥ 60%
- *  - 中后期队 秘境 13 层 ∈ [40%, 65%]（实测 51%，目标 45~60%）；14 层 ≥ 13 层；15 层 ≤ 10%
- *  - 毕业队 15 层 ≥ 85%（实测 96%）
+ *  - 进阶队 2-4：胜率 ∈ [70%, 95%]（2026-12-25 试玩修复后重校准）；2-1~2-3 平均回合 ≤ 25
+ *  - 第三章：入门队（4★ Lv.14~15 + 3★ 符文 +6）可突破 3-1~3-3、3-4 仍需提升；
+ *    同等养成队（4★ Lv.18/16 + 4★ 符文 +6）普通关平均回合 ≤ 30、BOSS 关 ≤ 45
+ *  - 中后期队 秘境 13 层 ∈ [40%, 65%]；14 层 ≥ 13 层；15 层 ≤ 10%
+ *  - 毕业队 15 层 ≥ 85%（实测 92%）
  *
  * 校准记录（W2-2）：
  *  - 2-4 BOSS 赤焰狐 4★ Lv.17 → 4★ Lv.14（原 12%，4★15 仅 29%，4★14 实测 53%）
@@ -25,6 +27,11 @@ import { simulateBattle } from '../src/game/battle/simulate';
  * 关于「相邻层降幅 ≤ 30pp」：12 层是中后期队的满胜过渡层（100%），而 13 层目标上限为 65%，
  * 两者在数学上无法同时满足 ≤30pp；因此降幅约束作用于 13→14 可挑战区间（14 ≥ 13 即无降幅），
  * 12→13 只断言单调（12 层胜率 ≥ 13 层）。若未来调整 12/13/14 层数值，需重新校准本文件。
+ *
+ * 2026-12-25 试玩修复重校准（P0-1 / P0-2 / P0-7）：
+ *  - 敌方治疗衰减（每次 ×0.55，最低 15%，另 ×0.7）与敌方护盾 ×0.6：长战斗从 80~100 回合压回 25~45 回合
+ *  - 2-1~2-4 敌方等级下调（2-4 BOSS 4★12→4★11）；3-1~3-4 改为 2+2 / 3+2 波次并下调至 4★10~14 / 5★13~15
+ *  - 秘境 13 层（青鸾 5★29、玄甲 5★28）与 14/15 层（15 层 BOSS hpScale 1.6、魔童 hpScale 1.2）同步重校准
  */
 const TRIALS = 100;
 
@@ -146,6 +153,22 @@ const ADVANCED = makeTeam([
   { id: 'dps', speciesId: 'shuangjing', star: 4, level: 12, grade: 3, runeLevel: 3 },
 ]);
 
+/** 第三章入门队：不抽卡的 4★ 队（4★ Lv.14~15 + 3★ 符文 +6） */
+const CH3_ENTRY = makeTeam([
+  { id: 'carry', speciesId: 'chiyan', star: 4, level: 15, grade: 3, runeLevel: 6 },
+  { id: 'heal', speciesId: 'lushui', star: 4, level: 14, grade: 3, runeLevel: 6 },
+  { id: 'tank', speciesId: 'guangtuan', star: 4, level: 14, grade: 3, runeLevel: 6 },
+  { id: 'dps', speciesId: 'shuangjing', star: 4, level: 14, grade: 3, runeLevel: 6 },
+]);
+
+/** 第三章同等养成队：4★ Lv.18/16 + 4★ 符文 +6 */
+const CH3 = makeTeam([
+  { id: 'carry', speciesId: 'chiyan', star: 4, level: 18, grade: 4, runeLevel: 6 },
+  { id: 'heal', speciesId: 'huiguang', star: 4, level: 16, grade: 4, runeLevel: 6 },
+  { id: 'tank', speciesId: 'guangtuan', star: 4, level: 16, grade: 4, runeLevel: 6 },
+  { id: 'dps', speciesId: 'shuangjing', star: 4, level: 16, grade: 4, runeLevel: 6 },
+]);
+
 const MIDGAME = makeTeam([
   { id: 'jiuwei', speciesId: 'jiuwei', star: 5, level: 24, grade: 4, runeLevel: 9 },
   { id: 'longji', speciesId: 'longji', star: 5, level: 22, grade: 4, runeLevel: 9 },
@@ -173,22 +196,54 @@ describe('数值平衡阈值断言（n=100，固定种子）', () => {
     expect(r14.avgSurvivors, `新手队 1-4 平均存活 ${r14.avgSurvivors.toFixed(2)} 应 ≥2.5（n=${TRIALS}）`).toBeGreaterThanOrEqual(2.5);
   });
 
-  it('进阶队：2-4 胜率 ∈ [30%, 60%]，且 +2 级 / +4 级可突破（≥60%）', () => {
+  it('进阶队：2-1~2-3 平均回合 ≤ 25，2-4 胜率 ∈ [70%, 95%] 且 +2 级 / +4 级可突破（≥90%）', () => {
     for (const id of ['2-1', '2-2', '2-3']) {
       const r = run(ADVANCED, STAGE_MAP[id].waves);
       log(`进阶队 vs ${id}`, r);
-      expect(r.winRate, `进阶队 ${id} 胜率 ${fmt(r)} 应 ≥90%（n=${TRIALS}）`).toBeGreaterThanOrEqual(0.9);
+      expect(r.winRate, `进阶队 ${id} 胜率 ${fmt(r)} 应 ≥95%（n=${TRIALS}）`).toBeGreaterThanOrEqual(0.95);
+      expect(r.avgTurns, `进阶队 ${id} 平均回合 ${r.avgTurns.toFixed(1)} 应 ≤25（普通关回合上限，n=${TRIALS}）`).toBeLessThanOrEqual(25);
     }
     const r24 = run(ADVANCED, STAGE_MAP['2-4'].waves);
     log('进阶队 vs 2-4', r24);
-    expect(r24.winRate, `进阶队 2-4 胜率 ${fmt(r24)} 应 ≥30%（n=${TRIALS}）`).toBeGreaterThanOrEqual(0.3);
-    expect(r24.winRate, `进阶队 2-4 胜率 ${fmt(r24)} 应 ≤60%（n=${TRIALS}）`).toBeLessThanOrEqual(0.6);
+    expect(r24.winRate, `进阶队 2-4 胜率 ${fmt(r24)} 应 ≥70%（n=${TRIALS}）`).toBeGreaterThanOrEqual(0.7);
+    expect(r24.winRate, `进阶队 2-4 胜率 ${fmt(r24)} 应 ≤95%（n=${TRIALS}）`).toBeLessThanOrEqual(0.95);
+    expect(r24.avgTurns, `进阶队 2-4 平均回合 ${r24.avgTurns.toFixed(1)} 应 ≤45（BOSS 关回合上限，n=${TRIALS}）`).toBeLessThanOrEqual(45);
 
     for (const d of [2, 4]) {
       const r = run(withLevels(ADVANCED, d), STAGE_MAP['2-4'].waves);
       log(`进阶队 +${d} 级 vs 2-4`, r);
-      expect(r.winRate, `进阶队 +${d} 级 2-4 胜率 ${fmt(r)} 应 ≥60%（可突破性，n=${TRIALS}）`).toBeGreaterThanOrEqual(0.6);
+      expect(r.winRate, `进阶队 +${d} 级 2-4 胜率 ${fmt(r)} 应 ≥90%（可突破性，n=${TRIALS}）`).toBeGreaterThanOrEqual(0.9);
     }
+  });
+
+  it('第三章：入门队可突破 3-1~3-3、3-4 仍需提升；同等养成队普通关 ≤30 回合、BOSS 关 ≤45 回合', () => {
+    const e31 = run(CH3_ENTRY, STAGE_MAP['3-1'].waves);
+    const e32 = run(CH3_ENTRY, STAGE_MAP['3-2'].waves);
+    const e33 = run(CH3_ENTRY, STAGE_MAP['3-3'].waves);
+    const e34 = run(CH3_ENTRY, STAGE_MAP['3-4'].waves);
+    log('第三章入门队 vs 3-1', e31);
+    log('第三章入门队 vs 3-2', e32);
+    log('第三章入门队 vs 3-3', e33);
+    log('第三章入门队 vs 3-4', e34);
+    expect(e31.winRate, `入门队 3-1 胜率 ${fmt(e31)} 应 ≥90%（n=${TRIALS}）`).toBeGreaterThanOrEqual(0.9);
+    expect(e32.winRate, `入门队 3-2 胜率 ${fmt(e32)} 应 ≥80%（n=${TRIALS}）`).toBeGreaterThanOrEqual(0.8);
+    expect(e33.winRate, `入门队 3-3 胜率 ${fmt(e33)} 应 ≥60%（不抽卡可突破，n=${TRIALS}）`).toBeGreaterThanOrEqual(0.6);
+    expect(e34.winRate, `入门队 3-4 胜率 ${fmt(e34)} 应 ≤50%（BOSS 关仍需提升，n=${TRIALS}）`).toBeLessThanOrEqual(0.5);
+
+    const n31 = run(CH3, STAGE_MAP['3-1'].waves);
+    const n32 = run(CH3, STAGE_MAP['3-2'].waves);
+    const n33 = run(CH3, STAGE_MAP['3-3'].waves);
+    const n34 = run(CH3, STAGE_MAP['3-4'].waves);
+    log('同等养成队 vs 3-1', n31);
+    log('同等养成队 vs 3-2', n32);
+    log('同等养成队 vs 3-3', n33);
+    log('同等养成队 vs 3-4', n34);
+    for (const [id, r] of [['3-1', n31], ['3-2', n32], ['3-3', n33]] as const) {
+      expect(r.winRate, `同等养成队 ${id} 胜率 ${fmt(r)} 应 ≥90%（n=${TRIALS}）`).toBeGreaterThanOrEqual(0.9);
+      expect(r.avgTurns, `同等养成队 ${id} 平均回合 ${r.avgTurns.toFixed(1)} 应 ≤30（普通关回合上限，n=${TRIALS}）`).toBeLessThanOrEqual(30);
+    }
+    expect(n34.winRate, `同等养成队 3-4 胜率 ${fmt(n34)} 应 ≥60%（n=${TRIALS}）`).toBeGreaterThanOrEqual(0.6);
+    expect(n34.avgTurns, `同等养成队 3-4 平均回合 ${n34.avgTurns.toFixed(1)} 应 ≤45（BOSS 关回合上限，n=${TRIALS}）`).toBeLessThanOrEqual(45);
   });
 
   it('中后期队：秘境 13 层 ∈ [40%, 65%]，14 层 ≥ 13 层，15 层 ≤ 10%，12→13 单调', () => {

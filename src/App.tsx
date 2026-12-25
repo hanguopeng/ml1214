@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { TopBar } from './components/TopBar';
 import { BottomNav } from './components/BottomNav';
 import { ToastHost, ConfirmHost } from './components/Overlays';
@@ -33,6 +33,7 @@ export default function App() {
   const onboarded = useGame((s) => s.onboarded);
   const screen = useUi((s) => s.screen);
   const tab = useUi((s) => s.tab);
+  const contentRef = useRef<HTMLElement>(null);
   const hasModal = useUi((s) =>
     Boolean(
       s.teamModalOpen ||
@@ -49,6 +50,11 @@ export default function App() {
         s.sweepModal
     )
   );
+
+  // 切换页签时回到内容顶部，避免从召唤页返回主页时停在滚动中段看不到引导横幅
+  useEffect(() => {
+    contentRef.current?.scrollTo({ top: 0 });
+  }, [tab]);
 
   // 存档异常提示：损坏（已备份重开）/ 高版本（已备份并锁定写入，提示更新）
   useEffect(() => {
@@ -100,7 +106,12 @@ export default function App() {
   }, []);
 
   return (
-    <div className="app" data-testid="app">
+    <div className={`app ${screen === 'battle' ? 'in-battle' : ''}`} data-testid="app">
+      <aside className="desktop-note" data-testid="desktop-note">
+        <div className="dn-title">星契灵兽</div>
+        <div className="dn-sub">竖屏像素回合制 · 桌面端居中显示</div>
+        <div className="dn-line">建议在手机或窄窗口中体验；桌面端可用鼠标完成召唤、编队、符文与战斗操作。</div>
+      </aside>
       {screen === 'battle' ? (
         <Suspense fallback={<ScreenFallback />}>
           <BattleScreen />
@@ -108,7 +119,7 @@ export default function App() {
       ) : (
         <>
           <TopBar />
-          <main className="content" data-testid="content">
+          <main className="content" data-testid="content" ref={contentRef}>
             <Suspense fallback={<ScreenFallback />}>
               {tab === 'home' && <HomeScreen />}
               {tab === 'adventure' && <AdventureScreen />}

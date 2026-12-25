@@ -93,3 +93,15 @@ export function hdAnimDataUrls(speciesId: string, scale = HD_DISPLAY_SCALE): Pro
   animCache.set(key, p);
   return p;
 }
+
+/** 评估用 HD 原型预览开关：仅当 URL 带 ?hd=1 或本地标记开启时显示，不暴露给正式玩家 */
+export function isHdPreviewEnabled(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('hd') === '1') return true;
+    return window.localStorage.getItem('starbond-hd-proto') === '1';
+  } catch {
+    return false;
+  }
+}

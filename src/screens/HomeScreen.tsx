@@ -16,8 +16,11 @@ import {
   checkinView,
 } from '../game/store';
 import { useUi } from '../game/uiStore';
-import { getSpecies } from '../data/species';
-import { ELEMENTS, formatNum, maxStamina } from '../game/constants';
+import { SPECIES_LIST, getSpecies } from '../data/species';
+import { ELEMENTS, MAX_STAR, STAR_UP_COST, formatNum, maxStamina } from '../game/constants';
+import { maxLevelOf } from '../game/stats';
+import { SKILL_MAX_LEVEL, maxSkillLevelForStar } from '../game/skills';
+import { staminaDisplay } from '../game/progression';
 import { CHAPTERS, DUNGEON_FLOORS } from '../data/stages';
 import { playSfx } from '../audio/sfx';
 import { track } from '../game/telemetry';
@@ -95,6 +98,36 @@ export function HomeScreen() {
   const missionTotalClaimable = taskClaimable + dailyClaimable + achClaimable;
   const checkin = useMemo(() => checkinView({ checkin: checkinState }), [checkinState]);
 
+  // P0-6：成长里程碑（下一目标与材料路径）：取队伍中战力最高、尚未 6★ 的灵兽
+  const milestone = useMemo(() => {
+    const sorted = [...teamList].sort((a, b) => monsterStats({ runes }, b).power - monsterStats({ runes }, a).power);
+    const target = sorted.find((m) => m.star < MAX_STAR) ?? sorted[0];
+    if (!target) return null;
+    const tsp = getSpecies(target.speciesId);
+    if (target.star >= MAX_STAR) {
+      return {
+        name: tsp.name,
+        star: target.star,
+        next: null as number | null,
+        need: 0,
+        have: 0,
+        lvCap: maxLevelOf(target.star),
+        skillCap: Math.min(SKILL_MAX_LEVEL, maxSkillLevelForStar(target.star)),
+      };
+    }
+    const need = STAR_UP_COST[target.star] ?? 0;
+    const have = monsters.filter((m) => m.id !== target.id && m.star === target.star).length;
+    return {
+      name: tsp.name,
+      star: target.star,
+      next: target.star + 1,
+      need,
+      have,
+      lvCap: maxLevelOf(target.star),
+      skillCap: Math.min(SKILL_MAX_LEVEL, maxSkillLevelForStar(target.star + 1)),
+    };
+  }, [teamList, monsters, runes]);
+
   const heroSpecies = nextStage.waves[0]?.[0]?.speciesId ?? 'fengrong';
   const chapterBoss = chapter.stages[chapter.stages.length - 1].waves[1]?.[0]?.speciesId ?? 'fengling';
 
@@ -138,9 +171,13 @@ export function HomeScreen() {
         setAdventureTab('dungeon');
         selectFloor(1);
         break;
+      case 'm_team':
+        openTeamModal();
+        toast('点击「上阵 / 下阵」调整队伍；第一只上阵的灵兽是队长，队长技全队生效', 'info');
+        break;
       case 'm_star3':
         setTab('monsters');
-        toast('选一只 2★ 灵兽，点击升星；素材来自 2★ 狗粮', 'info');
+        toast('选一只满级灵兽，点击升星；素材来自同星级狗粮（2★→3★ 需 2 只）', 'info');
         break;
       case 'm_equip':
         setTab('runes');
@@ -237,7 +274,7 @@ export function HomeScreen() {
             <span className="fs12 t-muted">队伍战力</span>
             <span className="t-gold bold">{formatNum(power)}</span>
           </div>
-          <div className="fs11 t-dim">体力 {resources.stamina}/{maxStamina(player.level)}</div>
+          <div className="fs11 t-dim">体力 {staminaDisplay(resources.stamina, player.level).overflow > 0 ? staminaDisplay(resources.stamina, player.level).text : `${resources.stamina}/${maxStamina(player.level)}`}</div>
         </div>
         <div className="team-strip">
           {[0, 1, 2, 3].map((i) => {
@@ -252,15 +289,19 @@ export function HomeScreen() {
             }
             const sp = getSpecies(m.speciesId);
             const st = monsterStats({ runes }, m);
+            const runeCount = Object.keys(m.runes).length;
             return (
               <div
                 key={m.id}
-                className="team-slot"
+                className={`team-slot ${m.star >= 5 ? 'star-aura' : ''}`}
                 style={elementVars(sp.element) as CSSProperties}
                 onClick={() => { playSfx('click'); openMonster(m.id); }}
                 data-testid={`home-team-${i}`}
               >
                 <div className="ts-lv">Lv.{m.level}</div>
+                {runeCount === 0 && (
+                  <span className="ts-warn" data-testid={`home-naked-${i}`} title="未装备任何符文，点击前往一键配装">裸装</span>
+                )}
                 <Sprite speciesId={m.speciesId} scale={4} />
                 <div className="ts-name">{sp.name}</div>
                 <Stars count={m.star} max={6} size="sm" />
@@ -298,6 +339,34 @@ export function HomeScreen() {
           </Btn>
         </div>
       </div>
+
+      {/* 成长里程碑（P0-6） */}
+      {milestone && (
+        <div className="panel tight milestone-panel mb8" data-testid="growth-milestone">
+          <div className="row between gap6">
+            <span className="fs12 t-gold bold">下一成长里程碑</span>
+            <span className="fs10 t-dim">材料路径</span>
+          </div>
+          {milestone.next ? (
+            <>
+              <div className="fs12 mt4">
+                {milestone.name} {milestone.star}★ → {milestone.next}★
+              </div>
+              <div className="fs10 t-muted mt2" style={{ lineHeight: 1.5 }}>
+                需要：满级 Lv.{milestone.lvCap} + {milestone.need} 只 {milestone.star}★ 素材（当前已有 {milestone.have}/{milestone.need}）
+                · 解锁等级上限 Lv.{maxLevelOf(milestone.next)}、技能上限 Lv.{milestone.skillCap}
+              </div>
+              <div className="fs10 t-dim mt2">
+                素材获取：扫荡章节关卡掉落灵兽 / 星界召唤；升星入口：灵兽 → 升星
+              </div>
+            </>
+          ) : (
+            <div className="fs11 t-muted mt4" style={{ lineHeight: 1.5 }}>
+              {milestone.name} 已达 6★ 终极形态（技能上限 Lv.{milestone.skillCap}）；继续提升等级、技能与符文强度，挑战星塔与第六章。
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 成长目标 */}
       <SectionHead title="成长目标" more="全部任务" onMore={() => setMissionsOpen(true)} />
@@ -378,9 +447,9 @@ export function HomeScreen() {
         <button type="button" className="quick-btn" onClick={() => { playSfx('click'); openCollection(); }}>
           <Icon name="eye" size={26} />
           <span>星契图鉴</span>
-          <span className="fs10 t-dim">收集度</span>
+          <span className="fs10 t-dim">收集度 {discovered.length}/{SPECIES_LIST.length}</span>
           {collectionClaimable > 0 && (
-            <span className="quick-badge">{collectionClaimable > 99 ? '99+' : collectionClaimable}</span>
+            <span className="quick-badge" title="有可领取的收集奖励">{collectionClaimable > 99 ? '99+' : collectionClaimable}</span>
           )}
         </button>
         <button type="button" className="quick-btn" onClick={() => { playSfx('click'); setSettingsOpen(true); }}>

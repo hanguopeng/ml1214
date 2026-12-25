@@ -43,6 +43,8 @@ export class BattleEngine {
   private waveInputs: BattleUnitInput[][];
   private pendingInitial = true;
   private forcedActor: string | null = null;
+  /** 敌方治疗衰减计数：本场战斗中敌方已施放的治疗次数 */
+  private enemyHealCasts = 0;
   private extraChainActor: string | null = null;
   private extraChainCount = 0;
 
@@ -75,16 +77,29 @@ export class BattleEngine {
     this.units = this.units.filter((u) => u.side === 'ally');
     for (const u of this.units) {
       u.statuses = {};
-      u.atb = 0;
       // 注意：冷却跨波次保留，不能在这里清零，否则多波次关卡的大招会变成每波白嫖
+      // 行动条跨波次保留（P0-7）：慢速单位不会因每波重置而永远轮不到出手
     }
     const inputs = this.waveInputs[index] ?? [];
+    const spawned: BattleUnit[] = [];
     inputs.forEach((input, i) => {
       const id = `e${index}_${i}`;
       const u = this.makeUnit({ ...input, id, slot: i, side: 'enemy' });
       this.units.push(u);
+      spawned.push(u);
       this.unitStats[id] = { damage: 0, healing: 0, taken: 0 };
     });
+    // P0-7：首轮行动条按速度压缩到 45%~100%，慢速单位也能在首轮获得出手机会
+    // 后续波次的新敌人从 0 起步（不额外加速），我方已积累的行动条跨波次保留
+    if (index === 0) this.seedInitialAtb(this.units.filter((u) => u.alive));
+  }
+
+  private seedInitialAtb(units: BattleUnit[]) {
+    const alive = this.units.filter((u) => u.alive);
+    const maxSpd = Math.max(1, ...alive.map((u) => getSpd(u)));
+    for (const u of units) {
+      u.atb = Math.min(1000, 1000 * (0.45 + 0.55 * (getSpd(u) / maxSpd)));
+    }
   }
 
   getUnit(id: string): BattleUnit | undefined {
@@ -297,6 +312,13 @@ export class BattleEngine {
       best.atb = 0;
     }
     return order;
+  }
+
+  /** 当前存活单位的行动条快照（0~1 进度 + 速度），用于行动条 UI 去重与进度显示 */
+  atbSnapshot(): { id: string; atb: number; spd: number }[] {
+    return this.units
+      .filter((u) => u.alive)
+      .map((u) => ({ id: u.id, atb: Math.max(0, Math.min(1, u.atb / 1000)), spd: getSpd(u) }));
   }
 
   autoAction(actorId: string, strategy: AutoStrategy = 'default'): AutoAction {
@@ -590,7 +612,11 @@ export class BattleEngine {
     const targets = this.resolveScope(actor, eff.scope, primary);
     const base =
       getAtk(actor) * (eff.atkPct ?? 0) + actor.maxHp * (eff.hpPct ?? 0) + (eff.flat ?? 0);
-    const amount = Math.round(base);
+    // 敌方治疗衰减：同一场战斗中敌方每施放一次治疗，后续治疗量 ×0.8（最低 35%），
+    // 避免高治疗关卡被拖成 80~100 回合的拉锯；我方治疗不受影响。
+    const decay = actor.side === 'enemy' ? Math.max(0.15, Math.pow(0.55, this.enemyHealCasts)) * 0.7 : 1;
+    const amount = Math.round(base * decay);
+    if (actor.side === 'enemy' && amount > 0) this.enemyHealCasts += 1;
     for (const t of targets) this.applyHeal(actor, t, amount, events);
   }
 
@@ -624,7 +650,10 @@ export class BattleEngine {
     events: BattleEvent[]
   ) {
     const targets = this.resolveScope(actor, eff.scope, primary);
-    const amount = Math.round(getAtk(actor) * (eff.atkPct ?? 0) + actor.maxHp * (eff.hpPct ?? 0));
+    // 敌方护盾同样打折（敌方攻击带 1.8× 关卡系数，全额护盾会显著拖长战斗）
+    const amount = Math.round(
+      (getAtk(actor) * (eff.atkPct ?? 0) + actor.maxHp * (eff.hpPct ?? 0)) * (actor.side === 'enemy' ? 0.6 : 1)
+    );
     for (const t of targets) this.applyShield(t, amount, eff.turns, actor.id, events);
   }
 

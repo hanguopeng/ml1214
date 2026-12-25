@@ -341,6 +341,8 @@ export interface EnemySpec {
   name?: string;
   /** 额外生命倍率（周常计分 BOSS 等高血量目标用；缺省 1） */
   hpScale?: number;
+  /** 额外攻击倍率（高难 BOSS 调节用；缺省 1） */
+  atkScale?: number;
 }
 
 export type StageTheme = 'meadow' | 'volcano' | 'temple';
@@ -359,6 +361,8 @@ export interface StageDef {
   waves: EnemySpec[][];
   fodderDrops: string[];
   fodderChance: number;
+  /** 掉落的灵兽星级（缺省 2★；第三章起 3★，第四章起 4★，提供不依赖抽卡的升星素材） */
+  fodderStar?: number;
   runeChance: number;
   runeGrades: number[];
   potionDrops: { small: [number, number]; mediumChance: number; largeChance: number };
@@ -419,7 +423,7 @@ export interface RewardSummary {
   potionMedium: number;
   potionLarge: number;
   runeDust: number;
-  fodders: { speciesId: string; monsterId: string }[];
+  fodders: { speciesId: string; monsterId: string; star?: number }[];
   runes: Rune[];
   levelUps: { monsterId: string; speciesId: string; from: number; to: number }[];
   playerLevelUps: number;
@@ -458,13 +462,15 @@ export interface GameStats {
   towerClears: Record<string, number>;
   runeUpgrades: number;
   runeEquips: number;
+  /** 编队调整次数（新手引导「初次编队」用；旧档缺省 0） */
+  teamEdits?: number;
   starUps: number;
   maxStar: number;
   battlesWon: number;
 }
 
-/** 自动战斗策略：默认 / 优先大招 / 优先治疗 / 保留技能 */
-export type AutoStrategy = 'default' | 'burst' | 'heal' | 'hold';
+/** 自动战斗策略：默认 / 优先大招 / 优先治疗 / 保留技能 / 优先集火 */
+export type AutoStrategy = 'default' | 'burst' | 'heal' | 'hold' | 'focus';
 
 export interface Settings {
   sfx: boolean;

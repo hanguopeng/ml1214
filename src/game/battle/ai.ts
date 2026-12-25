@@ -4,13 +4,26 @@ import { estimateDamage, getAdvantage, getAtk } from './calc';
 import { clamp, type Rng } from '../rng';
 
 /** 自动战斗策略的展示信息与循环顺序 */
-export const AUTO_STRATEGIES: AutoStrategy[] = ['default', 'burst', 'heal', 'hold'];
+export const AUTO_STRATEGIES: AutoStrategy[] = ['default', 'burst', 'heal', 'hold', 'focus'];
 export const AUTO_STRATEGY_META: Record<AutoStrategy, { label: string; short: string; desc: string }> = {
   default: { label: '默认', short: '默认', desc: '综合评分，冷却中的大招略加权' },
   burst: { label: '优先大招', short: '大招', desc: '冷却技能可用时优先释放' },
   heal: { label: '优先治疗', short: '治疗', desc: '队友血量越低越优先治疗 / 护盾' },
   hold: { label: '保留技能', short: '保留', desc: '平时普攻攒招，仅危急时释放治疗大招' },
+  focus: { label: '优先集火', short: '集火', desc: '优先攻击敌方治疗与辅助，尽快击杀关键目标' },
 };
+
+/** 判断单位威胁类型：治疗 > 辅助 > 无（用于目标选择标记与自动集火） */
+export function unitThreat(u: BattleUnit): 'heal' | 'support' | null {
+  const hasHeal = u.skills.some((sk) => sk.effects.some((e) => e.type === 'heal'));
+  if (hasHeal) return 'heal';
+  const hasSupport = u.skills.some(
+    (sk) =>
+      sk.side === 'ally' &&
+      sk.effects.some((e) => e.type === 'shield' || e.type === 'cleanse' || e.type === 'atb' || e.type === 'status')
+  );
+  return hasSupport ? 'support' : null;
+}
 
 export interface AutoView {
   aliveUnits(side: 'ally' | 'enemy'): BattleUnit[];
@@ -92,7 +105,8 @@ function scoreEffect(
   eff: SkillEffect,
   actor: BattleUnit,
   primary: BattleUnit[],
-  view: AutoView
+  view: AutoView,
+  focusWeight = 0.2
 ): number {
   const targets = resolveScope(eff.scope, actor, primary, view).filter((t) => t.alive);
   if (targets.length === 0) return 0;
@@ -129,6 +143,10 @@ function scoreEffect(
           const adv = getAdvantage(actor.element, t.element);
           if (adv === 'up') total += one * 0.12;
           else if (adv === 'down') total -= one * 0.08;
+          // 优先集火敌方治疗 / 辅助：越高的 focusWeight 越倾向先击杀关键目标
+          const threat = unitThreat(t);
+          if (threat === 'heal') total += one * focusWeight * 1.6 + t.maxHp * focusWeight * 0.6;
+          else if (threat === 'support') total += one * focusWeight * 0.8;
           if (eff.reduceAtb) total += eff.reduceAtb * 500 * (0.4 + t.atb / 1000);
         }
       }
@@ -208,11 +226,12 @@ function scoreSkill(
   actor: BattleUnit,
   skill: SkillDef,
   primary: BattleUnit[],
-  view: AutoView
+  view: AutoView,
+  focusWeight = 0.2
 ): number {
   let score = 0;
   for (const eff of skill.effects) {
-    score += scoreEffect(eff, actor, primary, view);
+    score += scoreEffect(eff, actor, primary, view, focusWeight);
   }
   return score;
 }
@@ -250,10 +269,18 @@ function strategyMultiplier(
       if (isHeal && lowestAllyHp() < 0.4) return 1.8;
       return 0.5;
     }
+    case 'focus':
+      return isBig ? 1.08 : 1;
     case 'default':
     default:
       return isBig ? 1.06 : 1;
   }
+}
+
+/** 各策略的集火权重：focus 强集火治疗/辅助，default 等小幅优先，hold 最低 */
+function focusWeightOf(strategy: AutoStrategy): number {
+  // 仅「优先集火」策略启用集火加权，其余策略保持原有评分行为（避免数值基线漂移）
+  return strategy === 'focus' ? 0.4 : 0;
 }
 
 /** 自动战斗 AI：为指定单位选择技能与目标 */
@@ -267,6 +294,8 @@ export function chooseAutoAction(
   if (!actor) return { skillIndex: 0, targetIds: [] };
   const enemies = view.aliveUnits(actor.side === 'ally' ? 'enemy' : 'ally');
   const allies = view.aliveUnits(actor.side);
+  // 集火权重只作用于玩家一方（我方自动托管）；敌方保持原有评分，避免难度整体漂移
+  const fw = actor.side === 'ally' ? focusWeightOf(strategy) : 0;
   let best: AutoAction | null = null;
   let bestScore = -Infinity;
 
@@ -276,14 +305,14 @@ export function chooseAutoAction(
     const mult = strategyMultiplier(skill, actor, view, strategy);
     if (skill.side === 'self') {
       const primary = [actor];
-      const sc = scoreSkill(actor, skill, primary, view) * mult * (0.97 + rng() * 0.06);
+      const sc = scoreSkill(actor, skill, primary, view, fw) * mult * (0.97 + rng() * 0.06);
       if (sc > bestScore) {
         bestScore = sc;
         best = { skillIndex: i, targetIds: [actor.id] };
       }
     } else if (skill.aoe) {
       const primary = skill.side === 'enemy' ? enemies : allies;
-      const sc = scoreSkill(actor, skill, primary, view) * mult * (0.97 + rng() * 0.06);
+      const sc = scoreSkill(actor, skill, primary, view, fw) * mult * (0.97 + rng() * 0.06);
       if (sc > bestScore) {
         bestScore = sc;
         best = { skillIndex: i, targetIds: primary.map((t) => t.id) };
@@ -291,7 +320,7 @@ export function chooseAutoAction(
     } else {
       const candidates = skill.side === 'enemy' ? enemies : allies;
       for (const target of candidates) {
-        const sc = scoreSkill(actor, skill, [target], view) * mult * (0.97 + rng() * 0.06);
+        const sc = scoreSkill(actor, skill, [target], view, fw) * mult * (0.97 + rng() * 0.06);
         if (sc > bestScore) {
           bestScore = sc;
           best = { skillIndex: i, targetIds: [target.id] };

@@ -91,10 +91,10 @@ try {
     await shot('02-home.png');
   });
 
-  await step('新手引导卡：0/6 进度、去完成跳转与窄屏适配', async () => {
+  await step('新手引导卡：0/7 进度、去完成跳转与窄屏适配', async () => {
     await page.waitForSelector('[data-testid="tutorial-card"]', { timeout: 5000 });
     const prog = (await page.locator('[data-testid="tutorial-progress"]').innerText()).trim();
-    expect(prog === '0/6', `引导初始进度应为 0/6，实际 ${prog}`);
+    expect(prog === '0/7', `引导初始进度应为 0/7，实际 ${prog}`);
     const cardText = await page.locator('[data-testid="tutorial-card"]').innerText();
     expect(cardText.includes('初次召唤'), `引导首步应为初次召唤，实际：${cardText}`);
     await shot('02b-tutorial.png');
@@ -124,7 +124,7 @@ try {
       `出场怪物内容异常: ${previewText}`
     );
     const dropPreview = await page.locator('.detail-panel').first().innerText();
-    expect(dropPreview.includes('灵兽 5%'), `普通关灵兽掉率预览应为 5%: ${dropPreview}`);
+    expect(dropPreview.includes('灵兽 20%'), `普通关灵兽掉率预览应为 20%: ${dropPreview}`);
     await shot('03-adventure.png');
     const staminaBefore = await state(() => window.__starbond.game.getState().resources.stamina);
     await page.click('[data-testid="stage-start"]');
@@ -166,6 +166,9 @@ try {
     const skillCount = await page.locator('.skill-btn').count();
     expect(skillCount >= 2, `技能按钮数量异常: ${skillCount}`);
     await page.click('[data-testid="skill-0"]');
+    // P1-1：第一次点击仅选中并显示确认提示，再点一次才进入选目标
+    await page.waitForSelector('[data-testid="skill-confirm-tip"]', { timeout: 3000 });
+    await page.click('[data-testid="skill-0"]');
     // 非群体技能进入选目标模式
     await page.waitForSelector('.unit.enemy.tut-target', { timeout: 3000 });
     const tutTarget = await page.locator('[data-testid="battle-tutorial"]').innerText();
@@ -203,7 +206,7 @@ try {
     await page.waitForSelector('[data-testid="battle-strategy"]', { timeout: 5000 });
     await page.click('[data-testid="battle-strategy"]');
     await page.waitForSelector('[data-testid="strategy-menu"]', { timeout: 5000 });
-    expect((await page.locator('[data-testid^="strategy-opt-"]').count()) === 4, '策略菜单应有 4 项');
+    expect((await page.locator('[data-testid^="strategy-opt-"]').count()) === 5, '策略菜单应有 5 项');
     await shot('06b-strategy-menu.png');
     await page.click('[data-testid="strategy-opt-burst"]');
     await page.waitForSelector('[data-testid="strategy-menu"]', { state: 'detached', timeout: 3000 });
@@ -375,13 +378,13 @@ try {
     await page.waitForSelector('[data-testid="gacha-modal"]', { state: 'detached' });
   });
 
-  await step('新手引导：完成 4 步后进度推进到 4/6', async () => {
+  await step('新手引导：完成 4 步后进度推进到 4/7', async () => {
     await page.click('[data-testid="nav-home"]');
     await page.waitForSelector('[data-testid="tutorial-card"]', { timeout: 5000 });
     const prog = (await page.locator('[data-testid="tutorial-progress"]').innerText()).trim();
-    expect(prog === '4/6', `完成召唤/1-1/1-4/秘境1层后引导进度应为 4/6，实际 ${prog}`);
+    expect(prog === '4/7', `完成召唤/1-1/1-4/秘境1层后引导进度应为 4/7，实际 ${prog}`);
     const cardText = await page.locator('[data-testid="tutorial-card"]').innerText();
-    expect(cardText.includes('初次升星'), `引导当前步应推进到初次升星，实际：${cardText}`);
+    expect(cardText.includes('初次编队'), `引导当前步应推进到初次编队，实际：${cardText}`);
     await shot('10b-tutorial-progress.png');
   });
 
@@ -484,6 +487,7 @@ try {
       return btn instanceof HTMLButtonElement && !btn.disabled;
     }, undefined, 5000);
     expect(!(await page.locator('[data-testid="starup-confirm"]').isDisabled()), '自动选择后确认按钮应可用');
+    expect((await page.locator('[data-testid="starup-selected-list"]').count()) === 1, '智能填充后应展示已选素材名单');
     await page.click('[data-testid="starup-confirm"]');
     const t = await waitToast('升星成功');
     expect(t.includes('升星成功'), `升星提示异常: ${t}`);
@@ -494,17 +498,37 @@ try {
     expect(after.star === 3, `升星后星级异常: ${after.star}`);
     expect(after.count === countBefore, `素材应被消耗：${countBefore}+2-2 -> ${after.count}`);
     await shot('14-starup-done.png');
-    await page.locator('[data-testid="starup-modal"] [data-testid="modal-close"]').click();
+    // P0-4：升星成功态弹窗，点「完成」关闭
+    await page.waitForSelector('[data-testid="starup-success"]', { timeout: 5000 });
+    await page.click('[data-testid="starup-success-ok"]');
     await page.waitForSelector('[data-testid="starup-modal"]', { state: 'detached' });
   });
 
-  await step('新手引导：6 步全部完成后引导卡消失', async () => {
+  await step('新手引导：7 步全部完成后引导卡消失（含编队与队长技展示）', async () => {
     await page.click('[data-testid="nav-home"]');
+    await page.waitForSelector('[data-testid="tutorial-card"]', { timeout: 5000 });
+    const prog = (await page.locator('[data-testid="tutorial-progress"]').innerText()).trim();
+    expect(prog === '6/7', `完成升星/配装后引导进度应为 6/7，实际 ${prog}`);
+    const cardText = await page.locator('[data-testid="tutorial-card"]').innerText();
+    expect(cardText.includes('初次编队'), `引导当前步应为初次编队，实际：${cardText}`);
+    // 点「去完成」打开编队弹窗，展示队长技；下阵再上阵完成一次编队
+    await page.click('[data-testid="tutorial-go"]');
+    await page.waitForSelector('[data-testid="team-modal"]');
+    const leaderTxt = await page.locator('[data-testid="team-leader-skill"]').innerText();
+    expect(leaderTxt.includes('队长技'), `编队界面应显示队长技: ${leaderTxt}`);
+    await page.waitForTimeout(400);
+    await shot('14b-team-leader.png');
+    const benchId = await state(() => window.__starbond.game.getState().team[1]);
+    await page.click('[data-testid="team-slot-1"]');
+    await page.click(`[data-testid="team-toggle-${benchId}"]`);
+    await page.locator('[data-testid="team-modal"] [data-testid="modal-close"]').click();
+    await page.waitForSelector('[data-testid="team-modal"]', { state: 'detached' });
     await page.waitForSelector('[data-testid="tutorial-card"]', { state: 'detached', timeout: 5000 });
     const info = await state(() => {
       const s = window.__starbond.game.getState();
       return {
         skipped: s.tutorialSkipped,
+        teamEdits: s.stats.teamEdits ?? 0,
         starUps: s.stats.starUps,
         runeEquips: s.stats.runeEquips,
         totalSummons: s.stats.totalSummons,
@@ -514,8 +538,8 @@ try {
       };
     });
     expect(
-      !info.skipped && info.starUps >= 1 && info.runeEquips >= 1 && info.totalSummons >= 1 && info.cleared11 && info.cleared14 && info.dungeon1,
-      `6 步引导应全部完成: ${JSON.stringify(info)}`
+      !info.skipped && info.teamEdits >= 1 && info.starUps >= 1 && info.runeEquips >= 1 && info.totalSummons >= 1 && info.cleared11 && info.cleared14 && info.dungeon1,
+      `7 步引导应全部完成: ${JSON.stringify(info)}`
     );
     await shot('14c-tutorial-done.png');
   });
@@ -921,7 +945,7 @@ try {
     await shot('16l-runes-after-dismantle.png');
   });
 
-  await step('P1 资源本：每日 3 次、每次 5 体力、只产金币灵露，用满后自动禁用', async () => {
+  await step('P1 资源本：每日 5 次、每次 5 体力、只产金币灵露，用满后自动禁用', async () => {
     await page.click('[data-testid="nav-adventure"]');
     await page.waitForSelector('[data-testid="adv-tab-resource"]');
     await page.click('[data-testid="adv-tab-resource"]');
@@ -945,14 +969,14 @@ try {
     });
     expect(before.runsToday === 0, `资源本初始今日次数应为 0，实际 ${before.runsToday}`);
     const sweepText = await page.locator('[data-testid="resource-sweep"]').innerText();
-    expect(sweepText.includes('剩余 3 次'), `资源本按钮应显示剩余 3 次: ${sweepText}`);
+    expect(sweepText.includes('剩余 5 次'), `资源本按钮应显示剩余 5 次: ${sweepText}`);
     await shot('16m-resource.png');
     await page.click('[data-testid="resource-sweep"]');
     await page.waitForSelector('[data-testid="sweep-dialog"]');
-    // 资源本每日 3 次：只提供 ×1 / ×2 / ×3，不提供 ×5 / ×10
-    expect((await page.locator('[data-testid="sweep-runs-3"]').count()) === 1, '资源本应提供 ×3');
-    expect((await page.locator('[data-testid="sweep-runs-5"]').count()) === 0, '资源本不应提供 ×5');
-    await page.click('[data-testid="sweep-runs-3"]');
+    // 资源本每日 5 次：提供 ×1 / ×2 / ×3 / ×5，不提供 ×10
+    expect((await page.locator('[data-testid="sweep-runs-5"]').count()) === 1, '资源本应提供 ×5');
+    expect((await page.locator('[data-testid="sweep-runs-10"]').count()) === 0, '资源本不应提供 ×10');
+    await page.click('[data-testid="sweep-runs-5"]');
     await page.click('[data-testid="sweep-confirm"]');
     await page.waitForSelector('[data-testid="sweep-modal"]', { timeout: 30000 });
     const modalText = await page.locator('[data-testid="sweep-modal"]').innerText();
@@ -972,15 +996,15 @@ try {
         runsToday: s.daily.date === today ? s.daily.counters.resourceRuns : 0,
       };
     });
-    expect(after.runsToday === 3, `资源本扫荡 3 次后今日次数应为 3，实际 ${after.runsToday}`);
-    // 扣 15 体力；3 次经验可能触发升级 +30 体力
-    expect(after.stamina >= 35 && after.stamina <= 65, `资源本扫荡后体力异常: ${after.stamina}`);
+    expect(after.runsToday === 5, `资源本扫荡 5 次后今日次数应为 5，实际 ${after.runsToday}`);
+    // 扫荡期间升级不发升级体力：体力严格等于 50 - 5×5 = 25
+    expect(after.stamina === 25, `资源本扫荡后体力应严格为 25，实际 ${after.stamina}`);
     const goldGain = after.gold - before.gold;
-    expect(goldGain >= 3 * 600 && goldGain <= 3 * 760, `资源本金币收益异常: ${goldGain}`);
+    expect(goldGain >= 5 * 1100 && goldGain <= 5 * 1400, `资源本金币收益异常: ${goldGain}`);
     expect(after.dust === before.dust, '资源本不应产出符文粉尘');
     expect(after.runes === before.runes, '资源本不应产出符文');
     expect(after.monsters === before.monsters, '资源本不应产出灵兽');
-    expect(after.wins === before.wins + 3, `资源本应计入 3 次胜利: ${before.wins} -> ${after.wins}`);
+    expect(after.wins === before.wins + 5, `资源本应计入 5 次胜利: ${before.wins} -> ${after.wins}`);
     await page.click('[data-testid="sweep-ok"]');
     await page.waitForSelector('[data-testid="sweep-modal"]', { state: 'detached' });
     // 用满 3 次后按钮禁用，直接调用也返回 limit 且不扣体力

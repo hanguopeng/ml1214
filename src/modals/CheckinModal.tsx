@@ -25,6 +25,8 @@ export function CheckinModal() {
 
   if (!open) return null;
   const view = checkinView({ checkin });
+  /** 今日已签到：还能继续签（未领完）但今日不可再领 */
+  const signedToday = !view.canClaim && view.nextDay > 0;
 
   const claim = () => {
     const out = useGame.getState().claimCheckin();
@@ -67,7 +69,9 @@ export function CheckinModal() {
               <Icon name={def.icon} size={20} />
             </div>
             <div className="cd-reward">{checkinRewardText(def.reward)}</div>
-            <div className="cd-state">{claimed ? '已领取' : current ? '今日可领' : '待解锁'}</div>
+            <div className="cd-state">
+              {claimed ? '已领取' : current ? (signedToday ? '明日可领' : '今日可领') : '待解锁'}
+            </div>
           </div>
         ))}
       </div>
@@ -78,7 +82,11 @@ export function CheckinModal() {
 
       <Btn grow sfx="confirm" disabled={!view.canClaim} testId="checkin-claim" onClick={claim}>
         <Icon name="gift" size={16} />{' '}
-        {view.nextDay ? `签到领取 · 第 ${view.nextDay} 天` : '7 天奖励已全部领取'}
+        {view.nextDay
+          ? signedToday
+            ? `今日已签到 · 明日可领第 ${view.nextDay} 天`
+            : `签到领取 · 第 ${view.nextDay} 天`
+          : '7 天奖励已全部领取'}
       </Btn>
     </Modal>
   );

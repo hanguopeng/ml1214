@@ -108,7 +108,8 @@ export const MIN_STAR = 2;
 /** 每个星级对应的等级上限 */
 export const LEVEL_CAP: Record<number, number> = { 1: 5, 2: 10, 3: 15, 4: 20, 5: 25, 6: 30 };
 /** 升星所需同星级素材数量：2→3 需要 2 个，3→4 需要 3 个 ... */
-export const STAR_UP_COST: Record<number, number> = { 2: 2, 3: 3, 4: 4, 5: 5 };
+/** 升星所需同星级素材数：2★→3★ 2 只、3★→4★ 3 只、4★→5★ 4 只、5★→6★ 3 只（P0-6 方案 B：不做觉醒，下调 6★ 门槛） */
+export const STAR_UP_COST: Record<number, number> = { 2: 2, 3: 3, 4: 4, 5: 3 };
 
 export const STAR_MULT = (star: number) => 1 + 0.22 * (star - 2);
 export const LEVEL_MULT = (level: number) => 1 + 0.115 * (level - 1);

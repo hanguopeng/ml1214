@@ -4,7 +4,7 @@ import { Btn, Icon, Sprite, Stars, elementVars } from '../components/ui';
 import { RewardList } from '../components/RewardList';
 import { BattleFxLayer, iconRole, makeFx } from '../components/BattleFx';
 import type { FxItem, FxRole, FxSpec } from '../components/BattleFx';
-import { useGame, teamMonsters } from '../game/store';
+import { useGame, teamMonsters, monsterStats } from '../game/store';
 import type { WeeklyScoreOutcome } from '../game/store';
 import { useUi } from '../game/uiStore';
 import { track } from '../game/telemetry';
@@ -12,10 +12,12 @@ import { getBattleDef } from '../game/battle/defs';
 import type { BattleDef } from '../game/battle/defs';
 import { weeklyDamageScore } from '../game/battle/simulate';
 import { WEEKLY_SCORE_TIERS } from '../data/tower';
-import { STATUS_META, formatNum, POTION_META } from '../game/constants';
+import { RUNE_SETS } from '../data/runes';
+import { STATUS_META, ELEMENTS, formatNum, POTION_META } from '../game/constants';
 import { BattleEngine } from '../game/battle/engine';
 import { buildAllyUnits, buildEnemyWaves } from '../game/battle/units';
-import { AUTO_STRATEGIES, AUTO_STRATEGY_META } from '../game/battle/ai';
+import { AUTO_STRATEGIES, AUTO_STRATEGY_META, unitThreat } from '../game/battle/ai';
+import { getAdvantage } from '../game/battle/calc';
 import type { BattleEvent, BattleStatLine, BattleUnitInput } from '../game/battle/types';
 import type { AutoStrategy, BattleMode, Element, RewardSummary, SkillDef, SkillIcon, StatusId } from '../game/types';
 import { playSfx, type SfxName } from '../audio/sfx';
@@ -93,6 +95,8 @@ interface ResultState {
   bestScore?: number;
   newTiers?: number[];
   weeklyReward?: WeeklyScoreOutcome['reward'];
+  /** P1-18：本场我方生效的套装效果（2/4 件套），结算时列出 */
+  setEffects?: { name: string; effect: string }[];
 }
 
 function allyViewFromInput(input: BattleUnitInput): UnitView {
@@ -214,6 +218,8 @@ export function BattleScreen() {
   const [inputState, setInputState] = useState<InputState | null>(null);
   const [targetMode, setTargetMode] = useState<TargetMode | null>(null);
   const [descIndex, setDescIndex] = useState(0);
+  /** 已点选但尚未确认释放的技能下标；再次点击同一技能才确认（防止误触直接释放） */
+  const [pendingSkill, setPendingSkill] = useState<number | null>(null);
   const [auto, setAuto] = useState(settings.autoBattle);
   const [autoStrategy, setAutoStrategy] = useState<AutoStrategy>(settings.autoStrategy ?? 'default');
   const [speed, setSpeed] = useState(settings.speed);
@@ -235,6 +241,8 @@ export function BattleScreen() {
   const autoRef = useRef(auto);
   const strategyRef = useRef<AutoStrategy>(autoStrategy);
   const speedRef = useRef(speed);
+  /** 策略菜单打开时暂停战斗推进 */
+  const pauseRef = useRef(false);
   const teamIdsRef = useRef<string[]>([]);
   const rewardGrantedRef = useRef(false);
   const floatSeqRef = useRef(0);
@@ -346,10 +354,33 @@ export function BattleScreen() {
   }, []);
 
   const sleep = useCallback((ms: number, token: number) => {
+    // 分片等待：策略菜单打开时暂停倒计时，关闭后继续
     return new Promise<boolean>((resolve) => {
-      window.setTimeout(() => resolve(runTokenRef.current === token), Math.max(0, ms));
+      let remaining = Math.max(0, ms);
+      const step = () => {
+        if (runTokenRef.current !== token) {
+          resolve(false);
+          return;
+        }
+        if (pauseRef.current) {
+          window.setTimeout(step, 60);
+          return;
+        }
+        if (remaining <= 0) {
+          resolve(true);
+          return;
+        }
+        const chunk = Math.min(remaining, 60);
+        remaining -= chunk;
+        window.setTimeout(step, chunk);
+      };
+      step();
     });
   }, []);
+
+  useEffect(() => {
+    pauseRef.current = strategyMenuOpen;
+  }, [strategyMenuOpen]);
 
   // ==================== 事件播放 ====================
 
@@ -819,6 +850,33 @@ export function BattleScreen() {
           teamIds: teamIdsRef.current,
         });
       }
+      // P1-18：汇总我方本场生效的套装效果，结算面板列出套装贡献
+      const setEffects: { name: string; effect: string }[] = [];
+      const gs = useGame.getState();
+      const seenSet = new Set<string>();
+      for (const tid of teamIdsRef.current) {
+        const tm = gs.monsters.find((x) => x.id === tid);
+        if (!tm) continue;
+        const st = monsterStats({ runes: gs.runes }, tm);
+        for (const [setId, count] of Object.entries(st.setCounts)) {
+          const def = RUNE_SETS[setId as keyof typeof RUNE_SETS];
+          if (!def) continue;
+          if (count >= 4) {
+            const key = `${setId}-4`;
+            if (!seenSet.has(key)) {
+              seenSet.add(key);
+              if (def.four) setEffects.push({ name: `${def.name} 4件套`, effect: def.four.desc });
+            }
+          }
+          if (count >= 2) {
+            const key = `${setId}-2`;
+            if (!seenSet.has(key)) {
+              seenSet.add(key);
+              if (def.two) setEffects.push({ name: `${def.name} 2件套`, effect: def.two.desc });
+            }
+          }
+        }
+      }
       setPhase('ended');
       setInputState(null);
       setTargetMode(null);
@@ -840,6 +898,7 @@ export function BattleScreen() {
         bestScore: weeklyOut?.bestScore,
         newTiers: weeklyOut?.newTiers,
         weeklyReward: weeklyOut?.reward,
+        setEffects,
       });
     },
     []
@@ -852,6 +911,11 @@ export function BattleScreen() {
       let guard = 0;
       while (runTokenRef.current === token && guard < 3000) {
         guard++;
+        if (pauseRef.current) {
+          await sleep(60, token);
+          if (runTokenRef.current !== token) return;
+          continue;
+        }
         const maxActions = defRef.current?.maxActions ?? 0;
         if (maxActions > 0 && !engine.finished && engine.turnCount >= maxActions) {
           // 限时行动次数用尽（周常计分关）：直接进入计分结算
@@ -887,6 +951,7 @@ export function BattleScreen() {
         // 轮到玩家手动操作
         setActingId(actorId);
         setDescIndex(0);
+        setPendingSkill(null);
         setTargetMode(null);
         setInputState({
           actorId,
@@ -947,6 +1012,7 @@ export function BattleScreen() {
     setResult(null);
     setInputState(null);
     setTargetMode(null);
+    setPendingSkill(null);
     setPhase('running');
     setWaveInfo({ wave: 1, total: waves.length, boss: false });
     retryBusyRef.current = false;
@@ -1017,6 +1083,7 @@ export function BattleScreen() {
       setPhase('running');
       setInputState(null);
       setTargetMode(null);
+      setPendingSkill(null);
       const evs = engine.execute(inp.actorId, skillIndex, targetIds);
       await playEvents(evs, token);
       if (runTokenRef.current !== token) return;
@@ -1036,9 +1103,18 @@ export function BattleScreen() {
     }
     if (targetMode && targetMode.skillIndex === index) {
       setTargetMode(null);
+      setPendingSkill(index);
       sfx('cancel');
       return;
     }
+    // 第一次点选：只选中并查看技能说明（不释放、不进入选目标）
+    if (pendingSkill !== index) {
+      setPendingSkill(index);
+      setTargetMode(null);
+      sfx('click');
+      return;
+    }
+    // 第二次点选同一技能：确认释放
     const needTarget = !skill.aoe && skill.side !== 'self';
     if (!needTarget) {
       void submitAction(index, []);
@@ -1071,6 +1147,7 @@ export function BattleScreen() {
       setPhase('running');
       setInputState(null);
       setTargetMode(null);
+      setPendingSkill(null);
       void runLoop(runTokenRef.current);
     }
   };
@@ -1079,6 +1156,7 @@ export function BattleScreen() {
     const next = speed === 1 ? 2 : speed === 3 ? 1 : 3;
     speedRef.current = next;
     setSpeed(next);
+    useGame.getState().updateSettings({ speed: next });
     playSfx('click');
   };
 
@@ -1104,6 +1182,35 @@ export function BattleScreen() {
     });
   };
 
+  /** 跳过演出：按当前自动策略把当前战斗快速模拟到结束并直接结算（不消耗额外体力） */
+  const skipBattle = () => {
+    const engine = engineRef.current;
+    if (!engine || !metaRef.current || phase === 'ended') return;
+    const token = ++runTokenRef.current;
+    pauseRef.current = false;
+    setStrategyMenuOpen(false);
+    setTargetMode(null);
+    setInputState(null);
+    setPendingSkill(null);
+    let guard = 0;
+    while (!engine.finished && guard < 5000) {
+      guard++;
+      const maxActions = defRef.current?.maxActions ?? 0;
+      if (maxActions > 0 && engine.turnCount >= maxActions) {
+        finishBattle(false, engine.turnCount, token, true);
+        return;
+      }
+      const { actorId } = engine.nextTurn();
+      if (engine.finished) break;
+      if (!actorId) continue;
+      const actor = engine.getUnit(actorId);
+      if (!actor) continue;
+      const action = engine.autoAction(actorId, actor.side === 'ally' ? strategyRef.current : 'default');
+      engine.execute(actorId, action.skillIndex, action.targetIds);
+    }
+    finishBattle(engine.victory, engine.turnCount, token);
+  };
+
   const retry = () => {
     if (!meta || retryBusyRef.current) return;
     const cost = stageCost(meta.mode, meta.id);
@@ -1125,7 +1232,15 @@ export function BattleScreen() {
   const engine = engineRef.current;
   const allyUnits = Object.values(views).filter((u) => u.side === 'ally');
   const enemyUnits = Object.values(views).filter((u) => u.side === 'enemy');
-  const order = engine ? engine.predictOrder(8) : [];
+  // 行动条去重：每个单位只占一个位置（按首次行动顺序），并附带当前行动条进度与速度
+  const orderRaw = engine ? engine.predictOrder(24) : [];
+  const order: string[] = [];
+  for (const id of orderRaw) {
+    if (!order.includes(id)) order.push(id);
+    if (order.length >= 6) break;
+  }
+  const atbMap: Record<string, { atb: number; spd: number }> = {};
+  for (const a of engine ? engine.atbSnapshot() : []) atbMap[a.id] = { atb: a.atb, spd: a.spd };
   const cost = meta ? stageCost(meta.mode, meta.id) : 0;
   const staminaNow = useGame.getState().resources.stamina;
   const statMax = {
@@ -1147,10 +1262,20 @@ export function BattleScreen() {
     const fx = fxType[u.id];
     const fxClass = fx === 'hit' ? 'hit' : fx === 'act' ? (u.side === 'ally' ? 'act-ally' : 'act-enemy') : '';
     const spriteAnim = fx === 'hit' ? 'hit' : fx === 'act' ? 'attack' : 'idle';
+    const bu = engine?.getUnit(u.id);
+    // 敌方威胁标记：治疗 / 辅助（选目标时尤其醒目）
+    const threat = u.side === 'enemy' && bu ? unitThreat(bu) : null;
+    // 选目标时的属性克制标记（按当前行动者属性对比目标属性）
+    let advMark: 'up' | 'down' | null = null;
+    if (selectable && targetMode?.side === 'enemy' && inputActor) {
+      const adv = getAdvantage(inputActor.element, u.element);
+      if (adv === 'up') advMark = 'up';
+      else if (adv === 'down') advMark = 'down';
+    }
     return (
       <div
         key={u.id}
-        className={`unit ${u.side} ${u.isBoss ? 'boss' : ''} ${u.alive ? '' : 'dead'} ${actingId === u.id && phase !== 'ended' ? 'acting' : ''} ${selectable ? 'selectable' : ''} ${selectable && tutorialActive ? 'tut-target' : ''}`}
+        className={`unit ${u.side} ${u.isBoss ? 'boss' : ''} ${u.alive ? '' : 'dead'} ${actingId === u.id && phase !== 'ended' ? 'acting' : ''} ${selectable ? 'selectable' : ''} ${selectable && tutorialActive ? 'tut-target' : ''} ${threat ? `threat-${threat}` : ''} ${advMark ? `adv-${advMark}` : ''}`}
         data-testid={`unit-${u.id}`}
         onClick={() => onUnitClick(u.id)}
       >
@@ -1165,6 +1290,24 @@ export function BattleScreen() {
           </div>
           {hasShield && <div className="unit-shield-num">盾{Math.round(u.shield)}</div>}
         </div>
+        {threat && (
+          <span
+            className={`unit-threat ${threat}`}
+            data-testid={`unit-threat-${u.id}`}
+            title={threat === 'heal' ? '治疗单位：优先集火' : '辅助单位：优先集火'}
+          >
+            {threat === 'heal' ? '治疗' : '辅助'}
+          </span>
+        )}
+        {advMark && (
+          <span
+            className={`unit-adv ${advMark}`}
+            data-testid={`unit-adv-${u.id}`}
+            title={advMark === 'up' ? `属性克制：${ELEMENTS[inputActor!.element].name} 克 ${ELEMENTS[u.element].name}` : `被克制：${ELEMENTS[u.element].name} 克 ${ELEMENTS[inputActor!.element].name}`}
+          >
+            {advMark === 'up' ? '▲克制' : '▼被克'}
+          </span>
+        )}
         <div className="unit-tags">
           {shownStatuses.map((s) => {
             const st = STATUS_META[s.id];
@@ -1201,13 +1344,16 @@ export function BattleScreen() {
   };
 
   const inputActor = inputState ? views[inputState.actorId] : undefined;
-  const activeSkill = inputState ? inputState.skills[descIndex] ?? inputState.skills[0] : undefined;
+  const activeSkill = inputState ? inputState.skills[pendingSkill ?? descIndex] ?? inputState.skills[0] : undefined;
+  const activeSkillIndex = inputState ? pendingSkill ?? descIndex : 0;
   const showInput = phase === 'input' && !!inputState;
   const hintText = targetMode
     ? targetMode.side === 'enemy'
       ? '请选择一名敌人作为目标'
       : '请选择一名友方作为目标'
-    : '选择技能';
+    : pendingSkill !== null
+      ? '再次点击技能确认释放（或点选其他技能查看说明）'
+      : '点选技能查看说明';
 
   return (
     <div
@@ -1274,10 +1420,22 @@ export function BattleScreen() {
             className="battle-ctrl"
             data-testid="battle-speed"
             onClick={cycleSpeed}
-            title="切换战斗速度"
+            title={`当前倍速 ×${speed}，点击切换（×1 → ×2 → ×3）`}
+            aria-label={`当前倍速 ×${speed}`}
           >
             <Icon name="speed" size={14} /> ×{speed}
           </button>
+          {phase !== 'ended' && (
+            <button
+              type="button"
+              className="battle-ctrl"
+              data-testid="battle-skip"
+              onClick={skipBattle}
+              title="跳过演出：按当前自动策略快速模拟到结束并结算"
+            >
+              <Icon name="speed" size={14} /> 跳过
+            </button>
+          )}
           <button type="button" className="battle-ctrl" data-testid="battle-retreat" onClick={retreat} title="撤退">
             <Icon name="back" size={14} /> 撤退
           </button>
@@ -1316,14 +1474,20 @@ export function BattleScreen() {
           const spId = v?.speciesId ?? bu?.speciesId;
           const side = v?.side ?? bu?.side;
           const cdLeft = bu ? Math.max(0, ...bu.cooldowns) : 0;
+          const atb = atbMap[id];
           if (!spId) return null;
           return (
             <div
-              key={`${id}-${i}`}
+              key={id}
               className={`to-chip ${side === 'ally' ? 'ally' : 'enemy'} ${i === 0 ? 'first' : ''}`}
-              title={`${v?.name ?? bu?.name ?? ''}${cdLeft > 0 ? `（技能冷却剩余 ${cdLeft} 回合）` : ''}`}
+              data-testid={`to-chip-${id}`}
+              title={`${v?.name ?? bu?.name ?? ''} · 速度 ${atb ? Math.round(atb.spd) : '-'} · 行动条 ${Math.round((atb?.atb ?? 0) * 100)}%${cdLeft > 0 ? `（技能冷却剩余 ${cdLeft} 回合）` : ''}`}
             >
               <Sprite speciesId={spId} scale={2} />
+              <span className="to-spd">{atb ? Math.round(atb.spd) : '—'}</span>
+              <span className="to-atb" aria-hidden="true">
+                <i style={{ width: `${Math.round((atb?.atb ?? 0) * 100)}%` }} />
+              </span>
               {cdLeft > 0 && (
                 <span className="to-cd" data-testid="to-cd" data-cd={cdLeft}>
                   <span className="to-cd-num" data-testid={`battle-to-cd-${id}`}>
@@ -1380,7 +1544,7 @@ export function BattleScreen() {
                   ? targetMode.side === 'enemy'
                     ? '点击高亮敌人选择目标；点『取消』可重选技能'
                     : '点击高亮友方选择目标；点『取消』可重选技能'
-                  : '① 点选技能（绿色高亮） → ② 再点选高亮目标'}
+                  : '① 点选技能查看说明（再点一次确认释放） → ② 点选高亮目标'}
               </div>
             )}
             <div className="battle-actor">
@@ -1406,15 +1570,20 @@ export function BattleScreen() {
                   <b>【{activeSkill.name}】</b>
                   {activeSkill.aoe ? '（群体）' : activeSkill.side === 'self' ? '（自身）' : ''} {activeSkill.desc}
                   {activeSkill.cooldown > 0 &&
-                    ((inputState.cooldowns[descIndex] ?? 0) > 0 ? (
+                    ((inputState.cooldowns[activeSkillIndex] ?? 0) > 0 ? (
                       <span className="skill-cd-tip cooling" data-testid="skill-cd-state">
-                        冷却中 · 还剩 {inputState.cooldowns[descIndex]} 回合
+                        冷却中 · 还剩 {inputState.cooldowns[activeSkillIndex]} 回合
                       </span>
                     ) : (
                       <span className="skill-cd-tip ready" data-testid="skill-cd-state">
                         冷却 {activeSkill.cooldown} 回合 · 就绪
                       </span>
                     ))}
+                  {!targetMode && pendingSkill !== null && activeSkillIndex === pendingSkill && (
+                    <span className="skill-confirm-tip" data-testid="skill-confirm-tip">
+                      　再次点击「{activeSkill.name}」确认释放
+                    </span>
+                  )}
                 </>
               ) : (
                 '选择技能'
@@ -1425,12 +1594,13 @@ export function BattleScreen() {
                 const cd = inputState.cooldowns[i] ?? 0;
                 const disabled = cd > 0;
                 const selected = targetMode?.skillIndex === i || (descIndex === i && !disabled);
+                const pending = pendingSkill === i && !targetMode;
                 const cdDeg = disabled ? Math.round((cd / Math.max(1, sk.cooldown)) * 360) : 0;
                 return (
                   <button
                     key={sk.id}
                     type="button"
-                    className={`skill-btn ${selected ? 'selected' : ''}${disabled ? ' cooling' : ''}${disabled && descIndex === i ? ' inspecting' : ''}${tutorialActive && !targetMode && !disabled ? ' tut-hint' : ''}`}
+                    className={`skill-btn ${selected ? 'selected' : ''}${pending ? ' pending' : ''}${disabled ? ' cooling' : ''}${disabled && descIndex === i ? ' inspecting' : ''}${tutorialActive && !targetMode && !disabled ? ' tut-hint' : ''}`}
                     aria-disabled={disabled || undefined}
                     data-testid={`skill-${i}`}
                     data-cd={cd}
@@ -1497,17 +1667,22 @@ export function BattleScreen() {
                   {result.timedOut && <div className="fs10 t-dim">8 回合限时结束</div>}
                 </div>
               ) : result.victory ? (
-                <div className="result-stars">
-                  {[0, 1, 2].map((i) => (
-                    <span
-                      key={i}
-                      className={`${i < result.stars ? 'result-star-pop' : 'off'}`}
-                      style={{ animationDelay: `${0.25 + i * 0.18}s` }}
-                    >
-                      ★
-                    </span>
-                  ))}
-                </div>
+                <>
+                  <div className="result-stars">
+                    {[0, 1, 2].map((i) => (
+                      <span
+                        key={i}
+                        className={`${i < result.stars ? 'result-star-pop' : 'off'}`}
+                        style={{ animationDelay: `${0.25 + i * 0.18}s` }}
+                      >
+                        ★
+                      </span>
+                    ))}
+                  </div>
+                  <div className="fs10 t-dim mt4" data-testid="result-star-rule">
+                    星级标准：全员存活 3★ · 存活不少于半数 2★ · 至少 1 只存活 1★
+                  </div>
+                </>
               ) : (
                 <div className="fs11 t-muted mt4">灵兽们都尽力了……调整阵容再来一次吧</div>
               )}
@@ -1546,7 +1721,18 @@ export function BattleScreen() {
                   {result.stats.map((s) => (
                     <div key={s.unitId} className="rs-row">
                       <div className="rs-top">
-                        <span className="rs-name">{s.name}</span>
+                        <span className="rs-name">
+                          {s.name}
+                          {s.damage > 0 && s.damage === statMax.damage && (
+                            <span className="rs-badge dmg" data-testid={`rs-badge-dmg-${s.unitId}`}>输出</span>
+                          )}
+                          {s.healing > 0 && s.healing === statMax.healing && (
+                            <span className="rs-badge heal" data-testid={`rs-badge-heal-${s.unitId}`}>治疗</span>
+                          )}
+                          {s.taken > 0 && s.taken === statMax.taken && (
+                            <span className="rs-badge taken" data-testid={`rs-badge-taken-${s.unitId}`}>承伤</span>
+                          )}
+                        </span>
                         <span className="rs-vals">
                           <b className="dmg">{formatNum(Math.round(s.damage))}</b>
                           <b className="heal">{formatNum(Math.round(s.healing))}</b>
@@ -1565,6 +1751,16 @@ export function BattleScreen() {
                         </span>
                       </div>
                     </div>
+                  ))}
+                </div>
+              )}
+              {result.setEffects && result.setEffects.length > 0 && (
+                <div className="result-sets fs10 t-muted" data-testid="result-sets">
+                  <span className="t-gold">本场套装生效：</span>
+                  {result.setEffects.map((se) => (
+                    <span key={se.name} className="rs-set-item">
+                      {se.name}（{se.effect}）
+                    </span>
                   ))}
                 </div>
               )}
@@ -1607,6 +1803,35 @@ export function BattleScreen() {
                     · 注意属性克制：火克风、风克水、水克火，光暗互克
                     <br />
                     · 带上治疗/护盾辅助，或使用「自动战斗」多尝试几次
+                  </div>
+                  <div className="row gap6 mt8">
+                    <Btn
+                      size="sm"
+                      grow
+                      variant="secondary"
+                      testId="defeat-go-upgrade"
+                      onClick={() => {
+                        const t = teamMonsters(useGame.getState());
+                        const ui = useUi.getState();
+                        leaveBattle();
+                        ui.setTab('monsters');
+                        if (t[0]) ui.openMonster(t[0].id);
+                      }}
+                    >
+                      <Icon name="up" size={13} /> 一键去强化
+                    </Btn>
+                    <Btn
+                      size="sm"
+                      grow
+                      variant="secondary"
+                      testId="defeat-go-runes"
+                      onClick={() => {
+                        leaveBattle();
+                        useUi.getState().setTab('runes');
+                      }}
+                    >
+                      <Icon name="rune" size={13} /> 强化符文
+                    </Btn>
                   </div>
                 </div>
               )}

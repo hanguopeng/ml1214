@@ -18,7 +18,7 @@ async function main() {
   page.on('pageerror', (e) => errors.push(String(e)));
 
   try {
-    await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+    await page.goto(BASE_URL + (BASE_URL.includes('?') ? '&' : '?') + 'hd=1', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => Boolean(window.__starbond), undefined, { timeout: 15000 });
 
     // 准备一只九尾天狐并打开灵兽详情（不改存档结构，仅内存 setState）

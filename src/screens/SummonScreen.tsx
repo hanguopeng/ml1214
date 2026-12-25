@@ -105,7 +105,11 @@ export function SummonScreen() {
         <div className="pity-pills mt6">
           <span className="pity-pill gold">5★ 基础概率 {rate5Pct}%</span>
           <span className="pity-pill purple">十连保底 4★+</span>
-          <span className="pity-pill">出 5★ 后计数清零</span>
+          <span className="pity-pill">自然出 5★ 后计数清零</span>
+        </div>
+        <div className="fs10 t-dim mt6" data-testid="pity-rule" style={{ lineHeight: 1.5 }}>
+          计数规则：每抽累计 1 次，满 {GACHA_PITY} 抽必出 5★；自然抽到 5★ 后计数清零。
+          首十连新手保底（必出 5★）与十连 4★+ 保底属于额外保底，不重置 60 抽计数。
         </div>
         <div className="row between mt6 fs10 t-dim">
           <span>累计召唤 {stats.totalSummons} 次</span>

@@ -23,15 +23,17 @@ describe('新手引导链', () => {
   });
   afterEach(() => resetClock());
 
-  it('MISSIONS 前 6 条按引导顺序排列，并包含首次配装任务', () => {
-    expect(MISSIONS.slice(0, 6).map((m) => m.id)).toEqual([
+  it('MISSIONS 前 7 条按引导顺序排列，并包含首次编队 / 升星 / 配装任务', () => {
+    expect(MISSIONS.slice(0, 7).map((m) => m.id)).toEqual([
       'm_summon',
       'm_stage11',
       'm_stage14',
       'm_dungeon1',
+      'm_team',
       'm_star3',
       'm_equip',
     ]);
+    expect(MISSION_MAP.m_team.metric).toBe('teamEdits');
     const equip = MISSION_MAP.m_equip;
     expect(equip).toBeDefined();
     expect(equip.metric).toBe('runeEquips');
@@ -39,7 +41,7 @@ describe('新手引导链', () => {
     expect(equip.reward.gold).toBeGreaterThan(0);
     // 原有任务仍保留
     expect(MISSION_MAP.m_rune).toBeDefined();
-    expect(MISSIONS.length).toBe(15);
+    expect(MISSIONS.length).toBe(16);
   });
 
   it('新档 runeEquips 为 0，开局预装符文不计数；equipRune 递增并完成 m_equip', () => {
@@ -89,7 +91,7 @@ describe('新手引导链', () => {
     expect(missionProgress(def, { ...base.stats, runeEquips: 4 })).toBe(4);
   });
 
-  it('tutorialView 按 6 步任务进度实时推进，全部完成时 allDone=true', () => {
+  it('tutorialView 按 7 步任务进度实时推进，全部完成时 allDone=true', () => {
     const base = createInitialState(NOW);
     const v0 = tutorialView({ stats: base.stats, tutorialSkipped: false });
     expect(v0.steps.map((s) => s.id)).toEqual([
@@ -97,6 +99,7 @@ describe('新手引导链', () => {
       'm_stage11',
       'm_stage14',
       'm_dungeon1',
+      'm_team',
       'm_star3',
       'm_equip',
     ]);
@@ -125,12 +128,21 @@ describe('新手引导链', () => {
       stageClears: { '1-1': 1, '1-4': 1 },
       dungeonClears: { '1': 1 },
     });
-    expect(v4.current?.id).toBe('m_star3');
+    expect(v4.current?.id).toBe('m_team');
+
+    const v4b = step({
+      totalSummons: 1,
+      stageClears: { '1-1': 1, '1-4': 1 },
+      dungeonClears: { '1': 1 },
+      teamEdits: 1,
+    });
+    expect(v4b.current?.id).toBe('m_star3');
 
     const v5 = step({
       totalSummons: 1,
       stageClears: { '1-1': 1, '1-4': 1 },
       dungeonClears: { '1': 1 },
+      teamEdits: 1,
       starUps: 1,
     });
     expect(v5.current?.id).toBe('m_equip');
@@ -139,13 +151,25 @@ describe('新手引导链', () => {
       totalSummons: 1,
       stageClears: { '1-1': 1, '1-4': 1 },
       dungeonClears: { '1': 1 },
+      teamEdits: 1,
       starUps: 1,
       runeEquips: 1,
     });
     expect(v6.allDone).toBe(true);
     expect(v6.current).toBeNull();
-    expect(v6.currentIndex).toBe(6);
-    expect(v6.doneCount).toBe(6);
+    expect(v6.currentIndex).toBe(7);
+    expect(v6.doneCount).toBe(7);
+  });
+
+  it('setTeam 调整队伍会累计 teamEdits；相同队伍不累计', () => {
+    const base = createInitialState(NOW);
+    useGame.setState({ ...base, team: base.monsters.slice(0, 4).map((m) => m.id) }, false);
+    const before = useGame.getState().stats.teamEdits ?? 0;
+    const [a, b, c, d] = useGame.getState().team;
+    useGame.getState().setTeam([a, b, c, d]);
+    expect(useGame.getState().stats.teamEdits ?? 0).toBe(before);
+    useGame.getState().setTeam([a, b, c]);
+    expect(useGame.getState().stats.teamEdits ?? 0).toBe(before + 1);
   });
 
   it('skipTutorial 置 tutorialSkipped=true 且不依赖任务进度', () => {

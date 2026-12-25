@@ -32,6 +32,8 @@ export interface RolledRewards {
   potionLarge: number;
   runeDust: number;
   fodderSpecies: string[];
+  /** 掉落灵兽的星级（章节越高掉落越高星，默认 2★） */
+  fodderStar: number;
   runes: Rune[];
 }
 
@@ -48,6 +50,7 @@ function emptyRolled(firstClear: boolean): RolledRewards {
     potionLarge: 0,
     runeDust: 0,
     fodderSpecies: [],
+    fodderStar: 2,
     runes: [],
   };
 }
@@ -80,6 +83,7 @@ export function rollStageRewards(
 
   if (stage.fodderDrops.length > 0 && rng() < stage.fodderChance) {
     out.fodderSpecies.push(pickOne(rng, stage.fodderDrops));
+    out.fodderStar = stage.fodderStar ?? 2;
   }
 
   if (stage.runeChance > 0 && rng() < stage.runeChance) {
@@ -222,7 +226,7 @@ export function summarizeRewards(
   levelUps: TeamExpOutcome['levelUps'],
   playerLevelUps: number,
   stars: number,
-  fodders: { speciesId: string; monsterId: string }[]
+  fodders: { speciesId: string; monsterId: string; star?: number }[]
 ): RewardSummary {
   return {
     gold: rolled.gold,
@@ -300,4 +304,11 @@ export function playerExpProgress(level: number, exp: number): { need: number; p
 
 export function maxLevelForStar(star: number): number {
   return LEVEL_CAP[star] ?? star * 5;
+}
+
+/** 体力显示：超过上限时显示「上限+溢出」（如 100+2），否则显示实际值 */
+export function staminaDisplay(stamina: number, playerLevel: number): { text: string; overflow: number; full: boolean } {
+  const cap = maxStamina(playerLevel);
+  if (stamina > cap) return { text: `${cap}+${stamina - cap}`, overflow: stamina - cap, full: true };
+  return { text: `${stamina}`, overflow: 0, full: stamina >= cap };
 }
