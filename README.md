@@ -269,6 +269,8 @@ E2E 脚本（`scripts/e2e.mjs` / `scripts/e2e-offline.mjs` 复用 `scripts/e2e-c
 
 ## 五、美术素材管线
 
+> **待生成的美术资源清单（交给图像生成模型的任务书）见 [`docs/ART_ASSETS_SPEC.md`](docs/ART_ASSETS_SPEC.md)**：灵兽 HD 战斗立绘 29 张（48×48 / 40×40 安全区）、9 帧动画 29 套（待机 4 / 攻击 3 / 受击 2）、觉醒专属立绘 29 张（先做 16 张）、战斗背景 3 张、应用图标与可选图标 / 插画，含统一风格规范、调色板、逐只形象关键词、中英文提示词模板与验收清单。
+
 ```bash
 python scripts/build_sprites.py    # 生成/校验灵兽精灵、帧动画与图标，输出 src/art/sprites.json 与 preview/{sprites,anims,icons}.png
 python scripts/build_hd_sprites.py # 生成/校验 HD 原型（九尾天狐 48×48），输出 src/art/sprites-hd.json 与 preview/hd-jiuwei.png（>80 KB 报错）

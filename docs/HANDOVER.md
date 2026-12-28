@@ -535,6 +535,7 @@ git add <明确列出的文件> && git commit -m "..." && git push origin main
 | `docs/HANDOVER.md` | 本文：交接手册 |
 | `docs/W4_FREEZE_REPORT.md` | W4「冻结」执行与验收记录（flaky 修复、回归实测、SW 更新、余量项、待人工门禁） |
 | `docs/W4_ART_GATE.md` | W4 D3 美术正式 gate 记录（不通过：原型未就绪，维持 16~20px） |
+| `docs/ART_ASSETS_SPEC.md` | 美术资源需求清单（交给图像生成模型的任务书）：29 只灵兽 HD 立绘 / 9 帧动画 / 觉醒立绘、背景、图标、插画规格与提示词模板 |
 | `docs/INTERNAL_TEST_CRITERIA.md` | N6 内测口径（对象 / 人数 / 渠道 / 回收内容 / 停止线与回滚条件） |
 | `docs/W2_PLAYTEST.md` | W2 D5am 真人试玩记录（2026-12-19，2 名玩家、无明显卡点、低于 ≥3 名口径缺口 1 名，负责人确认关闭） |
 | `.workbuddy-ai/meeting/` | 评审会过程记录（`brief.md`、`round1/`、`round2_digest.md`、`round2/`、`round3_draft.md`、`round3/`） |
