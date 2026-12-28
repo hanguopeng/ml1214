@@ -4670,6 +4670,56 @@ img {
   pointer-events: none;
 }
 
+/* 2026-12-28 云存档与排行榜（轻后端 MVP） */
+.cloud-box {
+  padding: 6px 8px;
+  background: rgba(167, 139, 250, 0.07);
+  border: 1px solid rgba(167, 139, 250, 0.3);
+}
+.lb-list {
+  margin-top: 4px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.12);
+  max-height: 140px;
+  overflow-y: auto;
+}
+.lb-row {
+  display: flex;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 11px;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
+}
+
+/* 2026-12-28 星契羁绊（图鉴收集加成） */
+.bond-box {
+  padding: 6px 8px;
+  background: rgba(255, 207, 92, 0.07);
+  border: 1px solid rgba(255, 207, 92, 0.3);
+  line-height: 1.45;
+}
+
+/* 2026-12-28 队伍方案（预设编队） */
+.team-presets {
+  padding: 6px 8px;
+  background: rgba(96, 165, 250, 0.06);
+  border: 1px solid rgba(96, 165, 250, 0.3);
+}
+.team-preset-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+}
+.team-preset-row:first-of-type {
+  border-top: none;
+}
+.team-preset-row .input {
+  min-height: 24px;
+  padding: 2px 6px;
+  font-size: 11px;
+}
+
 /* P1-21 桌面端宽屏：填充背景 + 居中说明 */
 .desktop-note {
   display: none;

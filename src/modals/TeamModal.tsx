@@ -1,10 +1,10 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Btn, ElementBadge, Icon, Modal, Sprite, Stars, Tag, elementVars } from '../components/ui';
 import { useGame, monsterStats, teamPower } from '../game/store';
 import { useUi } from '../game/uiStore';
 import { getSpecies } from '../data/species';
-import { ELEMENTS, formatNum } from '../game/constants';
+import { ELEMENTS, TEAM_PRESET_MAX, formatNum } from '../game/constants';
 import { playSfx } from '../audio/sfx';
 
 export function TeamModal() {
@@ -15,6 +15,10 @@ export function TeamModal() {
   const monsters = useGame((s) => s.monsters);
   const team = useGame((s) => s.team);
   const runes = useGame((s) => s.runes);
+  const teamPresets = useGame((s) => s.teamPresets ?? []);
+  const [presetName, setPresetName] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
 
   const rows = useMemo(() => {
     return monsters
@@ -138,6 +142,136 @@ export function TeamModal() {
             </div>
           );
         })}
+      </div>
+
+      <div className="team-presets mb8" data-testid="team-presets">
+        <div className="fs11 t-muted mb4">
+          队伍方案（最多 {TEAM_PRESET_MAX} 个；应用时自动忽略已不在背包中的灵兽，顺序即站位与队长）
+        </div>
+        <div className="row gap4 mb6">
+          <input
+            className="input grow"
+            data-testid="team-preset-name"
+            placeholder="方案名称（可选，如：推图队 / 星塔队）"
+            value={presetName}
+            maxLength={12}
+            onChange={(e) => setPresetName(e.target.value)}
+          />
+          <Btn
+            size="xs"
+            variant="blue"
+            sfx="confirm"
+            testId="team-preset-save"
+            onClick={() => {
+              const saved = useGame.getState().saveTeamPreset(presetName);
+              if (saved) {
+                setPresetName('');
+                toast(`已保存队伍方案「${saved.name}」`, 'success');
+              } else if (team.length === 0) {
+                toast('当前队伍为空，无法保存方案', 'error');
+              } else {
+                toast(`最多保存 ${TEAM_PRESET_MAX} 个队伍方案，请先删除旧方案`, 'error');
+              }
+            }}
+          >
+            <Icon name="plus" size={12} /> 保存当前
+          </Btn>
+        </div>
+        {teamPresets.length === 0 ? (
+          <div className="fs10 t-dim" data-testid="team-preset-empty">
+            暂无方案：配好队伍后点「保存当前」，之后可一键切换（如推图队 / 星塔队 / 狗粮队）。
+          </div>
+        ) : (
+          teamPresets.map((p) => {
+            const names = p.team.map((id) => {
+              const m = monsters.find((x) => x.id === id);
+              return m ? getSpecies(m.speciesId).name : '已消耗';
+            });
+            const editing = editingId === p.id;
+            return (
+              <div key={p.id} className="team-preset-row" data-testid={`team-preset-${p.id}`}>
+                <div className="grow">
+                  {editing ? (
+                    <div className="row gap4">
+                      <input
+                        className="input grow"
+                        data-testid="team-preset-rename-input"
+                        value={editName}
+                        maxLength={12}
+                        onChange={(e) => setEditName(e.target.value)}
+                      />
+                      <Btn
+                        size="xs"
+                        variant="gold"
+                        sfx="confirm"
+                        testId="team-preset-rename-ok"
+                        onClick={() => {
+                          if (useGame.getState().renameTeamPreset(p.id, editName)) {
+                            setEditingId(null);
+                            toast('已重命名队伍方案', 'success');
+                          } else {
+                            toast('方案名称不能为空', 'error');
+                          }
+                        }}
+                      >
+                        保存
+                      </Btn>
+                      <Btn size="xs" variant="ghost" sfx="cancel" onClick={() => setEditingId(null)}>
+                        取消
+                      </Btn>
+                    </div>
+                  ) : (
+                    <div className="row gap4">
+                      <span className="fs12 bold" data-testid={`team-preset-name-${p.id}`}>{p.name}</span>
+                      <Btn
+                        size="xs"
+                        variant="ghost"
+                        sfx={null}
+                        testId={`team-preset-rename-${p.id}`}
+                        onClick={() => {
+                          setEditingId(p.id);
+                          setEditName(p.name);
+                        }}
+                      >
+                        改名
+                      </Btn>
+                    </div>
+                  )}
+                  <div className="fs10 t-dim">{names.join(' / ')}</div>
+                </div>
+                <Btn
+                  size="xs"
+                  variant="gold"
+                  sfx="confirm"
+                  testId={`team-preset-apply-${p.id}`}
+                  onClick={() => {
+                    const res = useGame.getState().applyTeamPreset(p.id);
+                    if (!res || res.applied === 0) {
+                      toast('方案中的灵兽均已不在背包（可能被作为升星素材消耗），请删除后重新保存', 'error');
+                    } else if (res.missing > 0) {
+                      toast(`已应用方案「${p.name}」，${res.missing} 只灵兽已不在背包已忽略`, 'info');
+                    } else {
+                      toast(`已应用队伍方案「${p.name}」`, 'success');
+                    }
+                  }}
+                >
+                  应用
+                </Btn>
+                <Btn
+                  size="xs"
+                  variant="ghost"
+                  sfx="cancel"
+                  testId={`team-preset-delete-${p.id}`}
+                  onClick={() => {
+                    if (useGame.getState().deleteTeamPreset(p.id)) toast(`已删除队伍方案「${p.name}」`, 'info');
+                  }}
+                >
+                  删除
+                </Btn>
+              </div>
+            );
+          })
+        )}
       </div>
 
       <div className="fs11 t-muted mb6">全部灵兽（按战力排序）</div>

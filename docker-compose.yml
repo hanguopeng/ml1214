@@ -1,0 +1,39 @@
+# 星契灵兽 一键部署（4 核 4G 服务器足够）：
+#   1) cp .env.example .env  并填 DOMAIN、TOKEN_SECRET
+#   2) docker compose up -d --build
+#   3) 浏览器打开 https://<DOMAIN>；数据在命名卷 starbond-data（SQLite）
+services:
+  api:
+    build: ./server
+    restart: unless-stopped
+    environment:
+      PORT: "8787"
+      DB_PATH: /data/starbond.sqlite
+      TOKEN_SECRET: ${TOKEN_SECRET:?请在 .env 设置 TOKEN_SECRET}
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+    volumes:
+      - starbond-data:/data
+    # 不对宿主机暴露端口，只由 web(Caddy) 反代
+    expose:
+      - "8787"
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.web
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      DOMAIN: ${DOMAIN:?请在 .env 设置 DOMAIN（如 game.example.com，或本地验证用 :80）}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  starbond-data:
+  caddy-data:
+  caddy-config:

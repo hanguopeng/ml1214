@@ -193,5 +193,7 @@ export function weekKeyStr(now = Date.now()): string {
 
 /** 无尽爬塔 / 周常计分关 / 7 日签到 相关常量 */
 export const TOWER_MAX_FLOOR = 30;
+/** 预设编队（队伍方案）数量上限 */
+export const TEAM_PRESET_MAX = 5;
 export const CHECKIN_DAYS = 7;
 export const WEEKLY_MAX_TURNS = 40; // 约 8 回合（4 名我方 + 1 名 BOSS，每回合 5 次行动）

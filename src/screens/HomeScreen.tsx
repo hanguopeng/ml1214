@@ -22,6 +22,7 @@ import { maxLevelOf } from '../game/stats';
 import { SKILL_MAX_LEVEL, maxSkillLevelForStar } from '../game/skills';
 import { staminaDisplay } from '../game/progression';
 import { CHAPTERS, DUNGEON_FLOORS } from '../data/stages';
+import { collectionBonus } from '../game/bonds';
 import { playSfx } from '../audio/sfx';
 import { track } from '../game/telemetry';
 
@@ -447,7 +448,9 @@ export function HomeScreen() {
         <button type="button" className="quick-btn" onClick={() => { playSfx('click'); openCollection(); }}>
           <Icon name="eye" size={26} />
           <span>星契图鉴</span>
-          <span className="fs10 t-dim">收集度 {discovered.length}/{SPECIES_LIST.length}</span>
+          <span className="fs10 t-dim" data-testid="quick-collection-bonus">
+            收集度 {discovered.length}/{SPECIES_LIST.length} · 金币+{collectionBonus(discovered.length, SPECIES_LIST.length).goldPct}%
+          </span>
           {collectionClaimable > 0 && (
             <span className="quick-badge" title="有可领取的收集奖励">{collectionClaimable > 99 ? '99+' : collectionClaimable}</span>
           )}

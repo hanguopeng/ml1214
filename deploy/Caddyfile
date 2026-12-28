@@ -1,0 +1,20 @@
+# 星契灵兽：静态前端 + /api 反代到轻后端
+# DOMAIN 由 docker-compose 的 .env 提供；填域名（如 game.example.com）自动申请 HTTPS；
+# 无域名本地验证可设 DOMAIN=:80（HTTP）
+{$DOMAIN} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy api:8787
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+		header /sw.js Cache-Control "no-cache"
+		header /sw-manifest.json Cache-Control "no-cache"
+		header /index.html Cache-Control "no-cache"
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+	}
+}

@@ -7,6 +7,7 @@ import { SPECIES_LIST, SPECIES_MAP } from '../data/species';
 import { loreOf } from '../data/lore';
 import { ELEMENTS, ROLES, formatNum } from '../game/constants';
 import { computeStats } from '../game/stats';
+import { collectionBonus, nextBondTier } from '../game/bonds';
 import { playSfx } from '../audio/sfx';
 import type { RewardSummary } from '../game/types';
 
@@ -49,6 +50,8 @@ export function CollectionModal() {
 
   const rarities = [5, 4, 3, 2] as const;
   const milestoneClaimable = milestones.filter((m) => m.complete && !m.claimed).length;
+  const bond = collectionBonus(discovered.length, SPECIES_LIST.length);
+  const nextBond = nextBondTier(discovered.length, SPECIES_LIST.length);
 
   const handleClaimMilestone = (id: string) => {
     const def = milestones.find((m) => m.def.id === id)?.def;
@@ -76,6 +79,20 @@ export function CollectionModal() {
       <div className="row gap8 mb8">
         <Bar className="grow" value={discovered.length} max={SPECIES_LIST.length} />
         <span className="fs11 t-gold">{Math.round((discovered.length / SPECIES_LIST.length) * 100)}%</span>
+      </div>
+
+      <div className="bond-box mb8" data-testid="collection-bond">
+        <div className="fs11 bold t-gold">
+          星契羁绊 · 当前加成：金币 +{bond.goldPct}% · 灵兽经验 +{bond.unitExpPct}% · 符文粉尘 +{bond.dustPct}%
+        </div>
+        <div className="fs10 t-dim mt2">
+          {nextBond
+            ? `再收集 ${nextBond.remain} 种（达到 ${nextBond.at}/${SPECIES_LIST.length} 种）→ 金币/灵兽经验 +${nextBond.goldPct}%、符文粉尘 +${nextBond.dustPct}%`
+            : '已达最高档位（满图鉴 +6% 金币/灵兽经验，+2% 符文粉尘）'}
+        </div>
+        <div className="fs10 t-dim mt2">
+          仅加成金币、灵兽经验与符文粉尘等非战斗收益（每 5 种 +1%，封顶 +6%；粉尘每 10 种 +1%，封顶 +2%），不影响战斗数值。
+        </div>
       </div>
 
       <div className="section-head" style={{ marginTop: 8 }}>

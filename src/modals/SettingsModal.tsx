@@ -1,6 +1,16 @@
 import { useRef, useState } from 'react';
 import { Btn, Icon, Modal, Toggle } from '../components/ui';
-import { useGame } from '../game/store';
+import { teamPower, useGame } from '../game/store';
+import {
+  cloudConnect,
+  cloudDownload,
+  cloudLeaderboard,
+  cloudSubmitScore,
+  cloudToken,
+  cloudUpload,
+  type CloudBoard,
+  type CloudEntry,
+} from '../game/cloud';
 import { useUi } from '../game/uiStore';
 import { AUTO_STRATEGIES, AUTO_STRATEGY_META } from '../game/battle/ai';
 import { careerStatsView } from '../game/career';
@@ -20,8 +30,16 @@ export function SettingsModal() {
   const stats = useGame((s) => s.stats);
   const player = useGame((s) => s.player);
   const discovered = useGame((s) => s.discovered);
+  const tower = useGame((s) => s.tower);
+  const weekly = useGame((s) => s.weekly);
   const fileRef = useRef<HTMLInputElement>(null);
   const [careerOpen, setCareerOpen] = useState(false);
+  const [cloudMsg, setCloudMsg] = useState('未连接云端（点击「连接云端」；未部署后端时不影响单机与离线游玩）');
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const [lbBoard, setLbBoard] = useState<CloudBoard>('tower');
+  const [lbEntries, setLbEntries] = useState<CloudEntry[]>([]);
+  const [lbSeason, setLbSeason] = useState('');
+  const [lbMsg, setLbMsg] = useState('');
   const build = getBuildInfo();
 
   if (!open) return null;
@@ -58,6 +76,128 @@ export function SettingsModal() {
         }
       },
     });
+  };
+
+  const cloudErrText = (code: string) =>
+    code === 'network'
+      ? '无法连接云端（未部署后端或网络不可用）'
+      : code === 'unauthorized'
+        ? '请先点击「连接云端」'
+        : code === 'not_found'
+          ? '云端暂无存档，请先上传'
+          : code === 'conflict'
+            ? '云端存档已更新（版本冲突）'
+            : code === 'invalid_save'
+              ? '存档格式无效'
+              : code === 'unavailable'
+                ? '云端服务不可用'
+                : `云端操作失败（${code}）`;
+
+  const handleCloudConnect = async () => {
+    setCloudBusy(true);
+    const r = await cloudConnect();
+    setCloudBusy(false);
+    if (r.ok) {
+      setCloudMsg(`已连接云端：${r.name ?? player.name}（账号 #${r.userId ?? '?'}），可上传 / 恢复存档与提交排行榜`);
+      toast('已连接云端', 'success');
+    } else {
+      setCloudMsg(cloudErrText(r.error ?? 'network'));
+    }
+  };
+
+  const handleCloudUpload = async (force = false) => {
+    if (!cloudToken()) {
+      setCloudMsg('请先点击「连接云端」');
+      return;
+    }
+    setCloudBusy(true);
+    const r = await cloudUpload(force);
+    setCloudBusy(false);
+    if (r.ok) {
+      setCloudMsg(`已上传存档（云端版本 ${r.revision}）`);
+      toast('存档已上传云端', 'success');
+    } else if ('revision' in r) {
+      setCloudMsg(`云端已有更新的存档（版本 ${r.revision}）`);
+      openConfirm({
+        title: '云端存档冲突',
+        message: `云端已有版本 ${r.revision} 的存档（可能来自其他设备）。要用本机当前进度覆盖云端吗？`,
+        confirmLabel: '用本机覆盖云端',
+        danger: true,
+        onConfirm: () => {
+          void (async () => {
+            const r2 = await cloudUpload(true);
+            if (r2.ok) {
+              setCloudMsg(`已用本机存档覆盖云端（云端版本 ${r2.revision}）`);
+              toast('已覆盖云端存档', 'success');
+            } else {
+              setCloudMsg(cloudErrText(r2.error));
+            }
+          })();
+        },
+      });
+    } else {
+      setCloudMsg(cloudErrText(r.error));
+    }
+  };
+
+  const handleCloudDownload = () => {
+    if (!cloudToken()) {
+      setCloudMsg('请先点击「连接云端」');
+      return;
+    }
+    openConfirm({
+      title: '从云端恢复',
+      message: '将用云端存档覆盖本机当前进度（本机存档会先自动备份）。确定恢复吗？',
+      confirmLabel: '恢复云端存档',
+      onConfirm: () => {
+        void (async () => {
+          const r = await cloudDownload();
+          if (r.ok) {
+            setCloudMsg(`已从云端恢复（云端版本 ${r.revision}）`);
+            toast('已从云端恢复存档', 'success');
+          } else {
+            setCloudMsg(cloudErrText(r.error));
+          }
+        })();
+      },
+    });
+  };
+
+  const handleLoadBoard = async (board: CloudBoard) => {
+    setLbBoard(board);
+    setLbEntries([]);
+    setLbMsg('读取排行榜中…');
+    const r = await cloudLeaderboard(board);
+    if (r.ok) {
+      setLbEntries(r.entries);
+      setLbSeason(r.season ?? '');
+      setLbMsg(r.entries.length === 0 ? '该榜单本周暂无成绩，快来抢占榜首' : `赛季 ${r.season ?? '-'} · 前 ${r.entries.length} 名`);
+    } else {
+      setLbMsg('排行榜暂不可用（未连接云端或网络不可用）');
+    }
+  };
+
+  const handleSubmitScore = async () => {
+    if (!cloudToken()) {
+      setLbMsg('提交成绩前请先点击「连接云端」');
+      return;
+    }
+    const st = useGame.getState();
+    const score =
+      lbBoard === 'tower' ? st.tower.bestFloor : lbBoard === 'weekly' ? st.weekly.bestScore : teamPower(st);
+    const meta =
+      lbBoard === 'tower'
+        ? { floor: st.tower.bestFloor }
+        : lbBoard === 'weekly'
+          ? { score: st.weekly.bestScore }
+          : { power: Math.round(score) };
+    const r = await cloudSubmitScore(lbBoard, score, meta);
+    if (r.ok) {
+      setLbMsg(`已提交：最佳 ${r.best ?? score}，当前第 ${r.rank ?? '?'} 名`);
+      void handleLoadBoard(lbBoard);
+    } else {
+      setLbMsg(cloudErrText(r.error ?? 'network'));
+    }
   };
 
   return (
@@ -252,6 +392,61 @@ export function SettingsModal() {
       />
       <div className="fs10 t-dim mt4" style={{ lineHeight: 1.6 }}>
         诊断数据包含埋点事件与错误日志，不含昵称与完整存档；存档导出为 JSON，可跨设备导入。
+      </div>
+
+      <div className="cloud-box mt10" data-testid="cloud-section">
+        <div className="section-head">
+          <span className="row gap6">
+            <Icon name="star" size={16} />
+            <span>云存档与排行榜（测试版）</span>
+          </span>
+        </div>
+        <div className="fs10 t-dim mb4" data-testid="cloud-status">
+          {cloudMsg}
+        </div>
+        <div className="row gap4 mb4">
+          <Btn size="xs" variant="blue" testId="cloud-connect" disabled={cloudBusy} onClick={() => void handleCloudConnect()}>
+            连接云端
+          </Btn>
+          <Btn size="xs" variant="gold" testId="cloud-upload" disabled={cloudBusy} onClick={() => void handleCloudUpload(false)}>
+            上传存档
+          </Btn>
+          <Btn size="xs" variant="ghost" testId="cloud-download" disabled={cloudBusy} onClick={handleCloudDownload}>
+            从云端恢复
+          </Btn>
+        </div>
+        <div className="row gap4 mb4">
+          {(['tower', 'weekly', 'power'] as CloudBoard[]).map((b) => (
+            <Btn
+              key={b}
+              size="xs"
+              variant={lbBoard === b ? 'gold' : 'ghost'}
+              sfx={null}
+              testId={`lb-tab-${b}`}
+              onClick={() => void handleLoadBoard(b)}
+            >
+              {b === 'tower' ? '星塔榜' : b === 'weekly' ? '周常榜' : '战力榜'}
+            </Btn>
+          ))}
+          <Btn size="xs" variant="blue" testId="lb-submit" onClick={() => void handleSubmitScore()}>
+            提交我的成绩
+          </Btn>
+        </div>
+        <div className="fs10 t-dim" data-testid="lb-info">
+          {lbMsg || '点击榜单查看本周排名（公开只读，无需登录）'}
+          {lbSeason ? ` · 赛季 ${lbSeason}` : ''}
+        </div>
+        {lbEntries.length > 0 && (
+          <div className="lb-list" data-testid="lb-list">
+            {lbEntries.map((e) => (
+              <div key={e.userId} className="lb-row">
+                <span className="t-gold">#{e.rank}</span>
+                <span className="grow">{e.name}</span>
+                <span className="t-gold">{e.score}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="mt10">

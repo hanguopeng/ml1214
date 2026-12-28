@@ -1130,9 +1130,17 @@ try {
       const extra = ['huomiao', 'shuidi', 'fengrong', 'guangying', 'anmeiqiu', 'rongyan'];
       g.setState({ discovered: Array.from(new Set([...s.discovered, ...extra])) });
     });
+    // 2026-12-28 星契羁绊：已发现 ≥10 种 → 图鉴加成 金币/灵兽经验 +2%、符文粉尘 +1%
+    const discoveredNow = await state(() => window.__starbond.game.getState().discovered.length);
+    const quickBondTxt = await page.locator('[data-testid="quick-collection-bonus"]').innerText();
+    const expectPct = Math.min(5, Math.floor(discoveredNow / 5)) + (discoveredNow >= 29 ? 1 : 0);
+    expect(quickBondTxt.includes(`金币+${expectPct}%`), `主页图鉴快捷入口应显示羁绊加成: ${quickBondTxt}`);
     await page.locator('.quick-btn', { hasText: '星契图鉴' }).click();
     await page.waitForSelector('[data-testid="collection-modal"]');
     await settleFrames();
+    const bondTxt = await page.locator('[data-testid="collection-bond"]').innerText();
+    expect(bondTxt.includes(`金币 +${expectPct}%`) && bondTxt.includes(`灵兽经验 +${expectPct}%`), `图鉴弹窗羁绊加成异常: ${bondTxt}`);
+    expect(bondTxt.includes('不影响战斗数值'), `图鉴弹窗应说明羁绊不影响战斗数值: ${bondTxt}`);
     const claimBtn = page.locator('[data-testid="collection-claim-c_5"]');
     if ((await claimBtn.count()) > 0) {
       await claimBtn.click();
@@ -1151,6 +1159,10 @@ try {
     const settingsText = await page.locator('[data-testid="settings-modal"]').innerText();
     expect(settingsText.includes('/29'), '设置页图鉴总数应为动态 /29');
     expect(settingsText.includes('内容 v'), '设置页应显示版本与内容版本号');
+    // 2026-12-28 轻后端 MVP：设置页出现云存档与排行榜区块（e2e 不点连接，避免无后端时产生网络错误）
+    await page.waitForSelector('[data-testid="cloud-section"]', { timeout: 3000 });
+    expect((await page.locator('[data-testid="cloud-upload"]').count()) === 1, '设置页应有云存档上传按钮');
+    expect((await page.locator('[data-testid="lb-tab-tower"]').count()) === 1, '设置页应有星塔榜入口');
     // W4 余量项：生涯统计（只读汇总现有 GameStats）
     await page.click('[data-testid="career-toggle"]');
     await page.waitForSelector('[data-testid="career-panel"]');
@@ -1220,6 +1232,29 @@ try {
     await waitState((n) => window.__starbond.game.getState().team.length === n, before, 5000);
     const after2 = await state(() => window.__starbond.game.getState().team.length);
     expect(after2 === before, `重新上阵后人数异常: ${after2}`);
+    // 2026-12-28 队伍方案（预设编队）：保存当前 → 下阵一只 → 应用恢复顺序 → 改名 → 删除
+    const teamBeforePreset = await state(() => [...window.__starbond.game.getState().team]);
+    await page.fill('[data-testid="team-preset-name"]', '推图队');
+    await page.click('[data-testid="team-preset-save"]');
+    await waitState(() => window.__starbond.game.getState().teamPresets.length === 1, undefined, 3000);
+    const presetId = await state(() => window.__starbond.game.getState().teamPresets[0].id);
+    expect((await state(() => window.__starbond.game.getState().teamPresets[0].name)) === '推图队', '方案名称未保存');
+    await page.locator(`[data-testid="team-toggle-${rowId}"]`).click();
+    await waitState((n) => window.__starbond.game.getState().team.length === n - 1, before, 5000);
+    await page.click(`[data-testid="team-preset-apply-${presetId}"]`);
+    await waitState(
+      (ids) => JSON.stringify(window.__starbond.game.getState().team) === JSON.stringify(ids),
+      teamBeforePreset,
+      3000
+    );
+    await page.click(`[data-testid="team-preset-rename-${presetId}"]`);
+    await page.fill('[data-testid="team-preset-rename-input"]', '星塔队');
+    await page.click('[data-testid="team-preset-rename-ok"]');
+    await waitState(() => window.__starbond.game.getState().teamPresets[0].name === '星塔队', undefined, 3000);
+    await settleFrames();
+    await shot('21b-team-presets.png');
+    await page.click(`[data-testid="team-preset-delete-${presetId}"]`);
+    await waitState(() => window.__starbond.game.getState().teamPresets.length === 0, undefined, 3000);
     await page.locator('[data-testid="team-modal"] [data-testid="modal-close"]').click();
     await page.waitForSelector('[data-testid="team-modal"]', { state: 'detached' });
   });

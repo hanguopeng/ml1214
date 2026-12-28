@@ -558,6 +558,15 @@ export interface MonsterPresets {
   b?: RunePreset;
 }
 
+/** 预设编队（队伍方案）：保存一组出战灵兽顺序（第 1 位为队长），可一键应用 / 重命名 / 删除 */
+export interface TeamPreset {
+  id: string;
+  name: string;
+  /** 按站位顺序保存的 monsterId（最多 4 个；应用时自动忽略已不在背包中的灵兽） */
+  team: string[];
+  savedAt: number;
+}
+
 export interface GachaResult {
   speciesId: string;
   rarity: number;

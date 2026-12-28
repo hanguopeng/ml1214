@@ -22,6 +22,7 @@ import type {
   Settings,
   StageDef,
   DungeonFloorDef,
+  TeamPreset,
   TowerState,
   WeeklyState,
 } from './types';
@@ -33,6 +34,7 @@ import {
   SHOP_PRICES,
   STAMINA_REGEN_MS,
   STAR_UP_COST,
+  TEAM_PRESET_MAX,
   TOWER_MAX_FLOOR,
   UNIT_EXP_NEED,
   WEEKLY_MAX_TURNS,
@@ -51,6 +53,7 @@ import { CHECKIN_REWARDS, type CheckinReward } from '../data/checkin';
 import { RESOURCE_STAGE } from '../data/resource';
 import { WEEKLY_SCORE_TIERS, towerFloorReward, type WeeklyTierDef } from '../data/tower';
 import { computeMonsterStats, addMonsterExp, maxLevelOf, computeStats } from './stats';
+import { collectionBonus, withBonus } from './bonds';
 import {
   chooseBestRunes,
   generateRune,
@@ -117,6 +120,8 @@ export interface GameData {
   achievementsClaimed: string[];
   collectionClaimed: string[];
   runePresets: Record<string, MonsterPresets>;
+  /** 预设编队（队伍方案）：2026-12-28 新增，旧档缺省补 []，不升存档版本 */
+  teamPresets: TeamPreset[];
   stageStars: Record<string, number>;
   clearedStages: string[];
   clearedDungeonFloors: number[];
@@ -207,6 +212,25 @@ function emptyDaily(date: string): DailyState {
 function freshDaily(daily: DailyState, now: number): DailyState {
   const today = todayStr(now);
   return daily.date === today ? daily : emptyDaily(today);
+}
+
+/** 预设编队清洗：只接受结构合法的条目，限制数量上限，队伍去重并最多 4 只（旧档缺省 / 非法值回退） */
+function sanitizeTeamPresets(input: unknown, fallback: TeamPreset[]): TeamPreset[] {
+  if (!Array.isArray(input)) return fallback;
+  const out: TeamPreset[] = [];
+  for (const raw of input) {
+    if (!raw || typeof raw !== 'object') continue;
+    const o = raw as Partial<TeamPreset>;
+    const id = typeof o.id === 'string' && o.id ? o.id : '';
+    const name = typeof o.name === 'string' && o.name.trim() ? o.name.trim().slice(0, 12) : '';
+    const team = Array.isArray(o.team)
+      ? Array.from(new Set(o.team.filter((x): x is string => typeof x === 'string'))).slice(0, 4)
+      : [];
+    if (!id || !name || team.length === 0) continue;
+    out.push({ id, name, team, savedAt: typeof o.savedAt === 'number' ? o.savedAt : 0 });
+    if (out.length >= TEAM_PRESET_MAX) break;
+  }
+  return out;
 }
 
 function clonePresets(src: Record<string, MonsterPresets>): Record<string, MonsterPresets> {
@@ -403,6 +427,7 @@ export function createInitialState(now = clockNow()): GameData {
     achievementsClaimed: [],
     collectionClaimed: [],
     runePresets: {},
+    teamPresets: [],
     stageStars: {},
     clearedStages: [],
     clearedDungeonFloors: [],
@@ -444,6 +469,7 @@ function cloneData(s: GameData): GameData {
     achievementsClaimed: [...s.achievementsClaimed],
     collectionClaimed: [...s.collectionClaimed],
     runePresets: clonePresets(s.runePresets),
+    teamPresets: (s.teamPresets ?? []).map((p) => ({ ...p, team: [...p.team] })),
     stageStars: { ...s.stageStars },
     clearedStages: [...s.clearedStages],
     clearedDungeonFloors: [...s.clearedDungeonFloors],
@@ -476,6 +502,7 @@ function pickData(s: GameData): GameData {
     achievementsClaimed: s.achievementsClaimed,
     collectionClaimed: s.collectionClaimed,
     runePresets: s.runePresets,
+    teamPresets: s.teamPresets,
     stageStars: s.stageStars,
     clearedStages: s.clearedStages,
     clearedDungeonFloors: s.clearedDungeonFloors,
@@ -532,6 +559,12 @@ export interface GameStore extends GameData {
   /** 把方案符文穿到灵兽身上（会从其他灵兽处取下同符文并卸下当前装备）；返回成功装备的件数 */
   applyRunePreset: (monsterId: string, slot: PresetSlot) => number;
   deleteRunePreset: (monsterId: string, slot: PresetSlot) => boolean;
+  /** 预设编队：保存当前队伍为方案（名称为空时自动命名「方案 N」；已满 5 个返回 null） */
+  saveTeamPreset: (name?: string) => TeamPreset | null;
+  /** 应用方案：自动忽略已不在背包中的灵兽；返回实际上阵数量（0 表示方案已失效） */
+  applyTeamPreset: (presetId: string) => { applied: number; missing: number } | null;
+  renameTeamPreset: (presetId: string, name: string) => boolean;
+  deleteTeamPreset: (presetId: string) => boolean;
   buyStamina: () => boolean;
   buyScroll: () => boolean;
   buyGold: () => boolean;
@@ -642,6 +675,12 @@ function applyWinToDraft(
     throw new Error(`Mode ${mode} is settled by resolveWeeklyScore`);
   }
 
+  // 星契羁绊（图鉴收集加成）：只加成非战斗收益（金币 / 灵兽经验 / 符文粉尘），按战斗前的图鉴数计算
+  const bond = collectionBonus(draft.discovered.length);
+  rolled.gold = withBonus(rolled.gold, bond.goldPct);
+  rolled.unitExp = withBonus(rolled.unitExp, bond.unitExpPct);
+  rolled.runeDust = withBonus(rolled.runeDust, bond.dustPct);
+
   draft.resources.gold += rolled.gold;
   draft.resources.gems += rolled.gems;
   draft.resources.scrolls += rolled.scrolls;
@@ -708,6 +747,11 @@ function applyResourceWinToDraft(
   const validTeamIds = teamIds.filter((tid) => draft.monsters.some((m) => m.id === tid));
   const totalAllies = Math.max(1, validTeamIds.length);
   const stars = calcStars(survivors, totalAllies);
+
+  // 星契羁绊：资源本同样享受金币 / 灵兽经验加成（不产粉尘）
+  const bond = collectionBonus(draft.discovered.length);
+  rolled.gold = withBonus(rolled.gold, bond.goldPct);
+  rolled.unitExp = withBonus(rolled.unitExp, bond.unitExpPct);
 
   draft.resources.gold += rolled.gold;
   draft.items.potionSmall += rolled.potionSmall;
@@ -817,6 +861,7 @@ export function mergePersisted(persisted: unknown, current: GameData): GameData 
     achievementsClaimed: arr(p.achievementsClaimed, current.achievementsClaimed),
     collectionClaimed: arr(p.collectionClaimed, current.collectionClaimed),
     runePresets: obj(p.runePresets, current.runePresets),
+    teamPresets: sanitizeTeamPresets(p.teamPresets, current.teamPresets ?? []),
     stageStars: obj(p.stageStars, current.stageStars),
     clearedStages: arr(p.clearedStages, current.clearedStages),
     clearedDungeonFloors: arr(p.clearedDungeonFloors, current.clearedDungeonFloors),
@@ -1336,6 +1381,10 @@ export const useGame = create<GameStore>()(
             reward.potionLarge = (reward.potionLarge ?? 0) + (tier.reward.potionLarge ?? 0);
           }
         });
+        // 星契羁绊：周常档位金币 / 粉尘同样享受收集加成
+        const bond = collectionBonus(s.discovered.length);
+        if (reward.gold) reward.gold = withBonus(reward.gold, bond.goldPct);
+        if (reward.runeDust) reward.runeDust = withBonus(reward.runeDust, bond.dustPct);
         const hasReward = newTiers.length > 0;
         set({
           weekly: { weekKey: weekly.weekKey, bestScore, claimedTiers },
@@ -1475,6 +1524,62 @@ export const useGame = create<GameStore>()(
         if (next.a || next.b) runePresets[monsterId] = next;
         else delete runePresets[monsterId];
         set({ runePresets });
+        return true;
+      },
+
+      saveTeamPreset: (name) => {
+        const s = get();
+        const presets = s.teamPresets ?? [];
+        const valid = s.team.filter((id, i) => s.team.indexOf(id) === i && s.monsters.some((m) => m.id === id)).slice(0, 4);
+        if (valid.length === 0) return null;
+        if (presets.length >= TEAM_PRESET_MAX) return null;
+        const trimmed = (name ?? '').trim().slice(0, 12);
+        const auto = `方案 ${presets.length + 1}`;
+        const preset: TeamPreset = {
+          id: uid('tp'),
+          name: trimmed || auto,
+          team: valid,
+          savedAt: clockNow(),
+        };
+        set({ teamPresets: [...presets, preset] });
+        return preset;
+      },
+
+      applyTeamPreset: (presetId) => {
+        const s = get();
+        const presets = s.teamPresets ?? [];
+        const preset = presets.find((p) => p.id === presetId);
+        if (!preset) return null;
+        const existing = new Set(s.monsters.map((m) => m.id));
+        const valid = preset.team.filter((id, i) => preset.team.indexOf(id) === i && existing.has(id)).slice(0, 4);
+        const missing = preset.team.length - valid.length;
+        if (valid.length === 0) return { applied: 0, missing };
+        const changed = valid.length !== s.team.length || valid.some((id, i) => s.team[i] !== id);
+        set({
+          team: valid,
+          ...(changed ? { stats: { ...s.stats, teamEdits: (s.stats.teamEdits ?? 0) + 1 } } : {}),
+        });
+        return { applied: valid.length, missing };
+      },
+
+      renameTeamPreset: (presetId, name) => {
+        const s = get();
+        const presets = s.teamPresets ?? [];
+        const trimmed = name.trim().slice(0, 12);
+        if (!trimmed) return false;
+        const idx = presets.findIndex((p) => p.id === presetId);
+        if (idx < 0) return false;
+        const next = presets.map((p, i) => (i === idx ? { ...p, name: trimmed } : p));
+        set({ teamPresets: next });
+        return true;
+      },
+
+      deleteTeamPreset: (presetId) => {
+        const s = get();
+        const presets = s.teamPresets ?? [];
+        const next = presets.filter((p) => p.id !== presetId);
+        if (next.length === presets.length) return false;
+        set({ teamPresets: next });
         return true;
       },
 
