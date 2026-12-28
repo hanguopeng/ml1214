@@ -1,200 +1,210 @@
-# 星契契约 × 觉醒 联动设计文档（评审稿）
+# 星契契约 × 觉醒 联动设计文档（实装版）
 
-> 状态：**设计评审稿（2026-12-28）**，尚未实装。负责人已确认方向：「星契契约」分支想法可行，但需要和觉醒做好适配；觉醒系统本身先出设计文档再定。
-> 范围：本文同时定义 ① 星契契约（每只灵兽 3 选 1 的养成分支）与 ② 觉醒（6★ 之后的长期出口）以及两者的联动边界。评审通过后再拆实现任务。
+> 状态：**已实装（2026-12-28 评审拍板，`CONTENT_VERSION = '11'`）**。本文已按拍板结论与最终实现同步；原评审稿中「待拍板 / 提案」内容已替换为实装口径。
+> 范围：① 星契契约（每只灵兽固定 3 选 1 的养成分支，tier 1 契约本体 + tier 2 觉醒形态）；② 觉醒（6★ Lv.30 后的长期出口，不可逆）；③ 契约石（新道具）的产出与消耗；④ 两者的联动边界与数值闸门。
+
+---
+
+## 0. 拍板结论（2026-12-28 负责人）
+
+| # | 问题 | 结论 | 实装落点 |
+| --- | --- | --- | --- |
+| 1 | 觉醒是否立项、与契约的排期 | **立项，与契约 tier 同步做**（统一平衡属性 / 经济） | `src/data/contracts.ts` 同时导出 `CONTRACTS` 与 `AWAKENS`；`tests/contract.test.ts` 同文件双闸门 |
+| 2 | 契约费用是否引入新道具 | **引入「契约石」**：剧情副本概率掉落 + 固定副本（契约本）刷取 | `STONE_NAME = '契约石'`；`STONE_STAGE`（`src/data/resource.ts`）；`storyStoneChance`（`src/game/progression.ts`）；第 2~6 章 BOSS 首通 +1 |
+| 3 | 分支数量 | **每只固定 3 个**（不再给高星第 4 个） | `ROLE_TAGS` 按定位固定 3 个 tag；`BRANCH_NAMES` 29 只 × 3 全覆盖，共 87 条 |
+| 4 | 觉醒是否可逆 | **不可逆**（不退材料；重置契约不撤销觉醒） | `store.awaken` 仅写入 `awakened: true`，无重置入口；`tests/contract.test.ts` 断言重置契约后 `awakened` 仍为 `true` |
+| 5 | 觉醒演出与立绘投入 | **本轮先做光环演出**（详情头像金色光环脉冲 + 觉醒成功弹窗），专属立绘等契约 / 觉醒其余部分完成后集中投入美术资源 | `.detail-art.awaken-aura::after`、`.awaken-stage / .awaken-ring`、`awaken-modal` |
 
 ---
 
 ## 1. 目标与原则
 
 1. **放大现有内容复用率**：不新增灵兽 / 关卡 / 美术，用 29 只灵兽 × 3 分支 = 87 种构筑提升重玩与养成深度。
-2. **契约不改战斗引擎结构**：复用 `SkillEffect` 与技能升级的「只放大参数」思路，分支只是在 `buildAllyUnits` 时对我方技能做一层定向修饰（modifier），敌方恒为原始模板。
-3. **觉醒是契约的上层，不是替代**：契约 tier 1 在养成中段（4★）开放，觉醒在 6★ 之后开放并解锁契约 tier 2（质变），两者数据字段独立、可分别开关。
-4. **数值可控、可回归**：每个分支的等效增益设上限，并用 `balance` / `acceptance` 同类闸门约束「选分支后的胜率上限」，不允许出现「选对分支 = 必胜 6-4」。
-5. **旧档零迁移成本**：`Monster.contract?`、`Monster.awakened?` 均为可选字段，缺省视为未契约 / 未觉醒，不升存档版本（若同期有其他结构改动再一并升 v3）。
+2. **契约不改战斗引擎结构**：复用 `SkillEffect` 与技能升级的「只放大参数」思路，分支只是在 `buildAllyUnits` 时对我方技能做一层定向修饰（modifier），敌方恒为原始模板（`buildEnemyWaves` 不读 `contract` / `awakened`）。
+3. **觉醒是契约的上层，不是替代**：契约 tier 1 在养成中段（4★）开放，觉醒在 6★ Lv.30 且已签契约后开放并解锁契约 tier 2（觉醒形态）；觉醒另带全属性 +8% 与「末位技能质变」。
+4. **数值可控、可回归**：每个分支的等效增益设上限，`tests/contract.test.ts` 用与 `acceptance` 同口径的闸门约束「选分支 / 觉醒后的胜率上限」，不允许「选对分支 = 必胜 6-4」「觉醒 = 必胜 15 层」。
+5. **旧档零迁移成本**：`Monster.contract?`、`Monster.awakened?` 均为可选字段，缺省视为未契约 / 未觉醒；`resources.contractStones`、`daily.counters.stoneRuns` 由 `mergePersisted` 兜底补 0；**不升 `CURRENT_SAVE_VERSION`（仍为 2）**。
 
 ---
 
-## 2. 现状锚点（实现前必须知道）
+## 2. 数据模型（实装）
 
-| 现状 | 位置 | 对契约 / 觉醒的影响 |
-| --- | --- | --- |
-| 没有觉醒系统；P0-6 当时选方案 B（不做觉醒，5★→6★ 素材 5→3 + 里程碑演出 + 高星光环） | `docs/HANDOVER.md` §1.12 | 觉醒若立项，是新增系统；契约数据要预留 `tier 2` 但**默认不开放** |
-| 技能升级：`Monster.skillLv?`，上限 `clamp(star-1,1,5)`，每级 +8%，只放大 `damage.mult` / `heal`·`shield` 系数 / `status.chance`，敌方 Lv.1 | `src/game/skills.ts` | 契约修饰层应放在 `skillLv` 缩放**之后**，且同样不改冷却 / 回合数 / 段数 |
-| 我方单位构建：`buildAllyUnits` 按 `skillLv` 缩放技能；敌方 `buildEnemyWaves` 恒 Lv.1 | `src/game/battle/units.ts` | 契约 / 觉醒只在 `buildAllyUnits` 生效 |
-| 技能描述按模板生成：`skillDescAt(skill, level)` / `describeEffects` | `src/game/skills.ts` | 契约后的描述需要一层 `describeContract`，Lv.1 原味文案也要能体现分支改动 |
-| 星级上限：`LEVEL_CAP`，6★ Lv.30；`STAR_UP_COST = {2:2,3:3,4:4,5:3}` | `src/game/constants.ts` | 觉醒门槛挂在 6★ Lv.30 之后 |
-| 数值闸门：`tests/balance.test.ts`（n=100）、`tests/acceptance.test.ts`（n=40）、`tests/content.test.ts`（10 种子冒烟） | `tests/` | 契约 / 觉醒必须新增同类闸门，并在开启前后各跑一遍 |
-| 存档版本 `CURRENT_SAVE_VERSION = 2`，可选字段用 `mergePersisted` 兜底 | `src/game/store.ts`、`src/game/save/` | 新增字段照 `powerSave` / `skillLv` 的可选字段模式处理 |
-
----
-
-## 3. 星契契约（Contract）
-
-### 3.1 数据模型
+### 2.1 契约分支（`src/data/contracts.ts`）
 
 ```ts
-/** 契约分支定义（数据驱动，按物种登记；首屏不进，放懒加载数据文件 data/contracts.ts） */
-export interface ContractBranchDef {
-  id: string;            // 形如 'chiyan_burn'，全局唯一
-  speciesId: string;
-  tier: 1 | 2;           // tier 1：契约本体；tier 2：觉醒后解锁的质变
-  name: string;          // 如「灼心」
-  tag: 'burn' | 'crit' | 'lifesteal' | 'shield' | 'counter' | 'guard' | 'heal' | 'haste' | 'cleanse' | ...
-  desc: string;          // 玩家可读的一句话定位
-  requires: { star: number; level?: number; awakened?: boolean }; // tier1: { star: 4 }；tier2: { star: 6, awakened: true }
-  cost: { gold: number; dust: number };   // 首次签订 / 重置费用（见 3.4）
-  /** 对技能的定向修饰：按技能下标或技能 id 修改已有效果字段 / 追加一条次级效果（不允许新增段数、改冷却） */
-  mods: ContractMod[];
-}
+export type ContractTag =
+  | 'burn' | 'burst' | 'sustain'        // attack 定位
+  | 'shield' | 'counter' | 'control'    // defense 定位
+  | 'heal' | 'haste' | 'cleanse'        // support 定位
+  | 'pierce' | 'break' | 'suppress';    // speed 定位
 
+export type ContractField = 'mult' | 'heal' | 'shield' | 'chance';
+export type ContractFlag = 'ignoreDef' | 'lifesteal' | 'bonusMissingHp' | 'reduceAtb';
+
+/** 契约修饰：scale 放大既有字段 / flag 追加伤害标记 / add 追加次级效果 / stat 单位级属性（反击概率） */
 export type ContractMod =
-  | { kind: 'scale'; skillId: string; effect: 'damage.mult' | 'heal' | 'shield' | 'status.chance'; pct: number } // 例：+15%
-  | { kind: 'addEffect'; skillId: string; effect: SkillEffect; chance?: number } // 例：为 1 技能追加灼烧 1 回合
-  | { kind: 'replace'; skillId: string; effectIndex: number; effect: SkillEffect } // 少用，需评审
-  | { kind: 'flag'; skillId: string; flag: 'ignoreDef' | 'lifesteal' | 'bonusMissingHp'; value: number };
-```
+  | { k: 'scale'; s: string; f: ContractField; pct: number }   // s = 技能 id
+  | { k: 'add';   s: string; e: SkillEffect }                  // 追加一条次级效果（排在 effects 末尾）
+  | { k: 'flag';  s: string; f: ContractFlag; v: number }      // 只作用于该技能的 damage 效果
+  | { k: 'stat';  f: 'counterChance'; v: number };             // 单位级：反击概率 +v
 
-存档字段：
+export interface ContractBranchDef {
+  id: string;            // `${speciesId}_${tag}`，如 'chiyan_burn'，全局唯一
+  speciesId: string;
+  name: string;          // 每只灵兽 3 个中文分支名（BRANCH_NAMES），如赤焰狐「灼心 / 烈爪 / 饮焰」
+  tag: ContractTag;
+  tier1: ContractMod[];  // 契约本体（未觉醒即生效）
+  tier2: ContractMod[];  // 觉醒形态（已觉醒 + 已签该分支时与 tier1 叠加）
+}
 
-```ts
-export interface Monster {
-  // ...现有字段
-  /** 已签订的契约分支 id（可选；缺省未签订；切换 / 重置后替换） */
-  contract?: string;
-  /** 是否已觉醒（可选；缺省 false；觉醒系统立项后才写入） */
-  awakened?: boolean;
+export interface AwakenDef {
+  speciesId: string;
+  statPct: number;       // 觉醒全属性加成（生命 / 攻击 / 防御），= AWAKEN_STAT_PCT = 0.08；速度不变
+  mods: ContractMod[];   // 觉醒质变：末位技能追加一条次级效果（未签契约也生效）
 }
 ```
 
-- 只存分支 id，不存具体效果：所有效果由 `data/contracts.ts` 推导，改数值不用迁移存档。
-- 未契约的灵兽行为与现在完全一致（`contract` 缺省时 `applyContract` 直接返回原技能）。
-- 重置契约：清空 `contract`，按 `cost.reset` 扣费（见 3.4）。
+导出：`CONTRACTS`（87 条，`SPECIES_LIST.flatMap` 生成）、`CONTRACT_MAP`（id → 分支）、`AWAKENS`（29 条，`Record<speciesId, AwakenDef>`）、`CONTRACT_TAG_LABEL`（中文标签）。
 
-### 3.2 分支设计模板（按定位，每只 3 个方向）
+> 说明：与原评审稿的差异——`tier: 1 | 2` 字段取消（改为同一分支对象的 `tier1 / tier2` 两个数组，仍为 3 条分支而非 6 条）；`cost / requires / desc` 不进数据（费用与门槛由 `src/game/contracts.ts` 统一计算，文案由 `describeMods` 从修饰推导）；`replace` 修饰类型未采用；`crit / guard / multi` 等未采用（固定 12 个 tag）。
+
+### 2.2 分支模板（按 `Species.role` 固定 3 方向）
+
+`s1 = skills[0]`、`s2 = skills[1]`、`ult = 末位技能`、`lastDmg = 末位带伤害的技能`、`shieldSk / healSk = 首个带护盾 / 治疗效果的技能（否则 s2）`、`debuffSk = 首个敌方侧且含概率 <1 的 status 的技能`；`scopeOf(sk)`：ally→`allAllies`、self→`self`、aoe→`allEnemies`、否则 `targets`。
 
 | 定位 | 方向 A | 方向 B | 方向 C |
 | --- | --- | --- | --- |
-| 攻击（attack） | 灼烧 / 持续伤害（burn） | 暴击 / 斩杀（crit） | 吸血 / 续航（lifesteal） |
-| 防御（defense） | 护盾强化（shield） | 反击 / 反伤（counter） | 减伤 / 守护（guard） |
-| 辅助（support） | 治疗强化（heal） | 加速 / 拉条（haste） | 净化 / 驱散强化（cleanse） |
-| 速度（speed） | 先手 / 暴发（crit） | 连击 / 多段（multi，需评审段数上限） | 行动条压制（reduceAtb） |
+| 攻击 attack | **持续伤害 burn**：tier1 s1 追加 BURN 2 回合 35%；tier2 ult 追加 BURN 2 回合 40% | **爆发 burst**：tier1 ult 伤害倍率 +10%；tier2 ult 无视防御 +12 | **吸血 sustain**：tier1 s1 吸血 +0.10；tier2 s1 吸血 +0.05 且 ult 伤害倍率 +10% |
+| 防御 defense | **护盾 shield**：tier1 护盾技能护盾系数 +12%；tier2 追加治疗（atkPct 0.25） | **反击 counter**：tier1 反击概率 +12%；tier2 再 +10%（单位级 `stat`） | **控制 control**：tier1 有减益技能则异常命中 +10%，否则 s1 追加 SPD_DOWN 2 回合 40%；tier2 s1 追加 DEF_DOWN 2 回合 45% |
+| 辅助 support | **治疗 heal**：tier1 治疗技能治疗系数 +12%；tier2 追加护盾（hpPct 0.04 + atkPct 0.25，2 回合） | **拉条 haste**：tier1 s2 追加 atb +0.08；tier2 ult 追加 atb +0.07 | **净化 cleanse**：tier1 s2 追加 cleanse count 1；tier2 s2 追加治疗（atkPct 0.25） |
+| 速度 speed | **穿透 pierce**：tier1 s1 无视防御 +10；tier2 末位伤害技能倍率 +10% | **破甲 break**：tier1 s1 追加 DEF_DOWN 2 回合 40%；tier2 末位伤害技能追加 reduceAtb 0.1 | **压制 suppress**：tier1 同 control 规则；tier2 s1 追加 atb -0.1 |
 
-示例（评审用，最终以 `data/contracts.ts` 为准）：
+觉醒质变（`buildAwaken`，挂末位技能，scope 按技能自身）：
 
-- **赤焰狐**（4★ 攻击）：`灼心`（1 技能 60%→80% 灼烧概率，灼烧 2→3 回合）/ `烈爪`（1 技能伤害 +15%，对灼烧目标再 +10%）/ `饮焰`（3 技能吸血 20%→30%，击杀后行动条 +15%）
-- **沧溟龙姬**（5★ 防御）：`玄甲`（2 技能护盾系数 +12%）/ `龙威`（受击时 25% 概率反击 60% 伤害，每回合 1 次）/ `镇海`（3 技能冰冻概率 60%→70%，减速 2→3 回合）
-- **露水灵鲤**（3★ 辅助）：`甘霖`（治疗系数 +12%）/ `涌泉`（2 技能拉条 +10%）/ `清流`（净化时额外驱散 1 个减益）
+| 定位 | 觉醒追加效果 |
+| --- | --- |
+| attack | ult 追加 DEF_DOWN 2 回合 50%（scope 随 ult） |
+| defense | ult 追加 allAllies 护盾（hpPct 0.05 + atkPct 0.2，2 回合） |
+| support | ult 追加 allAllies ATK_UP 2 回合（必中） |
+| speed | ult 追加 allEnemies atb -0.1 |
 
-### 3.3 生效链路
-
-```
-buildAllyUnits(monster, ...)
-  ├─ baseSkills = scaleSkill(species.skills, skillLvOf(monster))     // 现有：技能升级
-  ├─ contract   = monster.contract ? CONTRACT_MAP[monster.contract] : undefined
-  ├─ tier       = contract && (contract.tier === 1 || monster.awakened) ? contract : undefined
-  └─ skills     = tier ? applyContract(baseSkills, tier) : baseSkills // 新增：契约修饰层
-```
-
-- 描述：`skillDescAt(skill, level, contract?)` 在生成描述后追加分支说明行（如「契约·灼心：灼烧概率提升至 80%」），Lv.1 原味文案也追加该行。
-- 战斗内：技能按钮沿用现有说明面板，自动显示契约后的描述；不新增战斗 UI。
-- 敌方：`buildEnemyWaves` 不读 `contract` / `awakened`（即使未来敌方数据带字段也忽略）。
-
-### 3.4 获取与重置（经济）
-
-- 首次签订：消耗金币 + 符文粉尘（不引入新货币；若后续要「契约石」再议），例如 4★ 首次 `gold 6000 + dust 30`、5★ `gold 12000 + dust 60`、6★ `gold 20000 + dust 100`；**同一灵兽第 2 次起切换分支打折 50%**（鼓励尝试，不惩罚）。
-- 重置：回到未契约，退还 30% 金币（粉尘不退），有确认弹窗。
-- 与「确定性成长」原则一致：材料全部来自扫荡 / 星塔 / 秘境，不依赖抽卡。
-
-### 3.5 UI
-
-- `MonsterDetailModal` 新增「星契契约」区块（`data-testid="contract-panel"`）：3 张分支卡（已选高亮 / 可签订显示费用 / 未解锁显示条件）；tier 2 卡片在未觉醒时置灰并标注「觉醒后解锁」。
-- 契约成功后 toast + 详情技能描述即时刷新；切换 / 重置走确认弹窗。
-- 引导不强制加入 7 步链（避免拉长新手期），4★ 首次打开详情时给一次高亮提示即可。
-
-### 3.6 数值边界（硬约束）
-
-1. 单个分支的等效输出 / 生存增益 **≤ 15%**（用 6-4 / 15 层 / 3-4 的胜率与回合对比测量）。
-2. 不改冷却、回合数、段数（与技能升级同一红线）；`flag` 类只允许 `ignoreDef ≤ 15%`、`lifesteal ≤ 15%`、`bonusMissingHp ≤ 15%`。
-3. 新增 `tests/contract.test.ts`：
-   - 数据合法性：29 只灵兽各 3 个 tier 1 分支（+ tier 2 占位），`skillId` 必须存在、`effect` 字段合法；
-   - 不变量：未契约 / tier 2 未觉醒时 `applyContract` 返回原技能；契约后冷却与回合数不变；
-   - 闸门（n=40）：任选 1 个分支的最强组合在 6-4 胜率 ≤ 70%（当前基线 45%）、15 层 ≤ 100%、3-4（同等队）≤ 100% 且 ≥ 基线；
-   - 经济：签订 / 切换 / 重置的扣费与退还。
-4. `acceptance` / `balance` 基线不受影响（它们用无契约单位构建队伍）。
-
----
-
-## 4. 觉醒（Awakening，待拍板）
-
-> 结论先行：**建议立项，但排在契约 tier 1 之后**。它是 6★ 之后唯一自然的长期出口；当前 6★ 之后只有等级与技能升级，容易在通关后失去目标。
-
-### 4.1 定位
-
-- 触发条件：6★ + Lv.30（满级）+ 觉醒材料；每只灵兽一次觉醒，不可逆（或高价重置）。
-- 觉醒不是再加 40% 属性：属性只给 **+8%~10% 总属性**，核心是 **质变**：
-  1. **解锁契约 tier 2**（最强的一层联动）：已签订分支的灵兽获得该分支的「觉醒形态」（如灼烧流 → 灼烧可叠 2 层 / 引爆；护盾流 → 护盾破碎时反伤；治疗流 → 溢出治疗转化为护盾）。
-  2. **技能质变**：3 技能追加一条新效果（复用 `SkillEffect`，不改段数 / 冷却），描述由模板重新生成。
-  3. **形象变化**：高星专属立绘（P1-14）或至少光环 / 配色变体 + 觉醒演出（复用现有特效系统）。
-- 觉醒前必须先签订契约（tier 1），否则只获得属性与技能质变，不获得 tier 2。
-
-### 4.2 数据与流程
+### 2.3 存档字段
 
 ```ts
-interface AwakenDef {
-  speciesId: string;
-  requires: { star: 6; level: 30; contract: true };
-  cost: { gold: number; dust: number; material?: string }; // 材料来源：星塔 25F+ / 周常三档 / 秘境 15 层
-  statPct: number;            // 总属性 +8%~10%
-  /** 3 技能追加效果（未签契约也会生效） */
-  extraEffect: SkillEffect;
-  /** 契约 tier 2 的分支定义在 contracts.ts 中按 branch id 登记 */
-  desc: string;
+export interface Monster {
+  contract?: string;    // 已签订的分支 id（缺省未签订；切换 / 重置后替换 / 清空）
+  awakened?: boolean;   // 是否已觉醒（缺省 false；不可逆）
 }
+export interface Resources { contractStones: number; }        // 契约石（旧档补 0；新档初始 2）
+export interface DailyCounters { stoneRuns: number; }          // 契约本今日已扫荡次数（跨日重置）
 ```
 
-- 存档：`Monster.awakened?: boolean`（缺省 false）。
-- 流程：详情页「觉醒」按钮 → 条件检查 → 确认弹窗（材料、属性、质变预览）→ 成功态演出（复用 `starup-success` 模式）→ 写入 `awakened: true`。
-- 入口前置：觉醒系统上线前，契约 tier 2 卡片显示「觉醒后解锁」占位（本轮契约实现时就按此做，见 §3.5）。
-
-### 4.3 经济与门槛（提案）
-
-- 材料：金币 + 符文粉尘 + 1 个「星魂」（新道具，或直接用星塔 25F+ / 周常四档的既有奖励折算），**不引入抽卡依赖**。
-- 首只觉醒目标：不付费、正常刷取 1~2 周可达（对应试玩报告「6★ 或觉醒在不付费合理刷取内可达首只」）。
-- 数值闸门：毕业队觉醒 1 只 / 觉醒 4 只 后 6-4 胜率 ≤ 85%、15 层 ≤ 100%、周常得分提升 ≤ 30%。
-
-### 4.4 美术与工作量
-
-- 最小可行：觉醒不加新立绘，用「金色光环 + 粒子 + 名称后缀」演出（复用现有 CSS / `BattleFx`）。
-- 完整版：高星 / 觉醒专属立绘（与 P1-14 合并做），需美术资源与 `scripts/build_sprites.py` 更新。
+- 只存分支 id，不存具体效果：所有效果由 `src/data/contracts.ts` 推导，改数值不用迁移存档。
+- 未契约的灵兽行为与现在完全一致（`applyContractAndAwaken` 在未契约且未觉醒时返回**原数组同一引用**）。
 
 ---
 
-## 5. 契约 × 觉醒 联动矩阵
+## 3. 运行时（`src/game/contracts.ts`）
 
-| 状态 | 属性 | 技能 | 契约 tier 1 | 契约 tier 2 |
+### 3.1 生效链路
+
+```
+buildAllyUnits(monster)
+  ├─ baseSkills = sp.skills.map(sk => scaleSkill(sk, skillLevelOf(m, sk.id)))   // 现有：技能升级
+  ├─ skills     = applyContractAndAwaken(baseSkills, m)                          // 新增：觉醒 mods 先、契约 mods 后
+  └─ counterChance = min(0.6, st.counterChance + contractCounterBonus(m))        // 防御「反击」分支
+buildEnemyWaves(...)  // 不读 contract / awakened，恒为原始模板
+```
+
+- `applyContractAndAwaken(skills, monster)`：若 `awakened` 先套 `AWAKENS[speciesId].mods`，再套 `activeMods(monster)`（= 已签分支的 `tier1`，觉醒后追加 `tier2`）；`activeBranch` 校验分支 `speciesId` 与灵兽一致，不匹配视为未契约。
+- `applyMod`：`scale`（`mult` 保留 2 位小数；`heal / shield` 的 `atkPct / hpPct` 保留 4 位、`flat` 取整；`chance` 为 `min(1, r4(chance + pct/100))`）；`flag`（`ignoreDef` 封顶 100、`lifesteal` 封顶 0.5、`reduceAtb` 封顶 0.5、`bonusMissingHp` 直接累加）；`add`（追加到 `effects` 末尾）；每次修改后用 `describeEffects` 重新生成 `desc`。
+- 描述：`contractSkillDesc(monster, skill, level)` = `applyContractAndAwaken([scaleSkill(skill, level)], monster)[0].desc`；详情页技能区与升级预览均用它，Lv.1 也能体现分支 / 觉醒改动。`buildAllyUnits` 生成的 `desc` 与详情页一致（单测断言）。
+- 面板文案：`branchText(branch, species)` → `{ tier1, tier2 }`；`awakenText(species)`；`describeMod` 把单条修饰转成人话（如「『烈焰爪』伤害倍率 +10%」「反击概率 +12%」「『狐火』追加：…」）。
+- 敌方：`buildEnemyWaves` 不读 `contract` / `awakened`（单测断言 `waves[0][0].skills === SPECIES_MAP.chiyan.skills`）。
+
+### 3.2 经济
+
+| 项 | 规则 | 常量 / 函数 |
+| --- | --- | --- |
+| 签订门槛 | 灵兽星级 ≥ 4★（`CONTRACT_MIN_STAR = 4`） | `canSignStar(star)` |
+| 首次签订费用（按**物种初始星级** `species.baseStar`） | 2★ 1500 金币 + 1 石；3★ 3000 + 1；4★ 6000 + 2；5★ 12000 + 3 | `contractSignCost(baseStar, false)` |
+| 切换分支 | 同一灵兽已有契约时切换按 **50% 收费（向上取整）**，如 4★ 3000 + 1 石 | `contractSignCost(baseStar, true)` |
+| 重置契约 | 清空 `contract`，**退还 30% 金币（向下取整），契约石不退**；走确认弹窗 | `contractResetRefund(baseStar)`（4★ 退 1800） |
+| 觉醒门槛 | 6★ + Lv.30 + 已签订契约（三项逐项展示 ✓/✗） | `AWAKEN_REQ = { star: 6, level: 30 }`、`awakenRequirements(monster)` |
+| 觉醒费用 | 金币 30000 + 符文粉尘 60 + 契约石 6；**不可逆，不退材料** | `AWAKEN_COST` |
+
+### 3.3 契约石产出
+
+| 来源 | 规则 | 落点 |
+| --- | --- | --- |
+| 新档初始 | 赠送 2 枚（正好够 4★ 赤焰狐首签一次） | `store.createInitialState` |
+| 剧情副本概率掉落 | 第 1 章 0%；第 2 章 8%，每多一章 +2 个百分点（第 6 章 16%）；每次通关结算独立掷骰，命中 +1 枚 | `progression.storyStoneChance(chapter)`、`rollStageRewards` |
+| 剧情 BOSS 关首通 | 2-4 / 3-4 / 4-4 / 5-4 / 6-4 各 +1 枚（`firstClear.contractStones`，仅首通） | `data/stages.ts`、`addFirstClear` |
+| 契约本（固定副本） | 「契约本 · 星契祭坛」：`STONE_STAGE`，**每日 3 次 × 8 体力**，每次固定掉落 **1~2 枚**（同时给金币 900~1200、灵兽经验 420、星契师经验 60、小灵露 1~2 / 中 15% / 大 3%）；**不产符文与灵兽**；通关 2-1 解锁；复用扫荡弹窗（`SweepMode = 'stone'`），今日次数记 `DailyCounters.stoneRuns`，与资源本 `resourceRuns` 互不影响 | `data/resource.ts`、`store.sweepContract(runs)` / `runResourceSweep`、`AdventureScreen.tsx` |
+
+> 资源本 `RESOURCE_STAGE` 不产契约石；契约本不产符文 / 灵兽，避免冲击符文秘境与狗粮定位。契约石也可从 `RewardBundle.contractStones` 任意奖励通道发放（`summarizeRewards / mergeRewardSummaries` 已支持）。
+
+### 3.4 store actions
+
+- `signContract(monsterId, branchId): ContractOutcome`：校验灵兽存在且分支属于同物种（`invalid`）、星级 ≥ 4★（`star`）、未签同一分支（`same`）、金币与契约石足够（`gold` / `stones`），扣费并写入 `contract`；已有契约时按切换价收费并返回 `switched: true`。
+- `resetContract(monsterId): ContractOutcome`：无契约返回 `{ ok: false }`；清空 `contract` 并退还 `contractResetRefund` 金币（不撤销觉醒）。
+- `awaken(monsterId): AwakenOutcome`：已觉醒 → `awakened`；星级 / 等级 / 契约逐项校验（`star` / `level` / `contract`）；扣 `AWAKEN_COST`（`gold` / `dust` / `stones`）；写入 `awakened: true`。
+- `sweepContract(runs)`：契约本扫荡（`runResourceSweep(get, set, STONE_STAGE, 'stoneRuns', runs)`），返回 `SweepOutcome`（含 `limit` / `stamina` / `team` 等原因）。
+
+### 3.5 UI（`MonsterDetailModal.tsx`）
+
+- **契约面板**（属性面板之后、符文之前）：标题「星契契约」+ `contract-stones`（「契约石 N」）；未到 4★ 显示 `contract-locked` 提示；3 张分支卡 `contract-branch-{branchId}`（分支名、定位标签、已生效 Tag；已签显示 `contract-reset-{id}`「重置」，未签显示 `contract-sign-{id}`「签订 / 切换（X 金币 + N 契约石）」，金币或契约石不足禁用）；卡内展示 `契约：{tier1 文案}` 与 `contract-t2-{id}`「觉醒形态：{tier2 文案}（觉醒后解锁 / 签订后生效）」。
+- **觉醒面板**：已觉醒显示 `awaken-done`；未觉醒显示 3 条条件行 `awaken-req-star / level / contract`（✓ / ✗）、觉醒效果（全属性 +8%、末位技能质变文案、已签分支的觉醒形态）、消耗（30000 金币 + 60 粉尘 + 6 契约石）、按钮 `awaken-btn`（条件或资源不足禁用）。
+- **反馈**：签订 / 切换 / 重置 / 觉醒均走 toast；重置与觉醒走 `openConfirm` 二次确认；失败原因由 `failText` 映射中文提示。
+- **光环演出**：主界面头像 `detail-art` 在已觉醒时加 `.awaken-aura`（金色光环脉冲 `awakenPulse`），名字行显示金色 `已觉醒` Tag；觉醒成功后弹出 `awaken-modal`（`awaken-aura` 光环舞台 `.awaken-stage` + `.awaken-ring` 旋转 + Sprite、「觉醒成功！」、全属性 +8%、技能质变文案、`awaken-branch-t2` 觉醒形态生效文案、`awaken-ok` 关闭）。
+- **技能区**：描述改用 `contractSkillDesc`，签订 / 切换 / 重置 / 觉醒后即时刷新（含升级预览）。
+- **冒险页**：资源本面板下方新增 `stone-stage` 面板（未解锁显示 `stone-locked`；已解锁显示怪物预览、产出 Tag、战力与 `stone-sweep` 按钮「扫荡（8 体力 · 剩余 N 次）」）；扫荡确认弹窗与 `SweepModal` 标题兼容 `'stone'`（「扫荡 · 契约本 · 星契祭坛」）；奖励列表 / 结算行显示 `契约石 +N`。
+
+---
+
+## 4. 数值边界（硬约束）与闸门实测
+
+硬约束（`tests/contract.test.ts` 数据合法性断言）：
+
+1. 单个 `scale pct ≤ 15`；`flag` 的 `ignoreDef ≤ 15`、其余（`lifesteal` 为小数）`≤ 0.15`；`stat ≤ 0.15`；`chance` 类只增不减且封顶 1。
+2. **不改冷却、不改段数、不改既有回合数**；`add` 追加效果只排在 `effects` 末尾；描述不含 `%%`。
+3. 修饰只引用本物种技能；87 条分支 id 唯一、每只 3 个不重名；29 只觉醒全覆盖且 `statPct = 0.08`。
+
+数值闸门（n=40，种子 `1000 + i*7919`，与 `acceptance.test.ts` 同口径）：
+
+| 队伍 | 场景 | 基线 | 契约方向 0 / 1 / 2 | 契约 + 觉醒（6★ 成员） | 满级觉醒队（全员 6★ Lv.30） |
+| --- | --- | --- | --- | --- | --- |
+| 进度队（2-4 队） | 契约本 | — | 100% / 22.1 回合 | — | — |
+| 3-4 基线队 | 3-4 | 100% / 25.9 回合 | 100% / 25.6 / 98% / 25.6 / 100% / 27.2 | — | — |
+| 毕业队 | 6-4 | 40% / 38.2 回合 | 53% / 36.1、40% / 36.4、40% / 38.0 | 65% / 32.4、65% / 32.5、55% / 35.4 | 65% / 38.2 → 85% / 90% / 95% |
+| 毕业队 / 满级队 | 秘境 15 层 | 90% / 100% | 95% / 98% / 93%（毕业队+契约） | 均 100% | 均 100% |
+
+断言口径：契约方向 6-4 胜率 ≤ 70% 且 ≥ 基线 − 5%；契约 + 觉醒（6★ 成员）≤ 85%；满级觉醒队 ≤ 95%；15 层均 ≤ 100%。结论：**单一契约方向最多把 6-4 从 40% 抬到 53%；全队觉醒（满级 6★）最高 95%，未出现「觉醒 = 必胜」**；`balance` / `acceptance` 基线不受影响（它们用无契约单位构建队伍）。
+
+---
+
+## 5. 契约 × 觉醒 联动矩阵（实装）
+
+| 状态 | 属性 | 技能 | 契约 tier 1 | 契约 tier 2（觉醒形态） |
 | --- | --- | --- | --- | --- |
-| 未契约、未觉醒 | 基础 | Lv.1~5 技能升级 | — | — |
+| 未契约、未觉醒 | 基础 | 技能升级（Lv.1~5） | — | — |
 | 已签契约、未觉醒 | 基础 | 技能升级 + tier 1 修饰 | 生效 | 置灰「觉醒后解锁」 |
-| 未契约、已觉醒 | +8~10% | 技能升级 + 3 技能质变 | 可签订（签后立即生效） | — |
-| 已觉醒 + 已签契约 | +8~10% | 技能升级 + 3 技能质变 + tier 1 | 生效 | **生效（觉醒形态）** |
+| 未契约、已觉醒 | +8%（生命/攻击/防御） | 技能升级 + 末位技能质变 | 可签订（签后立即生效） | —（无分支可叠加） |
+| 已觉醒 + 已签契约 | +8% | 技能升级 + 末位技能质变 + tier 1 + tier 2 | 生效 | **生效（觉醒形态）** |
 
 ---
 
-## 6. 实现拆分（评审通过后）
+## 6. 测试与回归
 
-| 阶段 | 内容 | 规模 | 依赖 |
-| --- | --- | --- | --- |
-| C1 契约 tier 1 | `data/contracts.ts`（29×3）、`src/game/contracts.ts`（`applyContract` / `describeContract`）、`Monster.contract?`、store `signContract / resetContract`、详情页契约面板、`tests/contract.test.ts`、e2e | 中 | 无 |
-| C2 契约 tier 2 占位 | 每只 1 个 tier 2 分支定义 + 置灰 UI（觉醒未实装时不生效） | 小 | C1 |
-| A1 觉醒系统 | `data/awaken.ts`、`Monster.awakened?`、store `awaken`、详情页觉醒入口 + 成功态、`tests/awaken.test.ts` | 中 | C1（需要契约字段） |
-| A2 觉醒美术 | 光环 / 粒子 / 名称后缀；可选专属立绘（并入 P1-14） | 小~中 | A1 |
-| V1 数值校准 | 契约 / 觉醒后的 balance / acceptance 闸门与阈值 | 中 | C1、A1 |
+- `tests/contract.test.ts`（28 项）：数据合法性；生效链路（未契约返回原引用、每个分支 / 觉醒确实改变技能或反击概率、不改冷却 / 段数 / 既有回合数 / 既有 chance 只增不减、追加效果只排末尾、desc 无 `%%`）；描述同步（Lv.1 体现分支、与 `buildAllyUnits` 一致）；反击分支（`longji` 0 → 0.12 → 觉醒 0.22）与觉醒属性 +8%（速度不变）；敌方不读契约；`describeMod` 文案；经济（首签 / same / 切换 5 折 / 各类失败原因 / 重置退 1800 不退石 / 费用表）；觉醒（条件逐项 / 失败原因 / 扣 30000 + 60 + 6 / 再次觉醒 `awakened` / 重置契约不撤销觉醒）；旧档兼容（`mergePersisted` 补 `contractStones 0`、`stoneRuns 0`、无 `contract / awakened`）；契约石掉落（概率随章节、400 次采样、BOSS 首通 +1、资源本不产、契约本 1~2 且无符文灵兽、扫荡解锁 / 扣 8 体力 / 每日 3 次 / 计数隔离 / 跨日重置、初始 2 枚正好签一次）；数值闸门（见 §4）。
+- `scripts/e2e.mjs` 新增 2 步（共 32 步）：①「星契契约 × 觉醒：签订 / 切换 / 重置 + 技能描述同步 + 觉醒光环演出」（含截图 `12c-awaken.png`）；②「P1 契约本：每日 3 次、每次 8 体力、产出契约石」（含截图 `16n-stone-stage.png`）。
+- 体积：全部 JS 195.4/200 KB（余 4.6 KB）、首屏 JS 126.1/140 KB（余 13.9 KB）、ModalHost 27.3/60 KB；9 项预算 PASS。
 
-## 7. 待拍板问题
+---
 
-1. 觉醒是否立项？若立项，排期在契约 tier 1 之后还是同步做？（本轮先出本文档，不实装）
-2. 契约费用用「金币 + 粉尘」还是引入新道具「契约石」？
-3. 分支数量：每只固定 3 个，还是高星（5★/6★）给 4 个？
-4. 觉醒是否可逆（重置退材料）？
-5. 觉醒演出与立绘的投入档位：只做光环演出，还是并入 P1-14 做专属立绘？
+## 7. 后续（未做 / 待集中投入）
+
+1. **觉醒专属立绘**：等契约 / 觉醒其余部分完成后集中投入美术资源（`scripts/build_sprites.py` / HD 管线），届时把 `awaken-aura` 光环演出与专属立绘衔接；本轮仅光环 + 觉醒成功弹窗。
+2. 契约 / 觉醒的平衡复盘：满级觉醒队 6-4 已到 95% 上限，若后续再加强契约或觉醒需同步重跑 `tests/contract.test.ts` 闸门。
+3. 契约 / 觉醒的图鉴 / 生涯统计展示（当前未新增持久化字段）。
+4. 星塔扫荡（专项会议）、后端 P1（自动同步 / 账号绑定码）等见 `docs/ROADMAP_REVIEW.md` 与 `docs/HANDOVER.md` §1.15 / §1.16。

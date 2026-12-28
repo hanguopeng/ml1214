@@ -193,6 +193,10 @@ export function weekKeyStr(now = Date.now()): string {
 
 /** 无尽爬塔 / 周常计分关 / 7 日签到 相关常量 */
 export const TOWER_MAX_FLOOR = 30;
+/** 星契契约：签订最低星级（tier 1 在养成中段 4★ 开放）；觉醒条件：6★ + Lv.30 + 已签契约 */
+export const CONTRACT_MIN_STAR = 4;
+/** 觉醒全属性加成（生命 / 攻击 / 防御 +8%；速度不变以免打乱出手顺序） */
+export const AWAKEN_STAT_PCT = 0.08;
 /** 预设编队（队伍方案）数量上限 */
 export const TEAM_PRESET_MAX = 5;
 export const CHECKIN_DAYS = 7;

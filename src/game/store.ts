@@ -50,10 +50,20 @@ import { DAILY_MISSIONS, DAILY_MISSION_MAP } from '../data/daily';
 import { COLLECTION_MILESTONES, COLLECTION_MILESTONE_MAP } from '../data/collection';
 import { CHAPTERS, DUNGEON_FLOORS, DUNGEON_MAP, STAGES, STAGE_MAP, getStage } from '../data/stages';
 import { CHECKIN_REWARDS, type CheckinReward } from '../data/checkin';
-import { RESOURCE_STAGE } from '../data/resource';
+import { RESOURCE_STAGE, STONE_STAGE } from '../data/resource';
 import { WEEKLY_SCORE_TIERS, towerFloorReward, type WeeklyTierDef } from '../data/tower';
 import { computeMonsterStats, addMonsterExp, maxLevelOf, computeStats } from './stats';
 import { collectionBonus, withBonus } from './bonds';
+import {
+  AWAKEN_COST,
+  AWAKEN_REQ,
+  CONTRACT_MAP,
+  awakenRequirements,
+  canSignStar,
+  contractResetRefund,
+  contractSignCost,
+  type ContractCost,
+} from './contracts';
 import {
   chooseBestRunes,
   generateRune,
@@ -185,6 +195,20 @@ export interface WeeklyChallengeOutcome extends WeeklyScoreOutcome {
   victory: boolean;
 }
 
+/** 签订契约结果：ok=false 时 reason 标明失败原因（invalid 灵兽/分支不存在，star 未到 4★，same 已签同一分支，gold/stones 资源不足） */
+export interface ContractOutcome {
+  ok: boolean;
+  reason?: 'invalid' | 'star' | 'same' | 'gold' | 'stones';
+  cost?: ContractCost;
+  switched?: boolean;
+}
+
+/** 觉醒结果：ok=false 时 reason 标明失败原因（awakened 已觉醒不可逆，star/level/contract 未满足条件，gold/dust/stones 资源不足） */
+export interface AwakenOutcome {
+  ok: boolean;
+  reason?: 'invalid' | 'awakened' | 'star' | 'level' | 'contract' | 'gold' | 'dust' | 'stones';
+}
+
 /** 跨周时重置爬塔周奖励进度（保留历史最高层） */
 export function freshTower(tower: TowerState, now: number): TowerState {
   const key = weekKeyStr(now);
@@ -203,7 +227,7 @@ function emptyDaily(date: string): DailyState {
   return {
     date,
     staminaBought: 0,
-    counters: { battlesWon: 0, summons: 0, runeUpgrades: 0, dungeonClears: 0, resourceRuns: 0 },
+    counters: { battlesWon: 0, summons: 0, runeUpgrades: 0, dungeonClears: 0, resourceRuns: 0, stoneRuns: 0 },
     claimed: [],
   };
 }
@@ -415,7 +439,7 @@ export function createInitialState(now = clockNow()): GameData {
     tutorialSkipped: false,
     tutorialDone: false,
     player: { name: '星契师', level: 1, exp: 0 },
-    resources: { stamina: 80, gems: 1500, scrolls: 30, gold: 30000, runeDust: 30 },
+    resources: { stamina: 80, gems: 1500, scrolls: 30, gold: 30000, runeDust: 30, contractStones: 2 },
     items: { potionSmall: 10, potionMedium: 3, potionLarge: 0 },
     monsters: [carry, healer, fodder1, fodder2],
     team: [carry.id, healer.id, fodder1.id, fodder2.id],
@@ -533,6 +557,12 @@ export interface GameStore extends GameData {
   starUp: (monsterId: string, materialIds: string[]) => number | null;
   /** 技能升级：消耗金币，等级受星级上限约束（2★=1 ~ 6★=5）；返回新等级与消耗，失败返回 null */
   upgradeSkill: (monsterId: string, skillId: string) => { level: number; cost: number } | null;
+  /** 星契契约：签订 / 切换分支（已签时切换 5 折；4★ 起可签订） */
+  signContract: (monsterId: string, branchId: string) => ContractOutcome;
+  /** 重置契约：清空分支并退还 30% 金币（契约石不退） */
+  resetContract: (monsterId: string) => { ok: boolean; refund?: number };
+  /** 觉醒：6★ + Lv.30 + 已签契约，消耗金币 / 符文粉尘 / 契约石；不可逆（再次调用返回 reason='awakened'） */
+  awaken: (monsterId: string) => AwakenOutcome;
   equipRune: (runeId: string, monsterId: string) => boolean;
   unequipRune: (runeId: string) => void;
   quickEquip: (monsterId: string) => number;
@@ -578,6 +608,8 @@ export interface GameStore extends GameData {
   sweep: (mode: BattleMode, id: string, runs: number) => SweepOutcome;
   /** 资源本扫荡：每日限次、每次固定体力；只产金币 / 灵露 / 经验 */
   sweepResource: (runs: number) => SweepOutcome;
+  /** 契约本扫荡：每日限次、每次固定体力；产出契约石与少量金币 / 灵露 */
+  sweepContract: (runs: number) => SweepOutcome;
   resetSave: () => void;
   /** 导出存档为 JSON 文本（starbond-save 格式） */
   exportSaveData: () => string;
@@ -660,6 +692,7 @@ function applyWinToDraft(
       potionMedium,
       potionLarge,
       runeDust,
+      contractStones: 0,
       fodderSpecies: [],
       fodderStar: 2,
       runes: [],
@@ -685,6 +718,7 @@ function applyWinToDraft(
   draft.resources.gems += rolled.gems;
   draft.resources.scrolls += rolled.scrolls;
   draft.resources.runeDust += rolled.runeDust;
+  draft.resources.contractStones += rolled.contractStones;
   draft.items.potionSmall += rolled.potionSmall;
   draft.items.potionMedium += rolled.potionMedium;
   draft.items.potionLarge += rolled.potionLarge;
@@ -735,14 +769,14 @@ function applyWinToDraft(
   return summarizeRewards(rolled, expRes.levelUps, pExp.levelsGained, stars, fodders);
 }
 
-/** 资源本单次胜利结算：只发金币 / 灵露 / 经验，累计每日次数（不产符文与灵兽） */
+/** 资源本 / 契约本单次胜利结算：只发金币 / 灵露 / 经验（契约本另发契约石），累计每日次数（不产符文与灵兽） */
 function applyResourceWinToDraft(
   draft: GameData,
   rolled: RolledRewards,
   survivors: number,
   teamIds: string[],
   now: number,
-  opts: { noLevelStamina?: boolean } = {}
+  opts: { noLevelStamina?: boolean; counter?: 'resourceRuns' | 'stoneRuns' } = {}
 ): RewardSummary {
   const validTeamIds = teamIds.filter((tid) => draft.monsters.some((m) => m.id === tid));
   const totalAllies = Math.max(1, validTeamIds.length);
@@ -754,6 +788,7 @@ function applyResourceWinToDraft(
   rolled.unitExp = withBonus(rolled.unitExp, bond.unitExpPct);
 
   draft.resources.gold += rolled.gold;
+  draft.resources.contractStones += rolled.contractStones;
   draft.items.potionSmall += rolled.potionSmall;
   draft.items.potionMedium += rolled.potionMedium;
   draft.items.potionLarge += rolled.potionLarge;
@@ -770,12 +805,13 @@ function applyResourceWinToDraft(
 
   draft.stats.battlesWon += 1;
   const daily = freshDaily(draft.daily, now);
+  const counter = opts.counter ?? 'resourceRuns';
   draft.daily = {
     ...daily,
     counters: {
       ...daily.counters,
       battlesWon: daily.counters.battlesWon + 1,
-      resourceRuns: daily.counters.resourceRuns + 1,
+      [counter]: daily.counters[counter] + 1,
     },
   };
   draft.lastSeen = now;
@@ -794,6 +830,11 @@ export function mergePersisted(persisted: unknown, current: GameData): GameData 
   const resourcesIn = obj(p.resources, {} as Partial<Resources>);
   const runeDustIn =
     typeof resourcesIn.runeDust === 'number' && Number.isFinite(resourcesIn.runeDust) ? resourcesIn.runeDust : 0;
+  // 契约石为后续新增字段：旧档缺省补 0（不升存档版本）
+  const contractStonesIn =
+    typeof resourcesIn.contractStones === 'number' && Number.isFinite(resourcesIn.contractStones)
+      ? Math.max(0, Math.floor(resourcesIn.contractStones))
+      : 0;
   const towerIn = obj(p.tower, {} as Partial<TowerState>);
   const tower = freshTower(
     {
@@ -841,7 +882,7 @@ export function mergePersisted(persisted: unknown, current: GameData): GameData 
           (typeof p.stats?.battlesWon === 'number' && p.stats.battlesWon > 0),
     tutorialDone: typeof p.tutorialDone === 'boolean' ? p.tutorialDone : (current.tutorialDone ?? false),
     player: { ...current.player, ...obj(p.player, {}) },
-    resources: { ...current.resources, ...resourcesIn, runeDust: runeDustIn },
+    resources: { ...current.resources, ...resourcesIn, runeDust: runeDustIn, contractStones: contractStonesIn },
     items: { ...current.items, ...obj(p.items, {}) },
     monsters: arr(p.monsters, current.monsters),
     team: arr(p.team, current.team).filter((id): id is string => typeof id === 'string'),
@@ -893,6 +934,74 @@ export function mergePersisted(persisted: unknown, current: GameData): GameData 
     r && r.equippedBy && !monsterIds.has(r.equippedBy) ? { ...r, equippedBy: null } : r
   );
   return merged;
+}
+
+function runResourceSweep(
+  get: () => GameStore,
+  set: (partial: Partial<GameStore>) => void,
+  def: ResourceStageDef,
+  counter: 'resourceRuns' | 'stoneRuns',
+  runs: number
+): SweepOutcome {
+  get().tickStamina();
+  const s = get();
+  if (!s.clearedStages.includes(def.unlockStage)) {
+    return { summary: null, wins: 0, attempts: 0, reason: 'locked' };
+  }
+  if (s.team.length === 0) return { summary: null, wins: 0, attempts: 0, reason: 'team' };
+  const draft = cloneData(s);
+  const now = clockNow();
+  const rng = mulberry32((now ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
+  let wins = 0;
+  let attempts = 0;
+  let reason: SweepOutcome['reason'] = '';
+  let total: RewardSummary | null = null;
+  const want = Math.max(0, Math.floor(runs));
+
+  for (let i = 0; i < want; i++) {
+    if (freshDaily(draft.daily, now).counters[counter] >= def.dailyLimit) {
+      reason = 'limit';
+      break;
+    }
+    if (draft.resources.stamina < def.cost) {
+      reason = 'stamina';
+      break;
+    }
+    const cap = maxStamina(draft.player.level);
+    const wasFull = draft.resources.stamina >= cap;
+    draft.resources.stamina -= def.cost;
+    if (wasFull) draft.staminaTs = now;
+    attempts++;
+
+    const teamMonsters = draft.team
+      .map((tid) => draft.monsters.find((m) => m.id === tid))
+      .filter((m): m is Monster => !!m);
+    if (teamMonsters.length === 0) {
+      reason = 'team';
+      break;
+    }
+    const allies = buildAllyUnits(teamMonsters, draft.runes);
+    const waves = buildEnemyWaves(def.waves);
+    const sim = simulateBattle({ allies, waves, seed: Math.floor(rng() * 0x7fffffff) });
+    if (!sim.victory) {
+      reason = 'defeat';
+      break;
+    }
+    const rolled = rollResourceRewards(def, rng);
+    const sum = applyResourceWinToDraft(draft, rolled, sim.survivors, draft.team, now, {
+      noLevelStamina: true,
+      counter,
+    });
+    total = total ? mergeRewardSummaries(total, sum) : sum;
+    wins++;
+  }
+
+  if (attempts > 0) {
+    draft.lastSeen = now;
+    set({ ...draft });
+  }
+  if (total) total.runs = wins;
+  return { summary: total, wins, attempts, reason };
 }
 
 export const useGame = create<GameStore>()(
@@ -1123,6 +1232,66 @@ export const useGame = create<GameStore>()(
           ),
         });
         return { level, cost };
+      },
+
+      signContract: (monsterId, branchId) => {
+        const s = get();
+        const m = s.monsters.find((x) => x.id === monsterId);
+        const br = CONTRACT_MAP[branchId];
+        if (!m || !br || br.speciesId !== m.speciesId) return { ok: false, reason: 'invalid' };
+        if (!canSignStar(m.star)) return { ok: false, reason: 'star' };
+        if (m.contract === branchId) return { ok: false, reason: 'same' };
+        const sp = getSpecies(m.speciesId);
+        const switched = !!m.contract;
+        const cost = contractSignCost(sp.baseStar, switched);
+        if (s.resources.gold < cost.gold) return { ok: false, reason: 'gold' };
+        if (s.resources.contractStones < cost.stones) return { ok: false, reason: 'stones' };
+        set({
+          monsters: s.monsters.map((x) => (x.id === monsterId ? { ...x, contract: branchId } : x)),
+          resources: {
+            ...s.resources,
+            gold: s.resources.gold - cost.gold,
+            contractStones: s.resources.contractStones - cost.stones,
+          },
+        });
+        return { ok: true, cost, switched };
+      },
+
+      resetContract: (monsterId) => {
+        const s = get();
+        const m = s.monsters.find((x) => x.id === monsterId);
+        if (!m || !m.contract) return { ok: false };
+        const sp = getSpecies(m.speciesId);
+        const refund = contractResetRefund(sp.baseStar);
+        set({
+          monsters: s.monsters.map((x) => (x.id === monsterId ? { ...x, contract: undefined } : x)),
+          resources: { ...s.resources, gold: s.resources.gold + refund },
+        });
+        return { ok: true, refund };
+      },
+
+      awaken: (monsterId) => {
+        const s = get();
+        const m = s.monsters.find((x) => x.id === monsterId);
+        if (!m) return { ok: false, reason: 'invalid' };
+        if (m.awakened) return { ok: false, reason: 'awakened' };
+        if (m.star < AWAKEN_REQ.star) return { ok: false, reason: 'star' };
+        if (m.level < AWAKEN_REQ.level) return { ok: false, reason: 'level' };
+        const reqs = awakenRequirements(m);
+        if (reqs.some((r) => !r.ok)) return { ok: false, reason: 'contract' };
+        if (s.resources.gold < AWAKEN_COST.gold) return { ok: false, reason: 'gold' };
+        if (s.resources.runeDust < AWAKEN_COST.runeDust) return { ok: false, reason: 'dust' };
+        if (s.resources.contractStones < AWAKEN_COST.stones) return { ok: false, reason: 'stones' };
+        set({
+          monsters: s.monsters.map((x) => (x.id === monsterId ? { ...x, awakened: true } : x)),
+          resources: {
+            ...s.resources,
+            gold: s.resources.gold - AWAKEN_COST.gold,
+            runeDust: s.resources.runeDust - AWAKEN_COST.runeDust,
+            contractStones: s.resources.contractStones - AWAKEN_COST.stones,
+          },
+        });
+        return { ok: true };
       },
 
       equipRune: (runeId, monsterId) => {
@@ -1717,65 +1886,9 @@ export const useGame = create<GameStore>()(
         return { summary: total, wins, attempts, reason };
       },
 
-      sweepResource: (runs) => {
-        get().tickStamina();
-        const s = get();
-        const def: ResourceStageDef = RESOURCE_STAGE;
-        if (!s.clearedStages.includes(def.unlockStage)) {
-          return { summary: null, wins: 0, attempts: 0, reason: 'locked' };
-        }
-        if (s.team.length === 0) return { summary: null, wins: 0, attempts: 0, reason: 'team' };
-        const draft = cloneData(s);
-        const now = clockNow();
-        const rng = mulberry32((now ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
-        let wins = 0;
-        let attempts = 0;
-        let reason: SweepOutcome['reason'] = '';
-        let total: RewardSummary | null = null;
-        const want = Math.max(0, Math.floor(runs));
+      sweepResource: (runs) => runResourceSweep(get, set, RESOURCE_STAGE, 'resourceRuns', runs),
 
-        for (let i = 0; i < want; i++) {
-          if (freshDaily(draft.daily, now).counters.resourceRuns >= def.dailyLimit) {
-            reason = 'limit';
-            break;
-          }
-          if (draft.resources.stamina < def.cost) {
-            reason = 'stamina';
-            break;
-          }
-          const cap = maxStamina(draft.player.level);
-          const wasFull = draft.resources.stamina >= cap;
-          draft.resources.stamina -= def.cost;
-          if (wasFull) draft.staminaTs = now;
-          attempts++;
-
-          const teamMonsters = draft.team
-            .map((tid) => draft.monsters.find((m) => m.id === tid))
-            .filter((m): m is Monster => !!m);
-          if (teamMonsters.length === 0) {
-            reason = 'team';
-            break;
-          }
-          const allies = buildAllyUnits(teamMonsters, draft.runes);
-          const waves = buildEnemyWaves(def.waves);
-          const sim = simulateBattle({ allies, waves, seed: Math.floor(rng() * 0x7fffffff) });
-          if (!sim.victory) {
-            reason = 'defeat';
-            break;
-          }
-          const rolled = rollResourceRewards(def, rng);
-          const sum = applyResourceWinToDraft(draft, rolled, sim.survivors, draft.team, now, { noLevelStamina: true });
-          total = total ? mergeRewardSummaries(total, sum) : sum;
-          wins++;
-        }
-
-        if (attempts > 0) {
-          draft.lastSeen = now;
-          set({ ...draft });
-        }
-        if (total) total.runs = wins;
-        return { summary: total, wins, attempts, reason };
-      },
+      sweepContract: (runs) => runResourceSweep(get, set, STONE_STAGE, 'stoneRuns', runs),
 
       resetSave: () => {
         allowSaveWrites();

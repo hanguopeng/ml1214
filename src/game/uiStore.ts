@@ -27,8 +27,8 @@ export interface BattleConfig {
 
 export type AdventureTab = 'story' | 'dungeon' | 'tower' | 'resource';
 
-/** 可扫荡的模式：战斗模式 + 资源本（资源本只有扫荡，不进入战斗界面） */
-export type SweepMode = BattleMode | 'resource';
+/** 可扫荡的模式：战斗模式 + 资源本 / 契约本（资源本与契约本只有扫荡，不进入战斗界面） */
+export type SweepMode = BattleMode | 'resource' | 'stone';
 
 export interface SweepModalState {
   outcome: SweepOutcome;

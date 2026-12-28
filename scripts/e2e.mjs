@@ -487,6 +487,119 @@ try {
     }
   });
 
+  await step('星契契约 × 觉醒：签订 / 切换 / 重置 + 技能描述同步 + 觉醒光环演出', async () => {
+    await page.click('[data-testid="nav-monsters"]');
+    await page.waitForSelector('[data-testid^="monster-card-"]');
+    const card = page.locator('[data-testid^="monster-card-"]').filter({ hasText: '赤焰狐' }).first();
+    await card.click();
+    await page.waitForSelector('[data-testid="monster-modal"]');
+    await settleFrames();
+    // 准备资源与临时星级（4★ Lv.10），不影响后续步骤的断言口径
+    const prep = await state(() => {
+      const g = window.__starbond.game;
+      const s = g.getState();
+      const m = s.monsters.find((x) => x.speciesId === 'chiyan');
+      g.setState({
+        resources: { ...s.resources, gold: 30000, runeDust: 200, contractStones: 5 },
+        monsters: s.monsters.map((x) => (x.id === m.id ? { ...x, star: 4, level: 10, exp: 0, contract: undefined, awakened: undefined } : x)),
+      });
+      return { star: m.star, level: m.level };
+    });
+    expect((await page.locator('[data-testid="contract-panel"]').count()) === 1, '缺少星契契约面板');
+    for (const bid of ['chiyan_burn', 'chiyan_burst', 'chiyan_sustain']) {
+      expect((await page.locator(`[data-testid="contract-branch-${bid}"]`).count()) === 1, `缺少契约分支 ${bid}`);
+    }
+    expect((await page.locator('[data-testid="contract-stones"]').innerText()).includes('契约石 5'), '契约石数量显示异常');
+    expect(await page.locator('[data-testid="awaken-btn"]').isDisabled(), '未满级时觉醒按钮应禁用');
+    expect((await page.locator('[data-testid="awaken-req-star"]').innerText()).includes('✗'), '觉醒星级条件应显示未满足');
+    const descBefore = await page.locator('[data-testid="skill-item-0"] .sk-desc').innerText();
+
+    // 签订「灼心」：4★ 首次 6000 金币 + 2 契约石
+    await page.click('[data-testid="contract-sign-chiyan_burn"]');
+    const t1 = await waitToast('已签订星契契约');
+    expect(t1.includes('灼心'), `签订提示异常: ${t1}`);
+    const s1 = await state(() => {
+      const g = window.__starbond.game.getState();
+      const m = g.monsters.find((x) => x.speciesId === 'chiyan');
+      return { contract: m.contract, gold: g.resources.gold, stones: g.resources.contractStones };
+    });
+    expect(s1.contract === 'chiyan_burn', `契约未写入存档: ${s1.contract}`);
+    expect(s1.gold === 30000 - 6000 && s1.stones === 5 - 2, `签订扣费异常: ${JSON.stringify(s1)}`);
+    const descAfter = await page.locator('[data-testid="skill-item-0"] .sk-desc').innerText();
+    expect(descAfter !== descBefore && descAfter.includes('灼烧'), `技能描述未同步契约效果: ${descAfter}`);
+    expect((await page.locator('[data-testid="contract-branch-chiyan_burn"]').innerText()).includes('已生效'), '已签分支未标记已生效');
+
+    // 切换「烈爪」：5 折（3000 金币 + 1 契约石）
+    await page.click('[data-testid="contract-sign-chiyan_burst"]');
+    const t2 = await waitToast('已切换星契契约');
+    expect(t2.includes('烈爪'), `切换提示异常: ${t2}`);
+    const s2 = await state(() => {
+      const g = window.__starbond.game.getState();
+      const m = g.monsters.find((x) => x.speciesId === 'chiyan');
+      return { contract: m.contract, gold: g.resources.gold, stones: g.resources.contractStones };
+    });
+    expect(s2.contract === 'chiyan_burst' && s2.gold === 21000 && s2.stones === 2, `切换扣费异常: ${JSON.stringify(s2)}`);
+
+    // 重置契约：退还 30% 金币（1800），契约石不退
+    await page.click('[data-testid="contract-reset-chiyan_burst"]');
+    await page.waitForSelector('[data-testid="confirm-dialog"]');
+    await page.click('[data-testid="confirm-ok"]');
+    const t3 = await waitToast('已重置星契契约');
+    expect(t3.includes('1800'), `重置退还提示异常: ${t3}`);
+    const s3 = await state(() => {
+      const g = window.__starbond.game.getState();
+      const m = g.monsters.find((x) => x.speciesId === 'chiyan');
+      return { contract: m.contract ?? null, gold: g.resources.gold, stones: g.resources.contractStones };
+    });
+    expect(s3.contract === null && s3.gold === 21000 + 1800 && s3.stones === 2, `重置结果异常: ${JSON.stringify(s3)}`);
+    expect((await page.locator('[data-testid="skill-item-0"] .sk-desc').innerText()) === descBefore, '重置后技能描述应恢复');
+
+    // 觉醒：临时设为 6★ Lv.30 + 已签契约，验证条件 / 扣费 / 光环演出
+    await state(() => {
+      const g = window.__starbond.game;
+      const s = g.getState();
+      const m = s.monsters.find((x) => x.speciesId === 'chiyan');
+      g.setState({
+        resources: { ...s.resources, gold: 60000, runeDust: 200, contractStones: 20 },
+        monsters: s.monsters.map((x) => (x.id === m.id ? { ...x, star: 6, level: 30, exp: 0, contract: 'chiyan_burn' } : x)),
+      });
+    });
+    await settleFrames();
+    expect(!(await page.locator('[data-testid="awaken-btn"]').isDisabled()), '满级 + 已签契约后觉醒按钮应可用');
+    await page.click('[data-testid="awaken-btn"]');
+    await page.waitForSelector('[data-testid="confirm-dialog"]');
+    await page.click('[data-testid="confirm-ok"]');
+    await page.waitForSelector('[data-testid="awaken-success"]', { timeout: 5000 });
+    const awText = await page.locator('[data-testid="awaken-modal"]').innerText();
+    expect(awText.includes('觉醒成功') && awText.includes('+8%'), `觉醒成功态文案异常: ${awText.slice(0, 60)}`);
+    expect((await page.locator('[data-testid="awaken-aura"]').count()) === 1, '缺少觉醒光环演出');
+    await settleFrames();
+    await shot('12c-awaken.png');
+    const s4 = await state(() => {
+      const g = window.__starbond.game.getState();
+      const m = g.monsters.find((x) => x.speciesId === 'chiyan');
+      return { awakened: !!m.awakened, gold: g.resources.gold, dust: g.resources.runeDust, stones: g.resources.contractStones };
+    });
+    expect(s4.awakened, '觉醒未写入存档');
+    expect(s4.gold === 30000 && s4.dust === 140 && s4.stones === 14, `觉醒扣费异常: ${JSON.stringify(s4)}`);
+    await page.click('[data-testid="awaken-ok"]');
+    await page.waitForSelector('[data-testid="monster-modal"]', { state: 'detached', timeout: 5000 });
+
+    // 再次打开：显示已觉醒标签与契约觉醒形态；随后还原星级 / 等级（保留觉醒，避免影响后续战斗步骤）
+    await card.click();
+    await page.waitForSelector('[data-testid="monster-modal"]');
+    await settleFrames();
+    expect((await page.locator('[data-testid="awaken-done"]').count()) === 1, '已觉醒灵兽应显示觉醒完成面板');
+    expect((await page.locator('[data-testid="contract-t2-chiyan_burn"]').innerText()).includes('签订后生效') === false, '已觉醒且已签分支的觉醒形态应生效');
+    await state((p) => {
+      const g = window.__starbond.game;
+      const s = g.getState();
+      g.setState({ monsters: s.monsters.map((x) => (x.speciesId === 'chiyan' ? { ...x, star: p.star, level: p.level } : x)) });
+    }, prep);
+    await page.click('[data-testid="monster-modal"] [data-testid="modal-close"]');
+    await page.waitForSelector('[data-testid="monster-modal"]', { state: 'detached', timeout: 5000 });
+  });
+
   await step('升星：满级 + 同星级素材 → 3★', async () => {
     const countBefore = await state(() => window.__starbond.game.getState().monsters.length);
     const targetId = await state(() => {
@@ -1042,6 +1155,64 @@ try {
     });
     expect(limitRes.wins === 0 && limitRes.attempts === 0 && limitRes.reason === 'limit', `超上限应返回 limit: ${JSON.stringify(limitRes)}`);
     expect(limitRes.gold === after.gold, '超上限不应再发奖');
+  });
+
+  await step('P1 契约本：每日 3 次、每次 8 体力、产出契约石', async () => {
+    await page.click('[data-testid="nav-adventure"]');
+    await page.waitForSelector('[data-testid="adv-tab-resource"]');
+    await page.click('[data-testid="adv-tab-resource"]');
+    await page.waitForSelector('[data-testid="stone-sweep"]');
+    await settleFrames();
+    await shot('16n-stone-stage.png');
+    const before = await state(() => {
+      const g = window.__starbond.game;
+      g.setState({ resources: { ...g.getState().resources, stamina: 40 } });
+      const s = g.getState();
+      const d = new Date();
+      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      return {
+        stones: s.resources.contractStones,
+        runes: s.runes.length,
+        monsters: s.monsters.length,
+        stoneRuns: s.daily.date === today ? s.daily.counters.stoneRuns : 0,
+        resourceRuns: s.daily.date === today ? s.daily.counters.resourceRuns : 0,
+      };
+    });
+    expect(before.stoneRuns === 0, `契约本初始今日次数应为 0，实际 ${before.stoneRuns}`);
+    const btnText = await page.locator('[data-testid="stone-sweep"]').innerText();
+    expect(btnText.includes('剩余 3 次'), `契约本按钮应显示剩余 3 次: ${btnText}`);
+    await page.click('[data-testid="stone-sweep"]');
+    await page.waitForSelector('[data-testid="sweep-dialog"]');
+    expect((await page.locator('[data-testid="sweep-runs-3"]').count()) === 1, '契约本应提供 ×3');
+    expect((await page.locator('[data-testid="sweep-runs-5"]').count()) === 0, '契约本不应提供 ×5');
+    await page.click('[data-testid="sweep-runs-3"]');
+    await page.click('[data-testid="sweep-confirm"]');
+    await page.waitForSelector('[data-testid="sweep-modal"]', { timeout: 30000 });
+    const modalText = await page.locator('[data-testid="sweep-modal"]').innerText();
+    expect(modalText.includes('契约本'), `扫荡结算标题应含契约本: ${modalText.slice(0, 40)}`);
+    expect(modalText.includes('契约石'), '扫荡结算应显示契约石奖励');
+    const after = await state(() => {
+      const s = window.__starbond.game.getState();
+      const d = new Date();
+      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      return {
+        stamina: s.resources.stamina,
+        stones: s.resources.contractStones,
+        runes: s.runes.length,
+        monsters: s.monsters.length,
+        stoneRuns: s.daily.date === today ? s.daily.counters.stoneRuns : 0,
+        resourceRuns: s.daily.date === today ? s.daily.counters.resourceRuns : 0,
+      };
+    });
+    expect(after.stoneRuns === 3, `契约本扫荡 3 次后今日次数应为 3，实际 ${after.stoneRuns}`);
+    expect(after.stamina === 40 - 3 * 8, `契约本扫荡后体力应为 16，实际 ${after.stamina}`);
+    const gain = after.stones - before.stones;
+    expect(gain >= 3 && gain <= 6, `契约本契约石收益异常: ${gain}`);
+    expect(after.runes === before.runes && after.monsters === before.monsters, '契约本不应产出符文或灵兽');
+    expect(after.resourceRuns === before.resourceRuns, '契约本次数不应计入资源本计数');
+    await page.click('[data-testid="sweep-ok"]');
+    await page.waitForSelector('[data-testid="sweep-modal"]', { state: 'detached' });
+    expect(await page.locator('[data-testid="stone-sweep"]').isDisabled(), '契约本次数用完后按钮应禁用');
   });
 
   await step('任务：一键领取奖励', async () => {

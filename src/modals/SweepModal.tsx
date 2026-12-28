@@ -2,7 +2,7 @@ import { Btn, Modal, Tag } from '../components/ui';
 import { RewardList } from '../components/RewardList';
 import { useUi } from '../game/uiStore';
 import { STAGE_MAP, DUNGEON_MAP } from '../data/stages';
-import { RESOURCE_STAGE } from '../data/resource';
+import { RESOURCE_STAGE, STONE_STAGE } from '../data/resource';
 import { formatNum } from '../game/constants';
 
 export function SweepModal() {
@@ -14,7 +14,9 @@ export function SweepModal() {
   const title =
     mode === 'resource'
       ? `扫荡 · ${RESOURCE_STAGE.name}`
-      : mode === 'story'
+      : mode === 'stone'
+        ? `扫荡 · ${STONE_STAGE.name}`
+        : mode === 'story'
         ? `扫荡 · ${id} ${STAGE_MAP[id]?.name ?? ''}`
         : `扫荡 · ${DUNGEON_MAP[Number(id)]?.name ?? `第${id}层`}`;
 

@@ -1,5 +1,5 @@
 import type { ComputedStats, Monster, Rune, RuneSetId, Species } from './types';
-import { LEVEL_CAP, LEVEL_MULT, STAR_MULT, UNIT_EXP_NEED } from './constants';
+import { AWAKEN_STAT_PCT, LEVEL_CAP, LEVEL_MULT, STAR_MULT, UNIT_EXP_NEED } from './constants';
 import { aggregateRunes } from './runes';
 import { clamp } from './rng';
 
@@ -17,12 +17,13 @@ export interface BaseComputedStats {
   counterChance: number;
 }
 
-/** 计算一只灵兽的最终面板（基础 × 星级 × 等级 + 符文 + 套装） */
+/** 计算一只灵兽的最终面板（基础 × 星级 × 等级 + 符文 + 套装；已觉醒生命/攻击/防御 +8%） */
 export function computeStats(
   species: Species,
   star: number,
   level: number,
-  runes: Rune[]
+  runes: Rune[],
+  awakened = false
 ): ComputedStats {
   const agg = aggregateRunes(runes);
   const sm = STAR_MULT(star);
@@ -32,9 +33,10 @@ export function computeStats(
   const baseDef = species.base.def * sm * lm;
   const baseSpd = species.base.spd * (1 + 0.01 * (star - 2)); // 速度随星级小幅成长
 
-  const hp = Math.round(baseHp * (1 + agg.hpPct / 100) + agg.hpFlat);
-  const atk = Math.round(baseAtk * (1 + agg.atkPct / 100) + agg.atkFlat);
-  const def = Math.round(baseDef * (1 + agg.defPct / 100) + agg.defFlat);
+  const aw = awakened ? 1 + AWAKEN_STAT_PCT : 1;
+  const hp = Math.round((baseHp * (1 + agg.hpPct / 100) + agg.hpFlat) * aw);
+  const atk = Math.round((baseAtk * (1 + agg.atkPct / 100) + agg.atkFlat) * aw);
+  const def = Math.round((baseDef * (1 + agg.defPct / 100) + agg.defFlat) * aw);
   const spd = Math.round(baseSpd * (1 + agg.spdPct / 100) + agg.spdFlat);
   const critRate = clamp(10 + agg.critRate, 0, 100);
   const critDmg = 50 + agg.critDmg;
@@ -82,7 +84,7 @@ export function runesOfMonster(monster: Monster, allRunes: Rune[]): Rune[] {
 }
 
 export function computeMonsterStats(monster: Monster, species: Species, allRunes: Rune[]): ComputedStats {
-  return computeStats(species, monster.star, monster.level, runesOfMonster(monster, allRunes));
+  return computeStats(species, monster.star, monster.level, runesOfMonster(monster, allRunes), !!monster.awakened);
 }
 
 /** 仅计算基础面板（种族基础 × 星级 × 等级，不含符文与套装） */

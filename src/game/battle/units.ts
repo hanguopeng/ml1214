@@ -2,6 +2,7 @@ import type { EnemySpec, LeaderSkill, Monster, Rune } from '../types';
 import { getSpecies } from '../../data/species';
 import { computeMonsterStats, computeStats } from '../stats';
 import { scaleSkill, skillLevelOf } from '../skills';
+import { applyContractAndAwaken, contractCounterBonus } from '../contracts';
 import { clamp } from '../rng';
 import type { BattleUnitInput } from './types';
 
@@ -62,9 +63,13 @@ export function buildAllyUnits(teamMonsters: Monster[], allRunes: Rune[]): Battl
       res: st.res,
       lifesteal: st.lifesteal,
       violentChance: st.violentChance,
-      counterChance: st.counterChance,
-      // 我方按灵兽技能等级放大倍率 / 概率；敌方始终按 Lv.1 基础技能
-      skills: sp.skills.map((sk) => scaleSkill(sk, skillLevelOf(m, sk.id))),
+      // 反击概率：套装 + 契约「反击」分支（封顶 60%）
+      counterChance: Math.min(0.6, st.counterChance + contractCounterBonus(m)),
+      // 我方按灵兽技能等级放大倍率 / 概率，再套星契契约与觉醒修饰层；敌方始终按 Lv.1 原始模板（不读契约/觉醒）
+      skills: applyContractAndAwaken(
+        sp.skills.map((sk) => scaleSkill(sk, skillLevelOf(m, sk.id))),
+        m
+      ),
     };
   });
   if (teamMonsters.length > 0) {

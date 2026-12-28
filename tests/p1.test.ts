@@ -253,7 +253,7 @@ describe('资源本：store 扫荡', () => {
       },
       initial
     );
-    expect(merged.daily.counters).toEqual({ battlesWon: 2, summons: 1, runeUpgrades: 3, dungeonClears: 4, resourceRuns: 0 });
+    expect(merged.daily.counters).toEqual({ battlesWon: 2, summons: 1, runeUpgrades: 3, dungeonClears: 4, resourceRuns: 0, stoneRuns: 0 });
   });
 });
 

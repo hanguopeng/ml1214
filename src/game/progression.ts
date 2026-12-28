@@ -31,6 +31,8 @@ export interface RolledRewards {
   potionMedium: number;
   potionLarge: number;
   runeDust: number;
+  /** 契约石（剧情副本概率掉落 + 契约本固定产出） */
+  contractStones: number;
   fodderSpecies: string[];
   /** 掉落灵兽的星级（章节越高掉落越高星，默认 2★） */
   fodderStar: number;
@@ -49,10 +51,16 @@ function emptyRolled(firstClear: boolean): RolledRewards {
     potionMedium: 0,
     potionLarge: 0,
     runeDust: 0,
+    contractStones: 0,
     fodderSpecies: [],
     fodderStar: 2,
     runes: [],
   };
+}
+
+/** 剧情副本契约石掉落概率：第 1 章不产（新手期），第 2 章起 8% + 每章 +2% */
+export function storyStoneChance(chapter: number): number {
+  return chapter >= 2 ? 0.08 + 0.02 * (chapter - 2) : 0;
 }
 
 function addFirstClear(out: RolledRewards, fc: Partial<RewardBundle>) {
@@ -63,6 +71,7 @@ function addFirstClear(out: RolledRewards, fc: Partial<RewardBundle>) {
   out.potionMedium += fc.potionMedium ?? 0;
   out.potionLarge += fc.potionLarge ?? 0;
   out.runeDust += fc.runeDust ?? 0;
+  out.contractStones += fc.contractStones ?? 0;
 }
 
 export function rollStageRewards(
@@ -96,11 +105,14 @@ export function rollStageRewards(
 
   if (rng() < stage.scrollChance) out.scrolls += 1;
 
+  const stoneChance = storyStoneChance(stage.chapter);
+  if (stoneChance > 0 && rng() < stoneChance) out.contractStones += 1;
+
   if (isFirstClear) addFirstClear(out, stage.firstClear);
   return out;
 }
 
-/** 资源本单次奖励：只产金币 / 灵露 / 经验，无符文、无灵兽、无首通 */
+/** 资源本单次奖励：只产金币 / 灵露 / 经验（契约本另产契约石），无符文、无灵兽、无首通 */
 export function rollResourceRewards(stage: ResourceStageDef, rng: Rng): RolledRewards {
   const out = emptyRolled(false);
   out.gold = randInt(rng, stage.gold[0], stage.gold[1]);
@@ -109,6 +121,7 @@ export function rollResourceRewards(stage: ResourceStageDef, rng: Rng): RolledRe
   out.potionSmall = randInt(rng, stage.potionDrops.small[0], stage.potionDrops.small[1]);
   if (rng() < stage.potionDrops.mediumChance) out.potionMedium += 1;
   if (rng() < stage.potionDrops.largeChance) out.potionLarge += 1;
+  if (stage.contractStones) out.contractStones = randInt(rng, stage.contractStones[0], stage.contractStones[1]);
   return out;
 }
 
@@ -238,6 +251,7 @@ export function summarizeRewards(
     potionMedium: rolled.potionMedium,
     potionLarge: rolled.potionLarge,
     runeDust: rolled.runeDust,
+    contractStones: rolled.contractStones,
     fodders,
     runes: rolled.runes,
     levelUps,
@@ -258,6 +272,7 @@ export function mergeRewardSummaries(a: RewardSummary, b: RewardSummary): Reward
     potionMedium: a.potionMedium + b.potionMedium,
     potionLarge: a.potionLarge + b.potionLarge,
     runeDust: a.runeDust + b.runeDust,
+    contractStones: (a.contractStones ?? 0) + (b.contractStones ?? 0),
     fodders: [...a.fodders, ...b.fodders],
     runes: [...a.runes, ...b.runes],
     levelUps: [...a.levelUps, ...b.levelUps],
@@ -279,6 +294,7 @@ export function emptyRewardSummary(): RewardSummary {
     potionMedium: 0,
     potionLarge: 0,
     runeDust: 0,
+    contractStones: 0,
     fodders: [],
     runes: [],
     levelUps: [],

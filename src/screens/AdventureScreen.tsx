@@ -12,7 +12,7 @@ import {
 import { useUi } from '../game/uiStore';
 import { CHAPTERS, STAGES, DUNGEON_FLOORS, DUNGEON_MAP, STAGE_MAP, previewEnemies } from '../data/stages';
 import { TOWER_FLOORS } from '../data/towerFloors';
-import { RESOURCE_STAGE } from '../data/resource';
+import { RESOURCE_STAGE, STONE_STAGE } from '../data/resource';
 import type { WeeklyTierDef } from '../data/tower';
 import { getSpecies } from '../data/species';
 import { RUNE_SETS } from '../data/runes';
@@ -47,6 +47,7 @@ function FirstClear({ bundle }: { bundle: Partial<import('../game/types').Reward
   if (bundle.potionMedium) parts.push(`${POTION_META.medium.name} ${bundle.potionMedium}`);
   if (bundle.potionLarge) parts.push(`${POTION_META.large.name} ${bundle.potionLarge}`);
   if (bundle.runeDust) parts.push(`符文粉尘 ${bundle.runeDust}`);
+  if (bundle.contractStones) parts.push(`契约石 ${bundle.contractStones}`);
   if (parts.length === 0) return null;
   return (
     <div className="row gap4 wrap">
@@ -100,6 +101,10 @@ export function AdventureScreen() {
   const resourceRunsToday = daily.date === todayStr() ? daily.counters.resourceRuns : 0;
   const resourceRemaining = Math.max(0, RESOURCE_STAGE.dailyLimit - resourceRunsToday);
   const resourceUnlocked = clearedStages.includes(RESOURCE_STAGE.unlockStage);
+  // 契约本（2026-12-28）：契约石固定刷取入口，每日限次独立计数
+  const stoneRunsToday = daily.date === todayStr() ? daily.counters.stoneRuns : 0;
+  const stoneRemaining = Math.max(0, STONE_STAGE.dailyLimit - stoneRunsToday);
+  const stoneUnlocked = clearedStages.includes(STONE_STAGE.unlockStage);
 
   const power = useMemo(() => teamPower({ monsters, team, runes }), [monsters, team, runes]);
 
@@ -178,7 +183,12 @@ export function AdventureScreen() {
   const confirmSweep = () => {
     if (!sweepTarget) return;
     const { mode, id, runs } = sweepTarget;
-    const outcome = mode === 'resource' ? useGame.getState().sweepResource(runs) : useGame.getState().sweep(mode, id, runs);
+    const outcome =
+      mode === 'resource'
+        ? useGame.getState().sweepResource(runs)
+        : mode === 'stone'
+          ? useGame.getState().sweepContract(runs)
+          : useGame.getState().sweep(mode, id, runs);
     setSweepTarget(null);
     if (outcome.attempts === 0) {
       const msg =
@@ -787,6 +797,59 @@ export function AdventureScreen() {
                   <div className="fs10 t-dim mt6">今日次数已用完，明日 0 点重置（每日上限 {RESOURCE_STAGE.dailyLimit} 次）</div>
                 )}
               </div>
+
+              <div className="detail-panel" style={{ marginTop: 12 }} data-testid="stone-stage">
+                <div className="row between mb6">
+                  <div className="fs16 t-gold bold">{STONE_STAGE.name}</div>
+                  <Tag color={stoneRemaining > 0 ? 'green' : 'dark'}>
+                    今日剩余 {stoneRemaining}/{STONE_STAGE.dailyLimit} 次
+                  </Tag>
+                </div>
+                <div className="fs11 t-muted mb6" style={{ lineHeight: 1.45 }}>{STONE_STAGE.desc}</div>
+                {!stoneUnlocked ? (
+                  <div className="fs11 t-muted" data-testid="stone-locked">
+                    通关故事篇章 <span className="t-gold">2-1</span> 后开启契约本；另外第 2 章起剧情副本也有概率掉落契约石。
+                  </div>
+                ) : (
+                  <>
+                    <div className="mb6">
+                      <div className="fs11 t-muted mb4">出场怪物</div>
+                      <EnemyPreview waves={STONE_STAGE.waves} />
+                    </div>
+                    <div className="fs11 t-muted mb4">单次产出（不产符文与灵兽）</div>
+                    <div className="row wrap gap4 mb8">
+                      <Tag color="gold">契约石 {STONE_STAGE.contractStones?.[0] ?? 1}~{STONE_STAGE.contractStones?.[1] ?? 1}</Tag>
+                      <Tag color="dark">金币 {STONE_STAGE.gold[0]}~{STONE_STAGE.gold[1]}</Tag>
+                      <Tag color="dark">{POTION_META.small.name} {STONE_STAGE.potionDrops.small[0]}~{STONE_STAGE.potionDrops.small[1]}</Tag>
+                      <Tag color="dark">灵兽经验 +{STONE_STAGE.unitExp}</Tag>
+                      <Tag color="dark">星契师经验 +{STONE_STAGE.playerExp}</Tag>
+                    </div>
+                    <div className="row between fs11 mb8">
+                      <span className="t-muted">我方战力 <span className="t-gold bold">{formatNum(power)}</span></span>
+                      <span className="t-dim">当前体力 {resources.stamina} · 每日 0 点重置</span>
+                    </div>
+                    <Btn
+                      grow
+                      sfx="confirm"
+                      disabled={team.length === 0 || stoneRemaining <= 0}
+                      testId="stone-sweep"
+                      onClick={() => {
+                        if (stoneRemaining <= 0) {
+                          toast('今日契约本次数已用完，明日再来', 'error');
+                          playSfx('error');
+                          return;
+                        }
+                        openSweep('stone', STONE_STAGE.id, STONE_STAGE.cost, true, stoneUnlocked, stoneRemaining);
+                      }}
+                    >
+                      <Icon name="speed" size={16} /> 扫荡（{STONE_STAGE.cost} 体力 · 剩余 {stoneRemaining} 次）
+                    </Btn>
+                    {stoneRemaining <= 0 && (
+                      <div className="fs10 t-dim mt6">今日次数已用完，明日 0 点重置（每日上限 {STONE_STAGE.dailyLimit} 次）</div>
+                    )}
+                  </>
+                )}
+              </div>
             </>
           )}
         </>
@@ -812,10 +875,12 @@ export function AdventureScreen() {
           <div className="fs12 t-muted mb8" style={{ lineHeight: 1.5 }}>
             {sweepTarget.mode === 'resource'
               ? `扫荡会直接结算奖励（不播放战斗动画）。资源本每日限 ${RESOURCE_STAGE.dailyLimit} 次、每次 ${RESOURCE_STAGE.cost} 体力，只产金币 / 灵露 / 经验。`
-              : '扫荡会连续模拟战斗并直接结算奖励（不播放战斗动画）。若中途失败或体力不足会自动停止。'}
+              : sweepTarget.mode === 'stone'
+                ? `扫荡会直接结算奖励（不播放战斗动画）。契约本每日限 ${STONE_STAGE.dailyLimit} 次、每次 ${STONE_STAGE.cost} 体力，产出契约石与少量金币 / 灵露。`
+                : '扫荡会连续模拟战斗并直接结算奖励（不播放战斗动画）。若中途失败或体力不足会自动停止。'}
           </div>
           <div className="row gap6 mb8">
-            {(sweepTarget.mode === 'resource'
+            {(sweepTarget.mode === 'resource' || sweepTarget.mode === 'stone'
               ? [1, 2, 3, 5].filter((n) => n <= (sweepTarget.maxRuns ?? 1))
               : [1, 3, 5, 10]
             ).map((n) => (
@@ -835,7 +900,7 @@ export function AdventureScreen() {
             <span className="k">单次体力</span>
             <span className="v">{sweepTarget.cost}</span>
           </div>
-          {sweepTarget.mode === 'resource' && (
+          {(sweepTarget.mode === 'resource' || sweepTarget.mode === 'stone') && (
             <div className="kv">
               <span className="k">今日剩余次数</span>
               <span className="v">{sweepTarget.maxRuns ?? 0}</span>

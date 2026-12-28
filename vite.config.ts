@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as { version: string };
 
-/** 内容版本号：内容/数值改版时手动 +1（与构建哈希无关，埋点与存档共用）；W3 新增星塔/签到/周常/重铸 → '2'；P1 资源本 → '4'；内容扩容第一批（2 套新符文 + 4 只新灵兽 + 第 6 章）→ '5'；P1 技能升级 → '6' */
-const CONTENT_VERSION = '10';
+/** 内容版本号：内容/数值改版时手动 +1（与构建哈希无关，埋点与存档共用）；W3 新增星塔/签到/周常/重铸 → '2'；P1 资源本 → '4'；内容扩容第一批（2 套新符文 + 4 只新灵兽 + 第 6 章）→ '5'；P1 技能升级 → '6'；体验优化第一批 → '9'；队伍方案/星契羁绊/轻后端 → '10'；星契契约 × 觉醒（87 分支 + 契约本 + 契约石）→ '11' */
+const CONTENT_VERSION = '11';
 /** 构建哈希：每次构建不同，用于 SW 缓存名、埋点 buildHash 与诊断 */
 const BUILD_HASH = Date.now().toString(36);
 

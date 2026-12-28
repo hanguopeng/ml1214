@@ -266,6 +266,10 @@ export interface Monster {
   createdAt: number;
   /** 技能等级（技能 id -> 1~5，缺省 1；受星级上限约束，旧档无此字段视为全部 Lv.1） */
   skillLv?: Record<string, number>;
+  /** 已签订的星契契约分支 id（缺省未签订；可选字段，旧档无此字段视为未签订，不升存档版本） */
+  contract?: string;
+  /** 是否已觉醒（缺省 false；觉醒不可逆，可选字段，不升存档版本） */
+  awakened?: boolean;
 }
 
 // ============ 符文 ============
@@ -409,6 +413,8 @@ export interface RewardBundle {
   potionLarge: number;
   /** 符文粉尘（分解低星符文获得，用于定向重铸） */
   runeDust: number;
+  /** 契约石（剧情副本概率掉落 + 契约本刷取；用于签订星契契约与觉醒；可选，旧档缺省 0） */
+  contractStones?: number;
   fodderSpecies: string[];
   runeIds: string[];
 }
@@ -423,6 +429,8 @@ export interface RewardSummary {
   potionMedium: number;
   potionLarge: number;
   runeDust: number;
+  /** 契约石（签订契约 / 觉醒消耗） */
+  contractStones: number;
   fodders: { speciesId: string; monsterId: string; star?: number }[];
   runes: Rune[];
   levelUps: { monsterId: string; speciesId: string; from: number; to: number }[];
@@ -439,6 +447,8 @@ export interface Resources {
   gold: number;
   /** 符文粉尘（必填；用于符文定向重铸） */
   runeDust: number;
+  /** 契约石（必填；用于签订星契契约与觉醒；旧档经 mergePersisted 补 0） */
+  contractStones: number;
 }
 
 export interface Items {
@@ -498,6 +508,8 @@ export interface ResourceStageDef {
   unitExp: number;
   playerExp: number;
   potionDrops: { small: [number, number]; mediumChance: number; largeChance: number };
+  /** 单次契约石掉落范围（契约本用；缺省不产契约石） */
+  contractStones?: [number, number];
 }
 
 export interface DailyCounters {
@@ -507,6 +519,8 @@ export interface DailyCounters {
   dungeonClears: number;
   /** 当日资源本已扫荡次数（P1 第一批，每日重置） */
   resourceRuns: number;
+  /** 当日契约本已扫荡次数（每日重置；旧档经 mergePersisted 补 0） */
+  stoneRuns: number;
 }
 
 export interface DailyState {

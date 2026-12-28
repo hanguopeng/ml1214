@@ -10,9 +10,23 @@ import { useUi } from '../game/uiStore';
 import { getSpecies } from '../data/species';
 import { loreOf } from '../data/lore';
 import { RUNE_SETS, SLOT_NAMES } from '../data/runes';
-import { ELEMENTS, POTION_EXP, POTION_META, ROLES, STAR_UP_COST, formatNum } from '../game/constants';
+import { ELEMENTS, AWAKEN_STAT_PCT, POTION_EXP, POTION_META, ROLES, STAR_UP_COST, formatNum } from '../game/constants';
 import { computeBaseStats, maxLevelOf, runesOfMonster } from '../game/stats';
-import { SKILL_MAX_LEVEL, maxSkillLevelForStar, skillDescAt, skillLevelOf, skillUpgradeCost } from '../game/skills';
+import { SKILL_MAX_LEVEL, maxSkillLevelForStar, skillLevelOf, skillUpgradeCost } from '../game/skills';
+import {
+  AWAKEN_COST,
+  CONTRACT_TAG_LABEL,
+  STONE_NAME,
+  activeBranch,
+  awakenRequirements,
+  awakenText,
+  branchText,
+  branchesOf,
+  canSignStar,
+  contractResetRefund,
+  contractSignCost,
+  contractSkillDesc,
+} from '../game/contracts';
 import { unitExpProgress } from '../game/progression';
 import { playSfx } from '../audio/sfx';
 import type { PresetSlot } from '../game/types';
@@ -34,24 +48,30 @@ export function MonsterDetailModal() {
   const close = useUi((s) => s.closeMonster);
   const openRune = useUi((s) => s.openRune);
   const openStarUp = useUi((s) => s.openStarUp);
+  const openConfirm = useUi((s) => s.openConfirm);
   const toast = useUi((s) => s.toast);
   const setTab = useUi((s) => s.setTab);
   const [emptyHint, setEmptyHint] = useState(false);
   const [pickerSlot, setPickerSlot] = useState<number | null>(null);
   const [hdAnim, setHdAnim] = useState<SpriteAnimName>('idle');
   const [hdToken, setHdToken] = useState(0);
+  /** 觉醒成功态（光环演出，参照升星成功态） */
+  const [awakenedNow, setAwakenedNow] = useState(false);
 
   const monsters = useGame((s) => s.monsters);
   const team = useGame((s) => s.team);
   const runes = useGame((s) => s.runes);
   const items = useGame((s) => s.items);
   const gold = useGame((s) => s.resources.gold);
+  const runeDust = useGame((s) => s.resources.runeDust);
+  const stones = useGame((s) => s.resources.contractStones);
   const runePresets = useGame((s) => s.runePresets);
 
   useEffect(() => {
     setEmptyHint(false);
     setPickerSlot(null);
     setHdAnim('idle');
+    setAwakenedNow(false);
   }, [id]);
 
   const monster = monsters.find((m) => m.id === id);
@@ -204,6 +224,122 @@ export function MonsterDetailModal() {
     toast(`已删除方案 ${label}`, 'info');
   };
 
+  // ============ 星契契约 × 觉醒 ============
+  const branches = branchesOf(monster.speciesId);
+  const curBranch = activeBranch(monster);
+  const reqs = awakenRequirements(monster);
+  const canStarContract = canSignStar(monster.star);
+  const canAwaken =
+    !monster.awakened &&
+    reqs.every((r) => r.ok) &&
+    gold >= AWAKEN_COST.gold &&
+    runeDust >= AWAKEN_COST.runeDust &&
+    stones >= AWAKEN_COST.stones;
+
+  const failText = (reason?: string) =>
+    reason === 'star'
+      ? '达到 4★ 后才能签订星契契约'
+      : reason === 'gold'
+        ? '金币不足'
+        : reason === 'stones'
+          ? `${STONE_NAME}不足，可刷取契约本或剧情副本`
+          : reason === 'dust'
+            ? '符文粉尘不足'
+            : reason === 'level'
+              ? '需要满级 Lv.30'
+              : reason === 'contract'
+                ? '需要先签订星契契约'
+                : reason === 'awakened'
+                  ? '已觉醒（觉醒不可逆转）'
+                  : '该分支已生效';
+
+  const onSign = (branchId: string, name: string) => {
+    const res = useGame.getState().signContract(monster.id, branchId);
+    if (!res.ok || !res.cost) {
+      playSfx('error');
+      toast(failText(res.reason), 'error');
+      return;
+    }
+    playSfx('upgrade');
+    toast(
+      `${res.switched ? '已切换' : '已签订'}星契契约·${name}（-${formatNum(res.cost.gold)} 金币 / -${res.cost.stones} ${STONE_NAME}）`,
+      'success'
+    );
+  };
+
+  const onResetContract = (name: string) => {
+    const refund = contractResetRefund(sp.baseStar);
+    openConfirm({
+      title: '重置星契契约',
+      message: `确定重置「${name}」吗？\n将回到未签订状态并退还 ${formatNum(refund)} 金币（${STONE_NAME}不退）；已觉醒的灵兽重置后契约觉醒形态失效（觉醒本身不可逆）。`,
+      confirmLabel: '重置',
+      danger: true,
+      onConfirm: () => {
+        const res = useGame.getState().resetContract(monster.id);
+        if (!res.ok) {
+          playSfx('error');
+          toast('当前没有已签订的契约', 'error');
+          return;
+        }
+        playSfx('cancel');
+        toast(`已重置星契契约，退还 ${formatNum(res.refund ?? 0)} 金币`, 'info');
+      },
+    });
+  };
+
+  const onAwaken = () => {
+    openConfirm({
+      title: '觉醒',
+      message: `确定让「${sp.name}」觉醒吗？\n消耗 ${formatNum(AWAKEN_COST.gold)} 金币 + ${AWAKEN_COST.runeDust} 符文粉尘 + ${AWAKEN_COST.stones} ${STONE_NAME}；觉醒不可逆转，将获得全属性 +${Math.round(AWAKEN_STAT_PCT * 100)}%、3 技能质变与契约觉醒形态。`,
+      confirmLabel: '觉醒',
+      onConfirm: () => {
+        const res = useGame.getState().awaken(monster.id);
+        if (!res.ok) {
+          playSfx('error');
+          toast(failText(res.reason), 'error');
+          return;
+        }
+        playSfx('starup');
+        toast(`${sp.name} 觉醒成功！`, 'reward');
+        setAwakenedNow(true);
+      },
+    });
+  };
+
+  if (awakenedNow) {
+    const txt = curBranch ? branchText(curBranch, sp) : null;
+    return (
+      <Modal
+        title={`觉醒成功 · ${sp.name}`}
+        onClose={close}
+        testId="awaken-modal"
+        footer={
+          <Btn grow onClick={close} testId="awaken-ok">
+            完成
+          </Btn>
+        }
+      >
+        <div className="tc" data-testid="awaken-success" style={{ padding: '12px 6px' }}>
+          <div className="awaken-stage" data-testid="awaken-aura">
+            <span className="awaken-ring" />
+            <Sprite speciesId={monster.speciesId} scale={6} size={88} anim="idle" />
+          </div>
+          <div className="fs16 t-gold bold mt8">觉醒成功！</div>
+          <div className="fs12 mt6">
+            {sp.name} 全属性 +{Math.round(AWAKEN_STAT_PCT * 100)}%（生命 / 攻击 / 防御）
+          </div>
+          <div className="fs11 t-muted mt4">技能质变：{awakenText(sp)}</div>
+          {txt && curBranch && (
+            <div className="fs11 t-gold mt4" data-testid="awaken-branch-t2">
+              契约觉醒形态「{curBranch.name}」已生效：{txt.tier2}
+            </div>
+          )}
+          <div className="fs10 t-muted mt6">觉醒不可逆转；专属立绘将在后续美术版本中更新（当前为光环演出）。</div>
+        </div>
+      </Modal>
+    );
+  }
+
   const pct = (v: number) => `${Number(v.toFixed(1))}%`;
   /** 附加属性文本（符文/套装加成），无加成或四舍五入为 0 时省略 */
   const addText = (total: number, baseVal: number, fmt: (v: number) => string): string | null => {
@@ -261,7 +397,7 @@ export function MonsterDetailModal() {
     >
       {/* 头部 */}
       <div className="detail-hero mb8" style={elementVars(sp.element, 0.75) as CSSProperties}>
-        <div className={`detail-art ${monster.star >= 5 ? 'star-aura' : ''}`}>
+        <div className={`detail-art ${monster.star >= 5 ? 'star-aura' : ''} ${monster.awakened ? 'awaken-aura' : ''}`}>
           <div className="da-el">
             <ElementBadge element={sp.element} size="lg" />
           </div>
@@ -277,6 +413,7 @@ export function MonsterDetailModal() {
             <Tag color="dark">{el.name}属性</Tag>
             <Tag color="dark">{ROLES[sp.role].name}型</Tag>
             {inTeam && <Tag color="gold">出战中</Tag>}
+            {monster.awakened && <Tag color="gold">已觉醒</Tag>}
             {sp.isFodder && <Tag color="green">升星素材</Tag>}
             {monster.locked && <Tag color="blue">已锁定</Tag>}
           </div>
@@ -598,16 +735,112 @@ export function MonsterDetailModal() {
         })}
       </div>
 
+      {/* 星契契约 × 觉醒（2026-12-28）：每只固定 3 分支；tier1 4★ 可签订，tier2 觉醒后生效 */}
+      <div className="row between mb6">
+        <span className="fs12 t-gold">星契契约</span>
+        <span className="fs10 t-muted" data-testid="contract-stones">
+          {STONE_NAME} {stones}
+        </span>
+      </div>
+      <div className="contract-panel mb8" data-testid="contract-panel">
+        {!canStarContract && (
+          <div className="fs10 t-dim mb4" data-testid="contract-locked">
+            达到 4★ 后可签订星契契约（当前 {monster.star}★）
+          </div>
+        )}
+        {branches.map((br) => {
+          const on = monster.contract === br.id;
+          const txt = branchText(br, sp);
+          const cost = contractSignCost(sp.baseStar, !!monster.contract && !on);
+          const affordable = gold >= cost.gold && stones >= cost.stones;
+          return (
+            <div key={br.id} className={`contract-card ${on ? 'on' : ''}`} data-testid={`contract-branch-${br.id}`}>
+              <div className="row between gap6">
+                <span className="row gap4 wrap fs12 bold">
+                  {br.name}
+                  <Tag color="dark">{CONTRACT_TAG_LABEL[br.tag]}</Tag>
+                  {on && <Tag color="gold">已生效</Tag>}
+                </span>
+                {on ? (
+                  <Btn
+                    size="xs"
+                    variant="red"
+                    sfx={null}
+                    testId={`contract-reset-${br.id}`}
+                    onClick={() => onResetContract(br.name)}
+                  >
+                    重置
+                  </Btn>
+                ) : (
+                  <Btn
+                    size="xs"
+                    variant={canStarContract && affordable ? 'gold' : 'secondary'}
+                    sfx={null}
+                    disabled={!canStarContract || !affordable}
+                    testId={`contract-sign-${br.id}`}
+                    onClick={() => onSign(br.id, br.name)}
+                  >
+                    {monster.contract ? '切换' : '签订'}（{formatNum(cost.gold)} 金币+{cost.stones} {STONE_NAME}）
+                  </Btn>
+                )}
+              </div>
+              <div className="fs10 t-muted mt2">契约：{txt.tier1}</div>
+              <div className={`fs10 mt2 ${monster.awakened && on ? 't-gold' : 't-dim'}`} data-testid={`contract-t2-${br.id}`}>
+                觉醒形态：{txt.tier2}
+                {!monster.awakened ? '（觉醒后解锁）' : on ? '' : '（签订后生效）'}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="panel tight dark mb8" data-testid="awaken-panel">
+        <div className="row between mb4">
+          <span className="fs12 t-gold">
+            <Icon name="star" size={14} /> 觉醒
+          </span>
+          {monster.awakened ? <Tag color="gold">已觉醒</Tag> : <Tag color="dark">不可逆</Tag>}
+        </div>
+        {monster.awakened ? (
+          <div className="fs11" data-testid="awaken-done">
+            生命 / 攻击 / 防御 +{Math.round(AWAKEN_STAT_PCT * 100)}%；技能质变：{awakenText(sp)}
+            <div className="fs10 t-dim mt2">专属立绘将在后续美术版本中更新（当前为光环演出）。</div>
+          </div>
+        ) : (
+          <>
+            <div className="col gap2 mb4">
+              {reqs.map((r) => (
+                <div key={r.key} className={`fs11 ${r.ok ? 't-green' : 't-red'}`} data-testid={`awaken-req-${r.key}`}>
+                  {r.ok ? '✓' : '✗'} {r.text}
+                </div>
+              ))}
+            </div>
+            <div className="fs10 t-muted mb4" style={{ lineHeight: 1.5 }}>
+              觉醒后：生命 / 攻击 / 防御 +{Math.round(AWAKEN_STAT_PCT * 100)}%，3 技能质变「{awakenText(sp)}
+              」，并解锁已签契约分支的觉醒形态。觉醒不可逆转。
+            </div>
+            <div className="row between gap6 wrap">
+              <span className="fs10 t-muted">
+                消耗：{formatNum(AWAKEN_COST.gold)} 金币 + {AWAKEN_COST.runeDust} 粉尘 + {AWAKEN_COST.stones} {STONE_NAME}
+              </span>
+              <Btn size="xs" variant={canAwaken ? 'gold' : 'secondary'} sfx={null} disabled={!canAwaken} testId="awaken-btn" onClick={onAwaken}>
+                觉醒
+              </Btn>
+            </div>
+          </>
+        )}
+      </div>
+
       {/* 技能（可升级：只放大倍率 / 系数 / 概率，不动冷却；上限随星级解锁） */}
       <div className="row between mb6">
         <span className="fs12 t-gold">技能</span>
-        <span className="fs10 t-muted">升级消耗金币，技能上限随星级解锁</span>
+        <span className="fs10 t-muted">升级消耗金币，技能上限随星级解锁；契约 / 觉醒会同步改写技能效果</span>
       </div>
       {sp.skills.map((sk, i) => {
         const lv = skillLevelOf(monster, sk.id);
         const cap = maxSkillLevelForStar(monster.star);
         const cost = skillUpgradeCost(monster.star, lv);
-        const desc = skillDescAt(sk, lv);
+        const desc = contractSkillDesc(monster, sk, lv);
         const onUpgrade = () => {
           const res = useGame.getState().upgradeSkill(monster.id, sk.id);
           if (!res) {
@@ -637,7 +870,7 @@ export function MonsterDetailModal() {
               <div className="sk-desc">{desc}</div>
               {cost !== null && (
                 <div className="fs10 t-muted mt2" data-testid={`skill-next-${i}`}>
-                  下一级 Lv.{lv + 1}：{skillDescAt(sk, lv + 1)}
+                  下一级 Lv.{lv + 1}：{contractSkillDesc(monster, sk, lv + 1)}
                 </div>
               )}
               {cost !== null ? (
