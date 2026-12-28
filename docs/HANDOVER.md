@@ -1,6 +1,6 @@
 # 星契灵兽 · 项目交接文档（Handover）
 
-> 更新时间：2026-12-23　仓库：<https://github.com/hanguopeng/ml1214>（分支 `main`，W4 冻结功能提交 `ea3e82a`，后续体验/平衡迭代 `57e2892`，P1 第一批 `a83b5b5`，P1 内容扩容第一批 `88f0cbe`，P1 技能升级见 `git log` 最新提交；CI 以最近一次 Actions 为准）
+> 更新时间：2026-12-25　仓库：<https://github.com/hanguopeng/ml1214>（分支 `main`，W4 冻结功能提交 `ea3e82a`，后续体验/平衡迭代 `57e2892`，P1 第一批 `a83b5b5`，P1 内容扩容第一批 `88f0cbe`，P1 技能升级 `09e52fc`，P1 HD 原型 `018fdb7`，2026-12-25 试玩修复 `bfec2f5`，闭环验收见 `git log` 最新提交；CI 以最近一次 Actions 为准）
 > 读者：任何接手本项目的开发者 / 策划 / 测试 / 智能体。**读完本文 + `README.md` + `docs/ROADMAP_REVIEW.md` 即可继续推进，不需要之前的任何对话上下文。**
 > 文档关系：`README.md` = 项目说明书（玩法 / 架构 / 命令 / 部署）；`docs/ROADMAP_REVIEW.md` = 4 周计划的评审纪要与最终方案（决策依据）；**本文 = 交接手册（当前进度、关键机制、下一步怎么做、怎么排错）**。
 
@@ -11,15 +11,15 @@
 - **项目**：星契灵兽（Starbond Familiars）——Q 版像素风回合制灵兽养成 RPG，纯前端（React 19 + TS + Vite 8 + Zustand 5），H5 / PWA，数据全本地。
 - **现在能玩到什么**：完整单机核心循环已可玩——召唤（单抽/十连/保底/首十连必出 5★）→ 带狗粮升级 → 升星突破 → 符文（强化/套装/方案/一键配装/定向重铸/分解/锁定）→ 故事 6 章 24 关 + 符文秘境 15 层（可扫荡）→ 任务/每日/成就/图鉴里程碑/商店/编队；**W2 起新档有 7 步新手引导链（召唤 → 1-1 → 1-4 → 秘境 1 层 → 初次编队 → 首次升星 → 首次配装）与首场战斗教学**；**W3 起有 7 日累计签到、星塔 30 层（不耗体力）、塔顶周常计分关（8 回合限时冲分）、符文粉尘循环（分解低星 → 定向重铸副属性）、行动条冷却数字**；**W4 起设置页有只读生涯统计折叠面板、BGM 合成器按场景切换变体，PWA 新版本激活后会提示刷新**。**2026-12-18 后续迭代（提交 `57e2892`）**：任务/每日/成就可领取条目置顶、自动战斗开关跨战斗保留、关卡仅展示去重后的「出场怪物」、普通关/BOSS 关灵兽掉率当时降为 5%/10%（2026-12-25 调整为 20%/35%）、护盾总量上限目标生命 50% 并同步校准 8 个护盾技能；同时统一放大界面可读性字号、灵兽详情属性面板改为「基础 + 附加」。**P1 第一批（2026-12-21）**：冒险页新增第 4 页签「资源本」（每日 3 次 × 5 体力、复用扫荡、只产金币 / 灵露 / 经验，不产符文灵兽）、设置页新增「省电模式」开关（压缩装饰动画并停止精灵帧循环，不升存档版本）。**P1 内容扩容第一批（2026-12-21，`CONTENT_VERSION = '5'`）**：故事模式新增第 6 章「星海彼岸」4 关（6-1 潮声浅湾 ~ 6-4 星海王座，BOSS 5★ 星海鲲鹏，敌人 5★ Lv.28~30）、4 只新灵兽（5★ 星海鲲鹏 / 4★ 炎甲兽 / 4★ 圣辉天马 / 3★ 浪尾水獭，共 29 只，均有专属立绘与攻击关键帧）、2 套新符文「破军 / 圣佑」（只复用 `SetBonus` 现有字段，只在第 6 章掉落、不进秘境 1~15 层）、图鉴里程碑与成就补 29 / 24 档（旧档已领取不受影响）。**P1 技能升级（2026-12-23，`CONTENT_VERSION = '6'`）**：灵兽详情页每个技能可消耗金币升级（上限随星级解锁 `clamp(star-1,1,5)`，每级 +8%，只放大伤害倍率 / 治疗与护盾系数 / 状态概率，不动冷却与结构性参数；描述按模板重新生成；敌方始终 Lv.1；`Monster.skillLv` 可选字段，旧档免迁移）；并同步完成首屏瘦身（音频合成器经 `sfxBridge` 懒加载、`Onboarding` 懒加载、灵兽档案 `lore` 拆到 `src/data/lore.ts`），首屏 JS 121.0 KB（余 19.0 KB）。**P1 HD 原型（2026-12-23，评估用）**：九尾天狐 48×48（40×40 安全区）HD 原型（待机 4 / 攻击 3 / 受击 2 帧，`src/art/sprites-hd.json` 4.6 KB 懒加载）+ `FrameOp.over` 覆盖补丁 + 灵兽详情「HD 原型预览（评估用）」并排面板；**正式美术 gate 仍待人工盲测，战斗与其余界面维持 16~20px 占位立绘**。玩法细节见 `README.md` 第二节。
 - **工程现状**：**W1 工程包 + W2「首小时」+ W3「留存」+ W4「冻结」自动化项 + 2026-12-18 后续体验/平衡迭代（`57e2892`）均已完成并推送**。W1：存档迁移链与导出导入、ErrorBoundary 与全局错误捕获、本地埋点 13 事件与诊断导出、字体去 woff、SW 预缓存清单与离线验收、E2E 加固、CI。W2：平衡测试改为阈值断言闸门、3 处数值微调校准、6 步引导链 + 引导细节、首十连必出 5★、战斗可读性前两项 + 策略面板、战斗 seed 记录、**体积预算转 fail**。W3：**存档升到 version 2**、符文定向重铸 / 分解 / 锁定、星塔 30 层、塔顶周常计分关、7 日累计签到、行动条冷却数字、战斗定义注册表 `getBattleDef`。W4：**修 E2E flaky**、**SW 构建哈希注入 + 新版本刷新提示**（离线验收 8 步）、**生涯统计折叠面板**（只读）、**合成器 5 场景变体**、美术 D3 gate 记录（原型未就绪 → 不过，维持 16~20px）、N6 内测口径文档。后续迭代：任务排序、自动战斗持久化、出场怪物去重、灵兽掉率 5%/10%、护盾 50% 上限与 8 技能校准、可读性字号与属性面板改造。**P1 第一批（2026-12-21）**：**资源本独立轻入口**（`src/data/resource.ts`、`sweepResource`、`DailyCounters.resourceRuns`、冒险页第 4 页签）、**省电模式开关**（`settings.powerSave`、`src/game/powerSave.ts`、`html.power-save` CSS、`Sprite` 停帧、设置页开关）、`CONTENT_VERSION` 升到 `'4'`。**P1 内容扩容第一批（2026-12-21）**：`RuneSetId` 增 `breaker / aegis`（`data/runes.ts` 定义 2/4 件复合词条，仅第 6 章 `STORY_RUNE_SETS[6]` 掉落）、`data/species.ts` 增 4 只新灵兽（`kunpeng / yanjia / tianma / shuita`）、`data/stages.ts` 增第 6 章 4 关、`scripts/build_sprites.py` 增 4 套立绘 + 攻击关键帧并重生成 `src/art/sprites.json`（47.6 KB）、`data/collection.ts` 增 `c_29`、`data/achievements.ts` 增 `a_stage_24 / a_codex_29`、`CONTENT_VERSION` 升到 `'5'`。**P1 技能升级（2026-12-23）**：`src/game/skills.ts`（`maxSkillLevelForStar / skillLevelOf / skillUpgradeCost / skillLevelFactor / scaleSkillEffects / describeEffects / skillDescAt / scaleSkill`）、`Monster.skillLv?`、store `upgradeSkill`、`buildAllyUnits` 按等级缩放（敌方保持 Lv.1）、`MonsterDetailModal` 技能区升级 UI、`tests/skills.test.ts` 8 项、e2e 第 11 步技能升级断言；**首屏瘦身**：`src/audio/sfxBridge.ts`（合成器懒加载）、`Onboarding` 改 `lazy`、`src/data/lore.ts`（29 条灵兽档案，`Species.lore` 改为可选、`species.ts` 不再写 `lore`），首屏 JS 123.7→121.0 KB；`CONTENT_VERSION` 升到 `'6'`（2026-12-25 试玩修复升到 `'7'`）。**P1 HD 原型（2026-12-23）**：`scripts/build_hd_sprites.py` → `src/art/sprites-hd.json`（九尾天狐 48×48，40×40 安全区，idle 4 / attack 3 / hit 2 帧，4.6 KB raw）、`src/art/frames.ts` 新增 `FrameOp.over` + `ms`、`src/art/hd.ts`（动态 import 懒加载 chunk 4.53 KB）+ `src/components/HdSprite.tsx`、`MonsterDetailModal` 的 `hd-prototype` 面板（仅 jiuwei）、`scripts/hd-gate.mjs`（`npm run hd:gate` 截图与耗时）、`tests/hd.test.ts` 10 项。CI 流程：`npm ci → typecheck → 192 单测 → build → budget:strict → e2e 30 步 → 离线验收 8 步`。
-- **下一步**：**P1 第一批、P1 内容扩容第一批、P1 技能升级与 P1 HD 原型（九尾天狐 48×48 + 前端支持，评估用）均已完成（2026-12-23）**；继续按 `docs/ROADMAP_REVIEW.md` P1 推进——**HD 美术 gate 重启**（原型与前端已交付，待负责人组织 ≥5 人盲测（含 ≥3 新玩家）与真机掉帧测量，见 `docs/W4_ART_GATE.md`）、**Android Capacitor 壳**（有留存 / 资质门槛，见 §4 末尾与路线图 D6 / D11 / D12）。**注意首屏 JS 余量 19.0 KB（121.0/140）、全部 JS 余量 20.3 KB（179.7/200）**，下一批内容/功能动手前先把新数据或精灵拆到懒加载 chunk（参考 `towerFloors.ts` / `data/lore.ts` / `art/hd.ts`）。**门禁状态**：W2 真人试玩已关闭（2026-12-19，2 名玩家、无明显卡点，低于 ≥3 名口径缺口 1 名，见 `docs/W2_PLAYTEST.md`）；跨自然日 ≥2 天回归窗口已满足（12-18 + 12-21 两次 `verify:all` 全绿）；**真机 PWA 验收按负责人 2026-12-21 决定延后**（发正式对外内测包前补做）。内测口径见 `docs/INTERNAL_TEST_CRITERIA.md`。
+- **下一步**：**P1 第一批、P1 内容扩容第一批、P1 技能升级与 P1 HD 原型（九尾天狐 48×48 + 前端支持，评估用）均已完成（2026-12-23）**；继续按 `docs/ROADMAP_REVIEW.md` P1 推进——**HD 美术 gate 重启**（原型与前端已交付，待负责人组织 ≥5 人盲测（含 ≥3 新玩家）与真机掉帧测量，见 `docs/W4_ART_GATE.md`）、**Android Capacitor 壳**（有留存 / 资质门槛，见 §4 末尾与路线图 D6 / D11 / D12）。**注意首屏 JS 余量 17.7 KB（122.3/140）、全部 JS 余量 14.3 KB（185.7/200）**，下一批内容/功能动手前先把新数据或精灵拆到懒加载 chunk（参考 `towerFloors.ts` / `data/lore.ts` / `art/hd.ts`）。**门禁状态**：W2 真人试玩已关闭（2026-12-19，2 名玩家、无明显卡点，低于 ≥3 名口径缺口 1 名，见 `docs/W2_PLAYTEST.md`）；跨自然日 ≥2 天回归窗口已满足（12-18 + 12-21 两次 `verify:all` 全绿）；**真机 PWA 验收按负责人 2026-12-21 决定延后**（发正式对外内测包前补做）。内测口径见 `docs/INTERNAL_TEST_CRITERIA.md`。
 - **三条命令上手**：
   ```bash
   npm install
-  npm run verify       # typecheck + 192 单测 + build + budget（约 10 秒，日常提交前跑）
+  npm run verify       # typecheck + 196 单测 + build + budget（约 10 秒，日常提交前跑）
   npm run verify:all   # 再加 e2e 30 步 + 离线验收 8 步（约 2 分钟，推送前跑）
   ```
 - **进度看板**：W1 ✅（`1577b9f`）→ W2 ✅（`3b996e8`）→ W3 ✅（`e6df333`）→ W4 ✅（`ea3e82a`）→ 后续迭代 ✅（`57e2892`）→ P1 第一批 ✅（省电模式 + 资源本，`a83b5b5`）→ P1 内容扩容第一批 ✅（2 套新符文 + 4 只新灵兽 + 第 6 章，`88f0cbe`）→ **P1 技能升级 ✅（技能升级 + 首屏瘦身，`09e52fc`）**→ **P1 HD 原型 ✅（九尾天狐 48×48 原型 + 前端支持，评估用；正式 gate 待人工盲测）**。每周排期、决策门、停止线见 `docs/ROADMAP_REVIEW.md` 第五、六节与「执行进度快照」。
-- **当前基线**：`main` 含 P1 技能升级（`09e52fc`）与 P1 HD 原型（2026-12-23）；本地 `npm run verify:all` 全绿（**192 单测 / 17 文件** / e2e 30 步 / 离线 8/8 / 预算 9 项 PASS；首屏 JS 121.0/140 KB，余 19.0 KB；全部 JS 179.7/200 KB；最大懒加载 chunk 19.7/60 KB；`sprites.json` 47.6/60 KB；`sprites-hd.json` 4.6/80 KB；SW 预缓存 29 条）。**接手无需重做任何前置；门禁仅剩「真机 PWA 验收（已延后）」与「HD 美术正式 gate（盲测待人工）」两项人工项；可直接基于本基线继续 P1 后续（先读 §1.6 / §1.10 / §1.11 与体积余量）。**
+- **当前基线**：`main` 含试玩修复（`bfec2f5`）与闭环验收（2026-12-25，`CONTENT_VERSION = '8'`）；本地 `npm run verify:all` 全绿（**196 单测 / 18 文件** / e2e 30 步 / 离线 8/8 / 预算 9 项 PASS；首屏 JS 122.3/140 KB，余 17.7 KB；全部 JS 185.7/200 KB，余 14.3 KB；最大懒加载 chunk 21.9/60 KB；`sprites.json` 47.6/60 KB；`sprites-hd.json` 4.6/80 KB；SW 预缓存 29 条）。**接手无需重做任何前置；门禁仅剩「真机 PWA 验收（已延后）」与「HD 美术正式 gate（盲测待人工）」两项人工项；可直接基于本基线继续 P1 后续（先读 §1.6 / §1.10 / §1.11 与体积余量）。**
 
 ---
 
@@ -104,10 +104,10 @@
 | 项目 | 结果 |
 | --- | --- |
 | 类型检查 | `tsc --noEmit` 通过 |
-| 单元测试 | **192 / 192**（17 个文件：battle 16、sprites 10、systems 17、content 11、progression 7、migration 24、telemetry 8、runes 6、gacha 7、balance 4、tutorial 7、readability 2、w3 31、w4 6、p1 13、skills 8、**hd 10**） |
+| 单元测试 | **196 / 196**（18 个文件：battle 16、sprites 10、systems 17、content 11、progression 7、migration 24、telemetry 8、runes 6、gacha 7、balance 4、tutorial 7、readability 2、w3 31、w4 6、p1 13、skills 8、hd 10、**acceptance 4**） |
 | E2E | **30 / 30**（`scripts/e2e.mjs`，Playwright + vite preview 4173；第 8 步「新内容：第 4/6 章解锁与秘境 11~15 层」含第 6 章入口与 6-1~6-4 断言；第 11 步灵兽详情含**技能升级断言（扣 6000 金币、`skillLv.chiyan_s1 = 2`、`Lv.2/3` 标签、截图 `12b-skill-upgrade.png`）**；第 20 步「资源本」；设置步骤含省电模式断言与动态 `/29`、生涯 `/24 关`；埋点步骤为第 28 步） |
 | 离线验收 | **8 / 8**（`scripts/e2e-offline.mjs`，`context.setOffline(true)`；W4 新增「新版本发布：SW 更新激活并显示刷新提示」） |
-| 体积预算（gzip / raw，fail 模式） | 首屏 JS **121.0/140 KB（余 19.0 KB）** · 首屏 JS+CSS 139.6/170 KB · 全部 JS **179.7/200 KB（余 20.3 KB）** · CSS 18.6/32 KB · 最大懒加载 chunk 19.7/60 KB · 单图 194.4/250 KB · 图片总量 600.7/800 KB · `sprites.json` 47.6/60 KB · woff2 600.4/700 KB —— 9 项全部 PASS；另 `sprites-hd.json` 4.6/80 KB（raw，不在 budget.json 的 9 项内，由 `tests/hd.test.ts` 断言 ≤80 KB） |
+| 体积预算（gzip / raw，fail 模式） | 首屏 JS **122.3/140 KB（余 17.7 KB）** · 首屏 JS+CSS 141.9/170 KB · 全部 JS **185.7/200 KB（余 14.3 KB）** · CSS 19.5/32 KB · 最大懒加载 chunk 21.9/60 KB · 单图 194.4/250 KB · 图片总量 600.7/800 KB · `sprites.json` 47.6/60 KB · woff2 600.4/700 KB —— 9 项全部 PASS；另 `sprites-hd.json` 4.6/80 KB（raw，不在 budget.json 的 9 项内，由 `tests/hd.test.ts` 断言 ≤80 KB） |
 | 构建产物 | `dist/` 含 `index.html`、`assets/*`（2 woff2、4 webp、各屏幕与弹窗懒加载 JS、`vendor`、入口 JS/CSS、音频合成器 / 灵兽档案 / `sprites-hd` 等懒加载 chunk）、`sw.js`（已注入构建哈希）、`sw-manifest.json`（29 条） |
 | CI | GitHub Actions：`npm ci → typecheck → test → build → budget:strict → playwright install --with-deps chromium → e2e → e2e:offline`，push / PR 到 `main` 自动触发，归档 `preview/e2e` 与 `dist/sw-manifest.json`；最近已知 run（`09e52fc`，P1 技能升级 + 首屏瘦身 + 预算放宽）为 success，HD 原型推送后以 Actions 最近一次为准 |
 
@@ -370,7 +370,7 @@
 - 测量口径：解析 `dist/index.html` 的入口 `<script src>` 与 `<link rel="modulepreload">` 得「首屏 JS」、`<link rel="stylesheet">` 得「首屏 CSS」；其余 `dist/assets/*.js` 按懒加载 chunk 统计；gzip 用 Node `zlib.gzipSync` 默认等级；图片 / `sprites.json` / woff2 按 raw 大小。额外检查：`dist/assets` 出现 `.woff` 会 WARN。
 - 阈值（gzip，除非注明 raw）：首屏 JS ≤**140 KB**、首屏 JS+CSS ≤**170 KB**、全部 JS ≤**200 KB**（以上三项 2026-12-23 负责人决定放宽：原 125 / 155 / 180，**后续优化时再收紧**）、CSS ≤32 KB、最大懒加载 chunk ≤60 KB、单图 ≤250 KB（raw）、图片总量 ≤800 KB（raw）、`sprites.json` ≤60 KB（raw）、woff2 总量 ≤700 KB（raw）。
 - 模式：`budget.json` 的 `enforce` 为 **`true`（W2 D5 起）**，超限即退出码 1 失败；`node scripts/check-budget.mjs --strict`（`npm run budget:strict`，CI 使用）等价。W1 阶段为 `enforce: false` 只 WARN。
-- 当前余量（**2026-12-23 负责人决定放宽预算后**：首屏 JS 125→140 KB、首屏 JS+CSS 155→170 KB、全部 JS 180→200 KB，后续优化时再收紧）：**首屏 JS 121.0/140 KB（余 19.0 KB）**、**全部 JS 179.7/200 KB（余 20.3 KB）**、`sprites.json` 47.6/60 KB、`sprites-hd.json` 4.6/80 KB（raw，懒加载 chunk 4.53 KB / gzip 1.25 KB）、woff2 600.4/700 KB。首屏新增逻辑尽量放进懒加载 chunk（`App.tsx` 已按屏幕/弹窗/`Onboarding` `React.lazy`；W2 引导卡与 tutorial.css 已分别落在 `HomeScreen` 懒加载 chunk 与入口 CSS；W3 的 30 层波次已拆到懒加载的 `towerFloors.ts`；W4 的生涯统计在懒加载的 `SettingsModal` 内、只读 helper 在 `career.ts`；后续迭代的 `sortMissionViews / previewEnemies / computeBaseStats` 均随各自懒加载模块/数据入口进入；P1 的资源本 UI 在懒加载的 `AdventureScreen` chunk，但 `src/data/resource.ts`、`sweepResource`、`powerSave.ts` 进了首屏；内容扩容第一批的 `species.ts` 4 只新灵兽、`stages.ts` 第 6 章、`runes.ts` 2 套新符文、`collection.ts` / `achievements.ts` 新档位共占约 2.9 KB，使首屏余量从 4.2 KB 降到 1.3 KB；**2026-12-23 首屏瘦身三项（音频合成器 `sfxBridge` 懒加载、`Onboarding` 懒加载、灵兽档案拆 `data/lore.ts`）把首屏从 123.7 降到 121.0 KB，同时技能升级 `skills.ts` 进入首屏（约 +1.2 KB），瘦身后净余 4.0 KB；全部 JS 因新 chunk 增至 177.0 KB**；**同日负责人决定放宽预算上限（125→140 / 155→170 / 180→200），放宽后余量 19.0 KB / 23.0 KB，后续优化时再收紧**；**P1 HD 原型（`art/hd.ts` + `sprites-hd.json` + `HdSprite` 懒加载 chunk）使全部 JS 由 177.0 增至 179.7 KB（余 20.3 KB），首屏不变（121.0/140，余 19.0 KB），最大懒加载 chunk 19.7/60 KB**；CSS 18.6/32 KB 仍有余量）。
+- 当前余量（**2026-12-23 负责人决定放宽预算后**：首屏 JS 125→140 KB、首屏 JS+CSS 155→170 KB、全部 JS 180→200 KB，后续优化时再收紧）：**首屏 JS 121.0/140 KB（余 19.0 KB）**、**全部 JS 179.7/200 KB（余 20.3 KB）**、`sprites.json` 47.6/60 KB、`sprites-hd.json` 4.6/80 KB（raw，懒加载 chunk 4.53 KB / gzip 1.25 KB）、woff2 600.4/700 KB。首屏新增逻辑尽量放进懒加载 chunk（`App.tsx` 已按屏幕/弹窗/`Onboarding` `React.lazy`；W2 引导卡与 tutorial.css 已分别落在 `HomeScreen` 懒加载 chunk 与入口 CSS；W3 的 30 层波次已拆到懒加载的 `towerFloors.ts`；W4 的生涯统计在懒加载的 `SettingsModal` 内、只读 helper 在 `career.ts`；后续迭代的 `sortMissionViews / previewEnemies / computeBaseStats` 均随各自懒加载模块/数据入口进入；P1 的资源本 UI 在懒加载的 `AdventureScreen` chunk，但 `src/data/resource.ts`、`sweepResource`、`powerSave.ts` 进了首屏；内容扩容第一批的 `species.ts` 4 只新灵兽、`stages.ts` 第 6 章、`runes.ts` 2 套新符文、`collection.ts` / `achievements.ts` 新档位共占约 2.9 KB，使首屏余量从 4.2 KB 降到 1.3 KB；**2026-12-23 首屏瘦身三项（音频合成器 `sfxBridge` 懒加载、`Onboarding` 懒加载、灵兽档案拆 `data/lore.ts`）把首屏从 123.7 降到 121.0 KB，同时技能升级 `skills.ts` 进入首屏（约 +1.2 KB），瘦身后净余 4.0 KB；全部 JS 因新 chunk 增至 177.0 KB**；**同日负责人决定放宽预算上限（125→140 / 155→170 / 180→200），放宽后余量 19.0 KB / 23.0 KB，后续优化时再收紧**；**P1 HD 原型（`art/hd.ts` + `sprites-hd.json` + `HdSprite` 懒加载 chunk）使全部 JS 由 177.0 增至 179.7 KB（余 20.3 KB），首屏不变（121.0/140，余 19.0 KB），最大懒加载 chunk 19.7/60 KB**；CSS 18.6/32 KB 仍有余量）。**2026-12-25 试玩修复（`bfec2f5`）与闭环验收后：首屏 JS 122.3/140 KB（余 17.7 KB）、首屏 JS+CSS 141.9/170 KB、全部 JS 185.7/200 KB（余 14.3 KB）、CSS 19.5/32 KB、最大懒加载 chunk 21.9/60 KB。**
 
 ### 3.7 字体
 
@@ -486,30 +486,32 @@ git add <明确列出的文件> && git commit -m "..." && git push origin main
 
 ## 7. 交接检查清单（接手第一天 / 给接手的智能体）
 
-**0. 当前状态一句话**：W1 / W2 / W3 / W4 + 2026-12-18 体验/平衡迭代（`57e2892`）+ **2026-12-21 P1 第一批（省电模式 + 资源本，`a83b5b5`）** + **2026-12-21 P1 内容扩容第一批（2 套新符文「破军 / 圣佑」+ 4 只新灵兽 + 第 6 章「星海彼岸」，`88f0cbe`）** + **2026-12-23 P1 技能升级 + 首屏瘦身（`09e52fc`，`CONTENT_VERSION = '6'`）** + **2026-12-23 P1 HD 原型（九尾天狐 48×48 + 前端支持，评估用）**已完成并推送，基线全绿（**192 单测 / 17 文件** / e2e 30/30 / 离线 8/8 / 预算 9 项 PASS；首屏 JS 121.0/140，余 **19.0 KB**；全部 JS 179.7/200，余 20.3 KB）；**门禁剩两项人工项**：① 真机 PWA 验收（已延后）；② HD 美术正式 gate（盲测 ≥5 人含 ≥3 新玩家 + 真机掉帧测量，原型已就绪）；W2 真人试玩已关闭（2 名、缺口 1 名）、跨日 ≥2 天回归窗口已满足（见第 4 节、`docs/W4_FREEZE_REPORT.md` §8、`docs/INTERNAL_TEST_CRITERIA.md`、`docs/W2_PLAYTEST.md`、`docs/W4_ART_GATE.md`）。不需要任何之前的对话上下文，读本文（尤其 §1.6 / §1.7 / §1.8 / §1.9 / §1.10 / §1.11 / §3 / §6 / §7）+ `README.md` + `docs/ROADMAP_REVIEW.md` 即可接手；下一个需求按 P1 后续（HD 美术 gate 重审 / Capacitor 壳）从当前基线继续，**动手前先看首屏余量 19.0 KB 与全部 JS 余量 20.3 KB**。
+**0. 当前状态一句话**：W1 / W2 / W3 / W4 + 2026-12-18 体验/平衡迭代（`57e2892`）+ **P1 第一批（省电模式 + 资源本，`a83b5b5`）** + **P1 内容扩容第一批（2 套新符文 + 4 只新灵兽 + 第 6 章，`88f0cbe`）** + **P1 技能升级 + 首屏瘦身（`09e52fc`）** + **P1 HD 原型（`018fdb7`）** + **2026-12-25 试玩修复（`bfec2f5`）** + **2026-12-25 闭环验收（`CONTENT_VERSION = '8'`）**已完成并推送，基线全绿（**196 单测 / 18 文件** / e2e 30/30 / 离线 8/8 / 预算 9 项 PASS；首屏 JS 122.3/140，余 **17.7 KB**；全部 JS 185.7/200，余 **14.3 KB**）；**门禁剩两项人工项**：① 真机 PWA 验收（已延后）；② HD 美术正式 gate（盲测 ≥5 人含 ≥3 新玩家 + 真机掉帧测量，原型已就绪）；W2 真人试玩已关闭（2 名、缺口 1 名）、跨日 ≥2 天回归窗口已满足（见第 4 节、`docs/W4_FREEZE_REPORT.md` §8、`docs/INTERNAL_TEST_CRITERIA.md`、`docs/W2_PLAYTEST.md`、`docs/W4_ART_GATE.md`）。不需要任何之前的对话上下文，读本文（尤其 §1.6 / §1.7 / §1.8 / §1.9 / §1.10 / §1.11 / §3 / §6 / §7）+ `README.md` + `docs/ROADMAP_REVIEW.md` 即可接手；下一个需求按 P1 后续（HD 美术 gate 重审 / Capacitor 壳）从当前基线继续，**动手前先看首屏余量 17.7 KB 与全部 JS 余量 14.3 KB**。
 
 - [ ] `git clone https://github.com/hanguopeng/ml1214.git && cd ml1214 && npm ci`
-- [ ] `npm run verify`（约 10 秒）→ 全绿（typecheck + 192 单测 + build + 预算 9 项 PASS）；`npm run verify:all`（约 2 分钟）→ 全绿（再加 e2e 30/30 + 离线 8/8）；`npm run hd:gate` → 生成 HD 原型对比截图与尺寸 / 首帧耗时（需先 build）
-- [ ] 读 `README.md`（玩法 + 架构）、`docs/ROADMAP_REVIEW.md`（执行进度快照、D4/D5/D6/D7/D11/D12、第五节排期、第六节决策门）、本文第 1.6 / 1.7 / 1.8 / 1.9 / 1.10 / 1.11 / 3 / 4 / 6 / 7 节、`docs/W4_FREEZE_REPORT.md`、`docs/W4_ART_GATE.md`；重点确认护盾上限、掉率、任务排序、自动战斗持久化、出场怪物聚合、资源本与省电模式、新符文掉落约束（只在第 6 章、不进秘境）、第 6 章平衡阈值、技能升级规则（只放大倍率/系数/概率、敌方 Lv.1、上限随星级）与 HD 原型约定（评估用、生产仍 16~20px、`FrameOp.over` 覆盖语义）
+- [ ] `npm run verify`（约 10 秒）→ 全绿（typecheck + 196 单测 + build + 预算 9 项 PASS）；`npm run verify:all`（约 2 分钟）→ 全绿（再加 e2e 30/30 + 离线 8/8）；`npm run hd:gate` → 生成 HD 原型对比截图与尺寸 / 首帧耗时（需先 build）
+- [ ] 读 `README.md`（玩法 + 架构）、`docs/ROADMAP_REVIEW.md`（执行进度快照、D4/D5/D6/D7/D11/D12、第五节排期、第六节决策门）、本文第 1.6 ~ 1.13 / 3 / 4 / 6 / 7 节、`docs/W4_FREEZE_REPORT.md`、`docs/W4_ART_GATE.md`；重点确认护盾上限、掉率、任务排序、自动战斗持久化、出场怪物聚合、资源本与省电模式、新符文掉落约束（只在第 6 章、不进秘境）、第 6 章平衡阈值、技能升级规则（只放大倍率/系数/概率、敌方 Lv.1、上限随星级）与 HD 原型约定（评估用、生产仍 16~20px、`FrameOp.over` 覆盖语义）
 - [ ] 打开 <https://github.com/hanguopeng/ml1214/actions> 确认最近一次 main 推送的 CI 为 success
 - [ ] 确认本机无残留的 4173 预览进程（`netstat -ano | grep ':4173' | grep LISTEN` → `taskkill //PID <pid> //F`），否则 e2e 会报「预览服务与当前 dist 不一致」
 - [ ] 与负责人确认：真机 PWA 安装 + 离线 + 更新提示验收的补做时间（当前延后，发正式对外内测包前必须完成）
-- [ ] 按 `docs/ROADMAP_REVIEW.md` 排 P1 后续：HD 美术 gate 重审（原型已交付，组织 ≥5 人盲测含 ≥3 新玩家 + 真机掉帧测量，见 `docs/W4_ART_GATE.md`）/ Android Capacitor 壳（有留存与资质门槛）；**先评估体积预算（首屏余 19.0 KB、全部 JS 余 20.3 KB），下一批内容先把新数据拆懒加载**
+- [ ] 按 `docs/ROADMAP_REVIEW.md` 排 P1 后续：HD 美术 gate 重审（原型已交付，组织 ≥5 人盲测含 ≥3 新玩家 + 真机掉帧测量，见 `docs/W4_ART_GATE.md`）/ Android Capacitor 壳（有留存与资质门槛）；**先评估体积预算（首屏余 17.7 KB、全部 JS 余 14.3 KB），下一批内容先把新数据拆懒加载**
 - [ ] 每个 PR/提交保持 `npm run verify:all` 全绿；推送到 `main` 自动触发 CI
 
-**改代码前必须知道的 11 条红线**（详见第 3、6 节）：
+**改代码前必须知道的 12 条红线**（详见第 3、6 节）：
 
 1. 存档键名 `starbond-save-v1` 不要改；结构变更走 `CURRENT_SAVE_VERSION` + `MIGRATIONS[n]`（当前 v2），新字段同步 `types.ts` / `createInitialState` / `cloneData` / `pickData` / `mergePersisted`。
 2. `public/sw.js` 的 `caches.match` 必须保留 `{ ignoreVary: true }`（否则离线全挂）；`public/sw.js` 的 `SW_BUILD = '__STARBOND_BUILD_HASH__'` 占位符必须保留（构建时由 `vite.config.ts` 注入，缺失会构建失败）。
 3. `src/styles/fonts.css` 只保留 woff2 `@font-face`，不要恢复 `@fontsource` CSS 导入（会带回 1.47 MB woff）。
-4. 首屏 JS 预算 121.0/140（余 19.0 KB，fail 模式；2026-12-23 负责人由 125 放宽，后续优化时再收紧）、全部 JS 179.7/200（余 20.3 KB）：新页面 / 重数据仍优先放懒加载 chunk（参考 `towerFloors.ts`、`data/lore.ts`、`sprites-hd.json`），`App.tsx` 已按屏幕 / 弹窗 / `Onboarding` `React.lazy`；首屏组件音频只走 `sfxBridge`。
+4. 首屏 JS 预算 122.3/140（余 17.7 KB，fail 模式；2026-12-23 负责人由 125 放宽，后续优化时再收紧）、全部 JS 185.7/200（余 14.3 KB）：新页面 / 重数据仍优先放懒加载 chunk（参考 `towerFloors.ts`、`data/lore.ts`、`sprites-hd.json`），`App.tsx` 已按屏幕 / 弹窗 / `Onboarding` `React.lazy`；首屏组件音频只走 `sfxBridge`。
 5. 时间一律走 `clockNow()` / `setClock()`（不要直接 `Date.now()` / `new Date()`）；战斗随机走注入 seed（`mulberry32`）。
-6. 数值闸门：`tests/balance.test.ts`（n=100）与 `tests/w3.test.ts`（n=20）改数据后必须重跑并重新校准；`tests/content.test.ts` 的 6-1~6-4 平衡冒烟（`r61 ≥ 0.6`、`r62 ≥ 0.4`、`r63 ≤ 0.6`、`r64 ≤ 0.5`）同样是闸门；阈值改动在提交说明写理由。护盾系数改动同时同步 `species.ts` 描述与 `tests/content.test.ts` 期望表。
+6. 数值闸门：`tests/balance.test.ts`（n=100）与 `tests/w3.test.ts`（n=20）改数据后必须重跑并重新校准；`tests/content.test.ts` 的 6-1~6-4 平衡冒烟（`r61 ≥ 0.6`、`r62 ≥ 0.4`、`r63 ≤ 0.6`、`r64 ≤ 0.5`）同样是闸门；阈值改动在提交说明写理由。护盾系数改动同时同步 `species.ts` 描述与 `tests/content.test.ts` 期望表。**`tests/acceptance.test.ts`（n=40）是 2026-12-25 试玩报告闭环验收闸门（普通关胜场 ≤25 回合、BOSS 关 ≤40 回合、初始队每只每场出手且单只输出占比 ≤80%、初始队 1-1~1-4 胜率 ≥95%），改关卡 / 初始阵容 / 战斗公式后必须重跑并校准；关卡级倍率统一用 `stages.ts` 的 `sc(waves, hp, atk)` 乘法叠加。**
 7. E2E 不要新增固定 `waitForTimeout`，用 `waitForSelector / waitForFunction / waitToast / waitState`；新 UI 加 `data-testid`；埋点漏斗顺序断言在 e2e 第 28 步（`onboard → onboarding_step → tutorial_done → battle_start …`）。
-8. 内容 / 数值改版时手动把 `vite.config.ts` 的 `CONTENT_VERSION` +1（当前 `'7'`，试玩修复从 `'6'` 升级）；`npm run e2e` 前需先 `npm run build`（脚本会校验 dist 新鲜度）。
+8. 内容 / 数值改版时手动把 `vite.config.ts` 的 `CONTENT_VERSION` +1（当前 `'8'`，闭环验收从 `'7'` 升级）；`npm run e2e` 前需先 `npm run build`（脚本会校验 dist 新鲜度）。
 9. 护盾上限 `SHIELD_MAX_HP_RATIO = 0.5`（目标生命 50%）与 9 个护盾技能系数（含 `yanjia_s2` 12%生命+20%攻击）不可随意放宽；改动后必须跑 `tests/balance.test.ts`、`tests/content.test.ts`、`tests/battle.test.ts`，并保持技能描述与 `tests/content.test.ts` 期望表一致。新符文套装只在第 6 章掉落、不进秘境（`ALL_SETS` 不扩）；图鉴 / 成就旧 id 保留。
 10. 技能升级只放大 `damage.mult`、`heal` / `shield` 系数、`status.chance`，**不动冷却 / 回合数 / 段数 / 无视防御 / 吸血 / 推拉条**；敌方恒为 Lv.1；`Monster.skillLv` 为可选字段不升存档版本；新增灵兽的 `lore` 写 `src/data/lore.ts` 不写 `species.ts`；首屏组件不直接 import `audio/sfx`（走 `sfxBridge`）。
 11. HD 原型只用于灵兽详情「HD 原型预览（评估用）」面板：**正式美术 gate 未通过前不要把 `HdSprite` / `sprites-hd.json` 用到战斗、列表或图鉴**，生产默认维持 16~20px 占位；`sprites-hd.json` 须 ≤80 KB raw 且基础立绘落在 40×40 安全区（`[4,43]`）；`FrameOp.over` 是覆盖语义（`patch` 仍是只补透明格）；修改原型后重跑 `python scripts/build_hd_sprites.py` 与 `npx vitest run tests/hd.test.ts`。
+12. **初始阵容（P0-7）不要回退**：初始 4 只 = 赤焰狐 4★Lv.10（6 件猛攻/守护 3★+3）+ 露水灵鲤 3★Lv.8 + 火苗猪/水滴 2★Lv.5（各 6 件致命 4★+2，独立随机序列 `mulberry32(20261216)`），初始符文共 24 件；`tests/balance.test.ts` 的 STARTER、`tests/acceptance.test.ts`、`tests/w4.test.ts`（`runeCount 24`）、`tests/systems.test.ts`（`monsters[1]` 未配装）与 e2e 初始队断言都依赖它。
+13. **关卡级难度倍率统一走 `sc(waves, hp, atk)`（`stages.ts`）/ `towerScale`（`towerFloors.ts`）**，与 `e()` 的 `hpScale / atkScale` 乘法叠加，不要直接改 `hpScale` 覆盖既有值（秘境 15 层内层 1.6 / 1.2 会被冲掉）。
 
 ---
 
@@ -549,7 +551,7 @@ git add <明确列出的文件> && git commit -m "..." && git push origin main
 
 ## 1.12 2026-12-25 试玩修复（P0/P1 清单）
 
-来源：`C:/Users/韩国鹏/Downloads/星契灵兽-P0P1修复清单.md`（三轮真实点击试玩）。全部改动已本地验证：**192 单测 / 17 文件**、typecheck、build、budget 9 项 PASS（首屏 JS 122.2/140 KB 余 17.8；全部 JS 185.4/200 KB 余 14.6；CSS 19.5/32；最大懒加载 chunk 21.9/60）、e2e 30/30、离线 8/8、`hd:gate` 通过；`CONTENT_VERSION = '7'`。
+来源：`C:/Users/韩国鹏/Downloads/星契灵兽-P0P1修复清单.md`（三轮真实点击试玩）。**注：本节的数值与余量为当时（`bfec2f5`）实测；闭环验收（§1.13）对关卡倍率、初始阵容、秘境/星塔再次校准，最终数字以 §1.13 为准。** 全部改动已本地验证：**192 单测 / 17 文件**、typecheck、build、budget 9 项 PASS（首屏 JS 122.2/140 KB 余 17.8；全部 JS 185.4/200 KB 余 14.6；CSS 19.5/32；最大懒加载 chunk 21.9/60）、e2e 30/30、离线 8/8、`hd:gate` 通过；`CONTENT_VERSION = '7'`。
 
 ### 已修复项
 
@@ -587,3 +589,41 @@ git add <明确列出的文件> && git commit -m "..." && git push origin main
 - **P0-6 觉醒**：按方案 B 处理（不做觉醒，下调 6★ 门槛 + 里程碑演出 + 技能上限/形象光环），未新增觉醒系统。
 - **P0-2 星塔/秘境难度对齐**：秘境 13~15 层与第 6 章已校准；星塔 30 层与周常计分关已随新行动条机制重校准；确定性成长线通过提高灵宠掉率 + 3 章起高星灵宠掉落实现，未新增定向碎片/素材关卡。
 - **竞技场 / 离线挂机收益**：未做（单机刷取定位），已在商店说明中明确。
+
+---
+
+## 1.13 2026-12-25 试玩报告闭环验收（`CONTENT_VERSION = '8'`）
+
+目标：按试玩报告的量化验收线对「P0/P1 修复」做闭环——**普通关胜场 ≤25 回合、BOSS 关 ≤40 回合、初始队每只每场至少出手 1 次、单只输出占比不再长期 >80%**，并保持 3 章前可见里程碑、不抽卡可推进、连续扫荡体力净减。新增 `tests/acceptance.test.ts`（n=40 固定种子）作为常驻闸门。
+
+### 改动
+
+| 模块 | 改动 |
+| --- | --- |
+| 关卡倍率 | `src/data/stages.ts` 新增 `sc(waves, hp, atk)`（乘法叠加，保留 `e()` 原 `hpScale/atkScale`），按验收线压低血量、BOSS 关补攻击：1-2 `(1.25,1)`、1-3 `(1.2,1)`；2-4 `(0.9,1.05)`；3-1 `(0.8,1)`、3-2 `(0.68,1)`、3-3 `(0.6,1)`、3-4 `(0.6,1.6)`；4-1 `(0.68,1)`、4-2 `(0.42,1)`、4-3 `(0.38,1)`、4-4 `(0.45,1.5)`；5-1 `(0.45,1)`、5-2/5-3 `(0.42,1)`、5-4 `(0.4,1.6)`；6-1 `(0.42,1)`、6-2 `(0.37,1)`、6-3 `(0.335,2.18)`、6-4 `(0.46,2)`（6-3/6-4 原 `e()` 第 5 参 `atkScale` 移除，统一由 `sc` 控制）；秘境 12 层 `(0.6,1)`、13 层 `(0.8,1.5)`、14 层 `(0.6,1.5)`、15 层 `(0.64,1.4)`（内层 `hpScale 1.6/1.2` 保留） |
+| 星塔 | `src/data/towerFloors.ts` 新增 `towerScale`：20 层起 `(0.6, 1.25)`（25~29 层 `atk 1.35`），塔顶 30 层 `(0.6, 1.25)`；1~19 层不变 |
+| 初始阵容（P0-7） | `src/game/store.ts` 初始两只 2★ 伙伴（火苗猪 / 水滴）Lv.1 → **Lv.5**，各穿 6 件致命 4★+2（独立 `mulberry32(20261216)` 序列，初始符文 12 → 24 件；升星消耗时符文自动卸下回背包） |
+| 战斗顶部回合数 | `src/screens/BattleScreen.tsx` 新增 `battle-turn`（` · 回合 N`，随 `nextTurn` / 行动 / 跳过实时更新，初值 0），与结算面板「回合 N」同口径（`engine.turnCount` 行动次数） |
+| 测试 | 新增 `tests/acceptance.test.ts` 4 项（n=40）；`tests/balance.test.ts` STARTER 同步真实初始队、阈值收紧（2-4 ≤40 回合；第三章入门/同等队 3-1~3-3 ≤25 回合、3-4 ≤40）；`tests/systems.test.ts` 改用 `monsters[1]`；`tests/w4.test.ts` `runeCount 24`；`scripts/e2e.mjs` 新增初始队（全员 Lv.5+、符文 ≥18 件）与 `battle-turn`（初始「回合 0」、行动后递增）断言 |
+
+### 验收实测（`tests/acceptance.test.ts`，n=40 固定种子）
+
+| 队伍 | 关卡 | 胜率 | 胜场回合 | 备注 |
+| --- | --- | --- | --- | --- |
+| 初始队（真实初始档） | 1-1 / 1-2 / 1-3 / 1-4 | 100% | 5.0 / 11.5 / 15.8 / 16.2 | 未出手 0%；单只最大输出占比 69% / 78% / 76% / 73%（均 ≤80%） |
+| 进阶队 | 2-4（BOSS） | 93% | 35.7 | ≤40 |
+| 4 章中后期队 | 4-1 / 4-2 / 4-3 | 100% | 23.4 / 22.9 / 22.9 | 普通关 ≤25 |
+| 4 章中后期队 | 4-4（BOSS） | 73% | 37.0 | ≤40 |
+| 毕业队 | 5-1 / 5-2 / 5-3 / 6-1 / 6-2 | 100% | 23.9 / 23.0 / 24.1 / 24.0 / 24.6 | 普通关 ≤25 |
+| 毕业队 | 5-4（BOSS） | 93% | 33.9 | 胜率 ∈[65%,95%] |
+| 毕业队 | 6-3 / 6-4（BOSS） | 45% / ~40~50% | 24.3 / ≤40 | 6-3 ∈[40%,60%]、6-4 ∈[35%,50%] |
+| 中后期队 | 秘境 12 / 13 / 14 层 | 100% / 55% / 98% | 26.0 / 24.2 / 38.7 | ≤45 |
+| 中后期队 | 秘境 15 层 | 0% | — | ≤10% |
+| 毕业队 | 秘境 15 层 | 90% | 34.4 | ≥85% 且 ≤40 |
+
+平衡测试（n=100）同步实测：新手 1-1/1-2/1-3/1-4 = 100% / 6.8·9.5·12.2·19.3 回合；进阶 2-1~2-3 = 100% / 20.3·23.0·24.1，2-4 = 93% / 37.8；第三章入门 3-1/3-2/3-3 = 100% / 22.5·22.7·19.6，3-4 = 38%；同等队 3-1/3-2/3-3 = 100% / 12.2·12.9·11.5，3-4 = 100% / 26.7；秘境 12 层 100% / 25.6、13 层 59% / 28.3、14 层 96% / 42.3、中后期 15 层 0%、毕业 15 层 89% / 40.6；星塔中后期 11 层 100% / 25 层 100% / 30 层 10%，毕业 26 层 100% / 30 层 70%；周常未改（BOSS Lv.28 / `hpScale 3.8`）。内容冒烟（10 种子）：4-1 100%、5-4 80%、6-1 100%、6-2 100%、6-3 50%、6-4 40%、秘境 11 层 100%、15 层 80%；技能升级 6-4 Lv.1 40% → 满技能 100%。
+
+### 回归
+
+- `npm run verify:all` EXIT=0：**196 单测 / 18 文件**、e2e 30/30、离线 8/8、预算 9 项 PASS（首屏 JS 122.3/140 KB 余 17.7；首屏 JS+CSS 141.9/170；全部 JS 185.7/200 KB 余 14.3；CSS 19.5/32；最大懒加载 chunk 21.9/60；单图 194.4/250；图片 600.7/800；`sprites.json` 47.6/60；woff2 600.4/700），日志 `preview/verify-all-1225-acceptance.log`；`npm run hd:gate` 通过（尺寸 96×96 安全区 80px、首帧解码 0.10 ms）。SW 预缓存 29 条。
+- **未做 / 遗留**：① 真人回归试玩（脚本化验收已闭环，真人试玩未重新组织）；② 真机 PWA 验收（延后）；③ HD 美术正式 gate 盲测；④ P1-7 星塔解锁确认（源码无 Lv.5 门槛，见 §1.12 遗留）；⑤ 下一阶段「体验与系统优化」（星塔/秘境奖励对齐、战斗体验打磨、预算瘦身）在 §1.13 之后进行。

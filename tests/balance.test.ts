@@ -142,9 +142,24 @@ function log(label: string, r: RateResult) {
 const STARTER = makeTeam([
   { id: 'carry', speciesId: 'chiyan', star: 4, level: 10, grade: 3, runeLevel: 3 },
   { id: 'heal', speciesId: 'lushui', star: 3, level: 8 },
-  { id: 'f1', speciesId: 'huomiao', star: 2, level: 1 },
-  { id: 'f2', speciesId: 'shuidi', star: 2, level: 1 },
+  { id: 'f1', speciesId: 'huomiao', star: 2, level: 5 },
+  { id: 'f2', speciesId: 'shuidi', star: 2, level: 5 },
 ]);
+// P0-7：与 createInitialState 一致——两只 2★ 伙伴各穿 6 件致命 4★+2 符文
+for (const id of ['f1', 'f2']) {
+  const m = STARTER.monsters.find((x) => x.id === id)!;
+  for (let slot = 1; slot <= 6; slot++) {
+    const rng = mulberry32(20261216 + (id === 'f1' ? 0 : 100) + slot);
+    let r = generateRune('blade', slot, 4, rng, `bal_${id}_${slot}`);
+    for (let k = 0; k < 2; k++) {
+      const res = upgradeRuneOnce(r, rng);
+      if (res) r = res.rune;
+    }
+    r.equippedBy = id;
+    m.runes[slot] = r.id;
+    STARTER.runes.push(r);
+  }
+}
 
 const ADVANCED = makeTeam([
   { id: 'carry', speciesId: 'chiyan', star: 4, level: 14, grade: 3, runeLevel: 6 },
@@ -207,7 +222,7 @@ describe('数值平衡阈值断言（n=100，固定种子）', () => {
     log('进阶队 vs 2-4', r24);
     expect(r24.winRate, `进阶队 2-4 胜率 ${fmt(r24)} 应 ≥70%（n=${TRIALS}）`).toBeGreaterThanOrEqual(0.7);
     expect(r24.winRate, `进阶队 2-4 胜率 ${fmt(r24)} 应 ≤95%（n=${TRIALS}）`).toBeLessThanOrEqual(0.95);
-    expect(r24.avgTurns, `进阶队 2-4 平均回合 ${r24.avgTurns.toFixed(1)} 应 ≤45（BOSS 关回合上限，n=${TRIALS}）`).toBeLessThanOrEqual(45);
+    expect(r24.avgTurns, `进阶队 2-4 平均回合 ${r24.avgTurns.toFixed(1)} 应 ≤40（BOSS 关回合上限，n=${TRIALS}）`).toBeLessThanOrEqual(40);
 
     for (const d of [2, 4]) {
       const r = run(withLevels(ADVANCED, d), STAGE_MAP['2-4'].waves);
@@ -225,6 +240,9 @@ describe('数值平衡阈值断言（n=100，固定种子）', () => {
     log('第三章入门队 vs 3-2', e32);
     log('第三章入门队 vs 3-3', e33);
     log('第三章入门队 vs 3-4', e34);
+    expect(e31.avgTurns, `入门队 3-1 平均回合 ${e31.avgTurns.toFixed(1)} 应 ≤25（普通关回合上限，n=${TRIALS}）`).toBeLessThanOrEqual(25);
+    expect(e32.avgTurns, `入门队 3-2 平均回合 ${e32.avgTurns.toFixed(1)} 应 ≤25（普通关回合上限，n=${TRIALS}）`).toBeLessThanOrEqual(25);
+    expect(e33.avgTurns, `入门队 3-3 平均回合 ${e33.avgTurns.toFixed(1)} 应 ≤25（普通关回合上限，n=${TRIALS}）`).toBeLessThanOrEqual(25);
     expect(e31.winRate, `入门队 3-1 胜率 ${fmt(e31)} 应 ≥90%（n=${TRIALS}）`).toBeGreaterThanOrEqual(0.9);
     expect(e32.winRate, `入门队 3-2 胜率 ${fmt(e32)} 应 ≥80%（n=${TRIALS}）`).toBeGreaterThanOrEqual(0.8);
     expect(e33.winRate, `入门队 3-3 胜率 ${fmt(e33)} 应 ≥60%（不抽卡可突破，n=${TRIALS}）`).toBeGreaterThanOrEqual(0.6);
@@ -240,10 +258,10 @@ describe('数值平衡阈值断言（n=100，固定种子）', () => {
     log('同等养成队 vs 3-4', n34);
     for (const [id, r] of [['3-1', n31], ['3-2', n32], ['3-3', n33]] as const) {
       expect(r.winRate, `同等养成队 ${id} 胜率 ${fmt(r)} 应 ≥90%（n=${TRIALS}）`).toBeGreaterThanOrEqual(0.9);
-      expect(r.avgTurns, `同等养成队 ${id} 平均回合 ${r.avgTurns.toFixed(1)} 应 ≤30（普通关回合上限，n=${TRIALS}）`).toBeLessThanOrEqual(30);
+      expect(r.avgTurns, `同等养成队 ${id} 平均回合 ${r.avgTurns.toFixed(1)} 应 ≤25（普通关回合上限，n=${TRIALS}）`).toBeLessThanOrEqual(25);
     }
     expect(n34.winRate, `同等养成队 3-4 胜率 ${fmt(n34)} 应 ≥60%（n=${TRIALS}）`).toBeGreaterThanOrEqual(0.6);
-    expect(n34.avgTurns, `同等养成队 3-4 平均回合 ${n34.avgTurns.toFixed(1)} 应 ≤45（BOSS 关回合上限，n=${TRIALS}）`).toBeLessThanOrEqual(45);
+    expect(n34.avgTurns, `同等养成队 3-4 平均回合 ${n34.avgTurns.toFixed(1)} 应 ≤40（BOSS 关回合上限，n=${TRIALS}）`).toBeLessThanOrEqual(40);
   });
 
   it('中后期队：秘境 13 层 ∈ [40%, 65%]，14 层 ≥ 13 层，15 层 ≤ 10%，12→13 单调', () => {

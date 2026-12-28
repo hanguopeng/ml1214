@@ -324,11 +324,12 @@ export function createInitialState(now = clockNow()): GameData {
     locked: false,
     createdAt: now + 1,
   };
+  // P0-7：初始两只 2★ 伙伴 Lv.5（不再 Lv.1 只出手无输出），与主力等级差缩小，全队都能贡献输出
   const fodder1: Monster = {
     id: uid('m'),
     speciesId: 'huomiao',
     star: 2,
-    level: 1,
+    level: 5,
     exp: 0,
     runes: {},
     locked: false,
@@ -338,7 +339,7 @@ export function createInitialState(now = clockNow()): GameData {
     id: uid('m'),
     speciesId: 'shuidi',
     star: 2,
-    level: 1,
+    level: 5,
     exp: 0,
     runes: {},
     locked: false,
@@ -371,6 +372,18 @@ export function createInitialState(now = clockNow()): GameData {
     generateRune('fatal', 1, 2, rng, 'r_starter_e5'),
     generateRune('guard', 5, 2, rng, 'r_starter_e6'),
   ];
+
+  // P0-7：两只 2★ 伙伴各穿 6 件致命 4★+2 符文（独立随机序列，不影响背包额外符文的属性）
+  // 单只输出占比因此从 ~88% 降到 ~74%，且升星消耗它们时符文会自动卸下回背包
+  const fodderRng = mulberry32(20261216);
+  for (const fodder of [fodder1, fodder2]) {
+    for (let slot = 1; slot <= 6; slot++) {
+      const r = starterRune('blade', slot, 4, 2, fodderRng, `r_starter_${fodder.speciesId}_${slot}`);
+      r.equippedBy = fodder.id;
+      fodder.runes[slot] = r.id;
+      starterRunes.push(r);
+    }
+  }
 
   return {
     version: CURRENT_SAVE_VERSION,

@@ -8,6 +8,12 @@ const e = (speciesId: string, star: number, level: number, boss = false, atkScal
   ...(atkScale ? { atkScale } : {}),
 });
 
+/** 试玩修复 P0-1：关卡级敌方血量 / 攻击倍率（hp<1 降血压回合、atk 补偿攻击保持难度） */
+const sc = (waves: EnemySpec[][], hp: number, atk = 1): EnemySpec[][] =>
+  waves.map((w) =>
+    w.map((x) => ({ ...x, hpScale: (x.hpScale ?? 1) * hp, atkScale: (x.atkScale ?? 1) * atk }))
+  );
+
 /** 关卡预览：合并全部波次并按物种去重，同种取最高星级/等级并保留 BOSS 标记 */
 export function previewEnemies(waves: EnemySpec[][]): EnemySpec[] {
   const seen = new Map<string, EnemySpec>();
@@ -68,10 +74,10 @@ export const CHAPTERS: ChapterDef[] = [
         gold: [360, 460],
         playerExp: 36,
         unitExp: 200,
-        waves: [
+        waves: sc([
           [e('fengrong', 2, 3), e('huomiao', 2, 3), e('shuidi', 2, 2)],
           [e('guangying', 2, 3), e('fengrong', 2, 3), e('shuidi', 2, 3)],
-        ],
+        ], 1.25),
         fodderDrops: ['fengrong', 'shuidi', 'guangying'],
         fodderChance: 0.2,
         runeChance: 0.15,
@@ -91,10 +97,10 @@ export const CHAPTERS: ChapterDef[] = [
         gold: [410, 520],
         playerExp: 42,
         unitExp: 240,
-        waves: [
+        waves: sc([
           [e('fengrong', 3, 4), e('fengrong', 2, 4), e('guangying', 2, 3)],
           [e('fengling', 3, 5), e('fengrong', 3, 4), e('huomiao', 3, 4)],
-        ],
+        ], 1.2),
         fodderDrops: ['fengrong', 'guangying'],
         fodderChance: 0.2,
         runeChance: 0.25,
@@ -215,10 +221,10 @@ export const CHAPTERS: ChapterDef[] = [
         gold: [1120, 1370],
         playerExp: 76,
         unitExp: 560,
-        waves: [
+        waves: sc([
           [e('rongyan', 4, 9), e('anye', 4, 9), e('guangtuan', 3, 9)],
           [e('chiyan', 4, 12, true), e('rongyan', 4, 10), e('fengling', 3, 10)],
-        ],
+        ], 0.9, 1.05),
         fodderDrops: ['huomiao', 'guangying'],
         fodderChance: 0.35,
         runeChance: 0.7,
@@ -247,10 +253,10 @@ export const CHAPTERS: ChapterDef[] = [
         gold: [1350, 1650],
         playerExp: 82,
         unitExp: 680,
-        waves: [
+        waves: sc([
           [e('guangtuan', 4, 10), e('anye', 4, 10)],
           [e('huiguang', 4, 10), e('fengling', 3, 10)],
-        ],
+        ], 0.8, 1),
         fodderDrops: ['guangtuan', 'anye'],
         fodderChance: 0.2,
         fodderStar: 3,
@@ -271,10 +277,10 @@ export const CHAPTERS: ChapterDef[] = [
         gold: [1500, 1800],
         playerExp: 90,
         unitExp: 760,
-        waves: [
+        waves: sc([
           [e('shuangjing', 4, 11), e('yingren', 4, 11), e('guangtuan', 4, 11)],
           [e('yingren', 4, 12), e('huiguang', 4, 12)],
-        ],
+        ], 0.68, 1),
         fodderDrops: ['anye', 'fengling'],
         fodderChance: 0.2,
         fodderStar: 3,
@@ -295,10 +301,10 @@ export const CHAPTERS: ChapterDef[] = [
         gold: [1720, 2070],
         playerExp: 98,
         unitExp: 860,
-        waves: [
+        waves: sc([
           [e('huiguang', 4, 10), e('shuangjing', 4, 10)],
           [e('jifeng', 4, 10), e('huiguang', 4, 11), e('guangtuan', 4, 10)],
-        ],
+        ], 0.6, 1),
         fodderDrops: ['guangtuan', 'fengling'],
         fodderChance: 0.2,
         fodderStar: 3,
@@ -319,10 +325,10 @@ export const CHAPTERS: ChapterDef[] = [
         gold: [2100, 2550],
         playerExp: 110,
         unitExp: 1000,
-        waves: [
+        waves: sc([
           [e('longji', 5, 14), e('huiguang', 4, 13)],
           [e('moyao', 5, 17, true), e('yingren', 4, 14)],
-        ],
+        ], 0.6, 1.6),
         fodderDrops: ['guangtuan', 'anye'],
         fodderChance: 0.35,
         fodderStar: 3,
@@ -352,10 +358,10 @@ export const CHAPTERS: ChapterDef[] = [
         gold: [2340, 2860],
         playerExp: 120,
         unitExp: 1150,
-        waves: [
+        waves: sc([
           [e('xuanjia', 4, 24), e('qingya', 4, 24), e('paopao', 4, 24)],
           [e('xuanjia', 4, 25), e('chiyan', 4, 25), e('huiguang', 4, 25)],
-        ],
+        ], 0.68, 1),
         fodderDrops: ['shuangjing', 'yingren'],
         fodderChance: 0.2,
         fodderStar: 4,
@@ -376,11 +382,11 @@ export const CHAPTERS: ChapterDef[] = [
         gold: [2730, 3250],
         playerExp: 130,
         unitExp: 1300,
-        waves: [
+        waves: sc([
           [e('linghua', 4, 25), e('rongyan', 4, 25), e('qingya', 4, 25)],
           [e('xuanjia', 4, 26), e('chiyan', 4, 26), e('guangtuan', 4, 26)],
           [e('linghua', 4, 26), e('xuanjia', 4, 26), e('qingya', 4, 26)],
-        ],
+        ], 0.42, 1),
         fodderDrops: ['yingren', 'jifeng'],
         fodderChance: 0.2,
         fodderStar: 4,
@@ -401,11 +407,11 @@ export const CHAPTERS: ChapterDef[] = [
         gold: [3250, 3900],
         playerExp: 140,
         unitExp: 1450,
-        waves: [
+        waves: sc([
           [e('xuanjia', 4, 26), e('shuangjing', 4, 26), e('anye', 4, 26)],
           [e('linghua', 4, 27), e('yaoguang', 5, 26), e('qingya', 4, 27)],
           [e('canying', 5, 26), e('linghua', 4, 27), e('xuanjia', 4, 27)],
-        ],
+        ], 0.38, 1),
         fodderDrops: ['huiguang', 'shuangjing'],
         fodderChance: 0.2,
         fodderStar: 4,
@@ -426,11 +432,11 @@ export const CHAPTERS: ChapterDef[] = [
         gold: [3900, 4680],
         playerExp: 155,
         unitExp: 1650,
-        waves: [
+        waves: sc([
           [e('xuanjia', 4, 27), e('linghua', 4, 27), e('chiyan', 4, 27)],
           [e('yaoguang', 5, 27), e('linghua', 4, 28), e('shuangjing', 4, 28)],
           [e('canying', 5, 28, true), e('yaoguang', 5, 27), e('xuanjia', 4, 28)],
-        ],
+        ], 0.45, 1.5),
         fodderDrops: ['jifeng', 'yingren'],
         fodderChance: 0.35,
         fodderStar: 4,
@@ -460,11 +466,11 @@ export const CHAPTERS: ChapterDef[] = [
         gold: [4560, 5400],
         playerExp: 170,
         unitExp: 1800,
-        waves: [
+        waves: sc([
           [e('yaoguang', 5, 26), e('xuanjia', 5, 26), e('linghua', 5, 26)],
           [e('canying', 5, 26), e('qingya', 5, 26), e('shuangjing', 5, 26)],
           [e('yaoguang', 5, 27), e('canying', 5, 27), e('xuanjia', 5, 27)],
-        ],
+        ], 0.45, 1),
         fodderDrops: ['shuangjing', 'huiguang'],
         fodderChance: 0.2,
         fodderStar: 4,
@@ -485,11 +491,11 @@ export const CHAPTERS: ChapterDef[] = [
         gold: [4800, 5760],
         playerExp: 185,
         unitExp: 1950,
-        waves: [
+        waves: sc([
           [e('canying', 5, 27), e('shuangjing', 5, 27), e('linghua', 5, 27)],
           [e('yaoguang', 5, 27), e('longji', 5, 27), e('huiguang', 5, 27)],
           [e('canying', 5, 28), e('yaoguang', 5, 28), e('xuanjia', 5, 28)],
-        ],
+        ], 0.42, 1),
         fodderDrops: ['yingren', 'jifeng'],
         fodderChance: 0.2,
         fodderStar: 4,
@@ -510,11 +516,11 @@ export const CHAPTERS: ChapterDef[] = [
         gold: [5520, 6600],
         playerExp: 200,
         unitExp: 2100,
-        waves: [
+        waves: sc([
           [e('longji', 5, 28), e('yaoguang', 5, 28), e('linghua', 5, 28)],
           [e('canying', 5, 28), e('moyao', 5, 28), e('xuanjia', 5, 28)],
           [e('yaoguang', 5, 29), e('canying', 5, 29), e('linghua', 5, 29)],
-        ],
+        ], 0.42, 1),
         fodderDrops: ['shuangjing', 'jifeng'],
         fodderChance: 0.2,
         fodderStar: 4,
@@ -535,11 +541,11 @@ export const CHAPTERS: ChapterDef[] = [
         gold: [6240, 7440],
         playerExp: 220,
         unitExp: 2300,
-        waves: [
+        waves: sc([
           [e('yaoguang', 5, 29), e('linghua', 5, 29), e('xuanjia', 5, 29), e('qingya', 5, 29)],
           [e('canying', 5, 29), e('longji', 5, 29), e('huiguang', 5, 29), e('shuangjing', 5, 29)],
           [e('yaoguang', 5, 30, true), e('canying', 5, 30), e('linghua', 5, 30), e('moyao', 5, 30)],
-        ],
+        ], 0.4, 1.6),
         fodderDrops: ['huiguang', 'yingren'],
         fodderChance: 0.35,
         fodderStar: 4,
@@ -569,11 +575,11 @@ export const CHAPTERS: ChapterDef[] = [
         gold: [6160, 7260],
         playerExp: 235,
         unitExp: 2450,
-        waves: [
+        waves: sc([
           [e('shuita', 5, 28), e('yanjia', 5, 28), e('shuangjing', 5, 28)],
           [e('tianma', 5, 29), e('shuita', 5, 29), e('huiguang', 5, 29)],
           [e('yanjia', 5, 29), e('tianma', 5, 29), e('shuita', 5, 29)],
-        ],
+        ], 0.42, 1),
         fodderDrops: ['yingren', 'jifeng'],
         fodderChance: 0.2,
         fodderStar: 5,
@@ -594,11 +600,11 @@ export const CHAPTERS: ChapterDef[] = [
         gold: [6600, 7920],
         playerExp: 250,
         unitExp: 2600,
-        waves: [
+        waves: sc([
           [e('yanjia', 5, 29), e('tianma', 5, 29), e('canying', 5, 29)],
           [e('tianma', 5, 29), e('shuita', 5, 29), e('longji', 5, 29)],
           [e('yanjia', 5, 30), e('tianma', 5, 30), e('yaoguang', 5, 30)],
-        ],
+        ], 0.37, 1),
         fodderDrops: ['shuangjing', 'huiguang'],
         fodderChance: 0.2,
         fodderStar: 5,
@@ -619,11 +625,11 @@ export const CHAPTERS: ChapterDef[] = [
         gold: [7150, 8580],
         playerExp: 265,
         unitExp: 2750,
-        waves: [
-          [e('kunpeng', 5, 29, false, 1.15), e('tianma', 5, 29, false, 1.15), e('yanjia', 5, 29, false, 1.15)],
-          [e('shuita', 5, 30, false, 1.15), e('tianma', 5, 30, false, 1.15), e('canying', 5, 30, false, 1.15)],
-          [e('kunpeng', 5, 30, false, 1.15), e('yanjia', 5, 30, false, 1.15), e('yaoguang', 5, 30, false, 1.15)],
-        ],
+        waves: sc([
+          [e('kunpeng', 5, 29), e('tianma', 5, 29), e('yanjia', 5, 29)],
+          [e('shuita', 5, 30), e('tianma', 5, 30), e('canying', 5, 30)],
+          [e('kunpeng', 5, 30), e('yanjia', 5, 30), e('yaoguang', 5, 30)],
+        ], 0.335, 2.18),
         fodderDrops: ['jifeng', 'yingren'],
         fodderChance: 0.2,
         fodderStar: 5,
@@ -644,11 +650,11 @@ export const CHAPTERS: ChapterDef[] = [
         gold: [7920, 9460],
         playerExp: 280,
         unitExp: 2900,
-        waves: [
-          [e('yanjia', 5, 30, false, 1.15), e('tianma', 5, 30, false, 1.15), e('shuita', 5, 30, false, 1.15)],
-          [e('kunpeng', 5, 30, false, 1.15), e('longji', 5, 30, false, 1.15), e('canying', 5, 30, false, 1.15)],
-          [e('kunpeng', 5, 30, true, 1.25), e('yaoguang', 5, 30, false, 1.15), e('tianma', 5, 30, false, 1.15)],
-        ],
+        waves: sc([
+          [e('yanjia', 5, 30), e('tianma', 5, 30), e('shuita', 5, 30)],
+          [e('kunpeng', 5, 30), e('longji', 5, 30), e('canying', 5, 30)],
+          [e('kunpeng', 5, 30, true), e('yaoguang', 5, 30), e('tianma', 5, 30)],
+        ], 0.46, 2),
         fodderDrops: ['shuangjing', 'huiguang'],
         fodderChance: 0.35,
         fodderStar: 5,
@@ -856,7 +862,7 @@ export const DUNGEON_FLOORS: DungeonFloorDef[] = [
     desc: '沧溟龙姬与霜晶灵、暗夜蝠组成控制链，冰冻、眩晕与减速轮番上阵，记得带上净化与抵抗。',
     theme: 'cave',
     cost: 10,
-    waves: [[e('longji', 5, 29, true), e('shuangjing', 5, 28), e('anye', 5, 28)]],
+    waves: sc([[e('longji', 5, 29, true), e('shuangjing', 5, 28), e('anye', 5, 28)]], 0.6, 1),
     sets: ['focus', 'swift', 'blade', 'violent'],
     gradeWeights: { 5: 30, 6: 70 },
     runeCount: [3, 3],
@@ -872,7 +878,7 @@ export const DUNGEON_FLOORS: DungeonFloorDef[] = [
     desc: '残影夜枭会驱散增益并击退行动条，青鸾仙子与玄甲鲸卫则不断拉条支援，抢回节奏才能取胜。',
     theme: 'cave',
     cost: 10,
-    waves: [[e('canying', 5, 29, true), e('qingluan', 5, 29), e('xuanjia', 5, 28)]],
+    waves: sc([[e('canying', 5, 29, true), e('qingluan', 5, 29), e('xuanjia', 5, 28)]], 0.8, 1.5),
     sets: ['swift', 'fatal', 'blade', 'revenge'],
     gradeWeights: { 5: 20, 6: 80 },
     runeCount: [3, 3],
@@ -888,7 +894,7 @@ export const DUNGEON_FLOORS: DungeonFloorDef[] = [
     desc: '灵花仙子与辉光天使双重治疗，沧溟龙姬在前排撑起冰晶护盾，是一场考验持续输出的消耗战。',
     theme: 'cave',
     cost: 11,
-    waves: [[e('linghua', 6, 30, true), e('huiguang', 6, 30), e('longji', 6, 30)]],
+    waves: sc([[e('linghua', 6, 30, true), e('huiguang', 6, 30), e('longji', 6, 30)]], 0.6, 1.5),
     sets: ['vampire', 'guard', 'endure', 'violent'],
     gradeWeights: { 5: 10, 6: 90 },
     runeCount: [3, 3],
@@ -904,7 +910,7 @@ export const DUNGEON_FLOORS: DungeonFloorDef[] = [
     desc: '星渊尽头的全能守卫，曜光麒麟、残影夜枭与灵花仙子攻守兼备。只有最完美的队伍才能带走满星符文。',
     theme: 'cave',
     cost: 12,
-    waves: [[{ speciesId: 'yaoguang', star: 6, level: 30, boss: true, hpScale: 1.6 }, { speciesId: 'moyao', star: 6, level: 29, hpScale: 1.2 }, e('canying', 6, 29)]],
+    waves: sc([[{ speciesId: 'yaoguang', star: 6, level: 30, boss: true, hpScale: 1.6 }, { speciesId: 'moyao', star: 6, level: 29, hpScale: 1.2 }, e('canying', 6, 29)]], 0.64, 1.4),
     sets: [...ALL_SETS],
     gradeWeights: { 6: 100 },
     runeCount: [3, 4],

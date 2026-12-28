@@ -314,7 +314,8 @@ describe('符文配装方案', () => {
 
   it('没有装备的灵兽不能保存方案；删除方案后返回失败', () => {
     const s0 = useGame.getState();
-    const fodder = s0.monsters[2];
+    // P0-7：初始两只 2★ 伙伴已穿符文，改用未配装的露水灵鲤（monsters[1]）验证
+    const fodder = s0.monsters[1];
     expect(useGame.getState().saveRunePreset(fodder.id, 'a')).toBe(false);
     expect(useGame.getState().applyRunePreset(fodder.id, 'a')).toBe(0);
     expect(useGame.getState().deleteRunePreset(fodder.id, 'a')).toBe(false);

@@ -95,8 +95,21 @@ const TOP_FLOOR_WAVES: EnemySpec[][] = [
   [e('canying', 6, 27, true), e('longji', 6, 27)],
 ];
 
+/** 试玩修复 P0-1：高层星塔压回合（hp 降血、atk 补偿攻击保持难度），低层 1~19 不变 */
+function towerScale(waves: EnemySpec[][], hp: number, atk: number): EnemySpec[][] {
+  return waves.map((wave) =>
+    wave.map((x) => ({ ...x, hpScale: (x.hpScale ?? 1) * hp, atkScale: (x.atkScale ?? 1) * atk }))
+  );
+}
+
 function buildWaves(floor: number): EnemySpec[][] {
-  if (floor === TOWER_MAX_FLOOR) return TOP_FLOOR_WAVES.map((wave) => wave.map((x) => ({ ...x })));
+  if (floor === TOWER_MAX_FLOOR) {
+    return towerScale(
+      TOP_FLOOR_WAVES.map((wave) => wave.map((x) => ({ ...x }))),
+      0.6,
+      1.25
+    );
+  }
   const star = floorStar(floor);
   const level = floorLevel(floor);
   const pool = floor <= 8 ? EARLY_POOL : floor <= 18 ? MID_POOL : LATE_POOL;
@@ -121,6 +134,10 @@ function buildWaves(floor: number): EnemySpec[][] {
       for (let i = 0; i < count; i++) row.push(e(pick(w * 3 + i), star, level));
       waves.push(row);
     }
+  }
+  if (floor >= 20) {
+    const atk = floor >= 25 && floor < TOWER_MAX_FLOOR ? 1.35 : 1.25;
+    return towerScale(waves, 0.6, atk);
   }
   return waves;
 }

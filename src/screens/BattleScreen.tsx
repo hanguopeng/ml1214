@@ -227,6 +227,7 @@ export function BattleScreen() {
   const [result, setResult] = useState<ResultState | null>(null);
   const [meta, setMeta] = useState<{ mode: BattleMode; id: string } | null>(null);
   const [orderTick, setOrderTick] = useState(0);
+  const [turnNo, setTurnNo] = useState(0);
   const [fx, setFx] = useState<FxItem[]>([]);
   const [shakeKey, setShakeKey] = useState(0);
   const [strategyMenuOpen, setStrategyMenuOpen] = useState(false);
@@ -813,6 +814,7 @@ export function BattleScreen() {
             break;
           }
         }
+        setTurnNo(engineRef.current?.turnCount ?? 0);
         setOrderTick((t) => t + 1);
       }
     },
@@ -923,6 +925,7 @@ export function BattleScreen() {
           return;
         }
         const { actorId, events } = engine.nextTurn();
+        setTurnNo(engine.turnCount);
         await playEvents(events, token);
         if (runTokenRef.current !== token) return;
         const endEv = events.find((e) => e.type === 'battleEnd') as
@@ -1014,6 +1017,7 @@ export function BattleScreen() {
     setTargetMode(null);
     setPendingSkill(null);
     setPhase('running');
+    setTurnNo(0);
     setWaveInfo({ wave: 1, total: waves.length, boss: false });
     retryBusyRef.current = false;
     setStrategyMenuOpen(false);
@@ -1208,6 +1212,7 @@ export function BattleScreen() {
       const action = engine.autoAction(actorId, actor.side === 'ally' ? strategyRef.current : 'default');
       engine.execute(actorId, action.skillIndex, action.targetIds);
     }
+    setTurnNo(engine.turnCount);
     finishBattle(engine.victory, engine.turnCount, token);
   };
 
@@ -1391,6 +1396,7 @@ export function BattleScreen() {
             <small>
               {meta ? stageTitle(meta.mode, meta.id) : ''}
               {waveInfo.boss ? ' · BOSS' : ''}
+              <span className="battle-turn" data-testid="battle-turn"> · 回合 {turnNo}</span>
             </small>
           </div>
           <button

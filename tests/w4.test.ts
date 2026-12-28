@@ -31,7 +31,7 @@ describe('生涯统计（只读视图）', () => {
     expect(v.discoveredCount).toBe(4);
     expect(v.speciesTotal).toBe(29);
     expect(v.monsterCount).toBe(4);
-    expect(v.runeCount).toBe(12);
+    expect(v.runeCount).toBe(24);
     expect(v.maxStar).toBe(4);
     expect(JSON.stringify(s)).toBe(snapshot);
   });

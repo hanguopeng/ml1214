@@ -88,6 +88,19 @@ try {
     expect(name.includes('测试员'), `玩家名未生效: ${name}`);
     const teamCount = await state(() => window.__starbond.game.getState().team.length);
     expect(teamCount === 4, `初始队伍应为 4 人，实际 ${teamCount}`);
+    // 2026-12-25 闭环验收：初始 4 只均可出战（Lv.5+，主力 6 件 + 两只 2★ 伙伴各 6 件符文，共 18 件），不再有 Lv.1 裸装伙伴
+    const starterInfo = await state(() => {
+      const s = window.__starbond.game.getState();
+      return s.team.map((id) => {
+        const m = s.monsters.find((x) => x.id === id);
+        return { level: m?.level ?? 0, runes: Object.keys(m?.runes ?? {}).length };
+      });
+    });
+    const starterRunes = starterInfo.reduce((n, m) => n + m.runes, 0);
+    expect(
+      starterInfo.every((m) => m.level >= 5) && starterRunes >= 18,
+      `初始队应全员 Lv.5+ 且至少 18 件符文: ${JSON.stringify(starterInfo)}`
+    );
     await shot('02-home.png');
   });
 
@@ -132,6 +145,9 @@ try {
     const staminaAfter = await state(() => window.__starbond.game.getState().resources.stamina);
     expect(staminaAfter === staminaBefore - 4, `体力应扣 4：${staminaBefore} -> ${staminaAfter}`);
     await page.waitForSelector('.battle-side.enemy .unit', { timeout: 8000 });
+    // 闭环验收：战斗顶部实时显示回合数（初值为 0）
+    const turnInit = await page.locator('[data-testid="battle-turn"]').innerText();
+    expect(turnInit.includes('回合 0'), `战斗初始回合显示应为「回合 0」: ${turnInit}`);
   });
 
   await step('战斗：手动选择技能与目标', async () => {
@@ -197,6 +213,9 @@ try {
     );
     await settleFrames();
     await shot('06-battle-action.png');
+    // 闭环验收：行动后顶部回合数随之递增
+    const turnAfter = await page.locator('[data-testid="battle-turn"]').innerText();
+    expect(/回合 [1-9]\d*/.test(turnAfter), `行动后回合数应递增: ${turnAfter}`);
   });
 
   await step('战斗：切换自动托管并完成结算', async () => {
