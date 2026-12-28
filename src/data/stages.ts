@@ -572,7 +572,7 @@ export const CHAPTERS: ChapterDef[] = [
         desc: '星海拍打着彼岸的浅湾，浪尾水獭与炎甲兽正在礁石间追逐嬉闹。',
         theme: 'temple',
         cost: 10,
-        gold: [6160, 7260],
+        gold: [6800, 8100],
         playerExp: 235,
         unitExp: 2450,
         waves: sc([
@@ -597,7 +597,7 @@ export const CHAPTERS: ChapterDef[] = [
         desc: '回廊两侧的星潮时涨时落，圣辉天马踏浪而来，身后跟着成群的星海守卫。',
         theme: 'temple',
         cost: 10,
-        gold: [6600, 7920],
+        gold: [7150, 8500],
         playerExp: 250,
         unitExp: 2600,
         waves: sc([
@@ -622,7 +622,7 @@ export const CHAPTERS: ChapterDef[] = [
         desc: '巨大的星门在星潮中沉浮，鲲鹏的身影从门后一闪而过，翅尖带起滔天巨浪。',
         theme: 'temple',
         cost: 11,
-        gold: [7150, 8580],
+        gold: [7600, 9000],
         playerExp: 265,
         unitExp: 2750,
         waves: sc([
@@ -647,7 +647,7 @@ export const CHAPTERS: ChapterDef[] = [
         desc: '星海鲲鹏盘踞在王座之上，整片彼岸的潮汐都随它呼吸起落。击败它，星海才会迎来真正的黎明。',
         theme: 'temple',
         cost: 12,
-        gold: [7920, 9460],
+        gold: [8300, 9800],
         playerExp: 280,
         unitExp: 2900,
         waves: sc([

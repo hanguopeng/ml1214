@@ -218,6 +218,8 @@ export function BattleScreen() {
   const [inputState, setInputState] = useState<InputState | null>(null);
   const [targetMode, setTargetMode] = useState<TargetMode | null>(null);
   const [descIndex, setDescIndex] = useState(0);
+  /** 体验优化：桌面悬停 / 键盘聚焦时预览技能说明（不改变选中态、不触发确认），移开即恢复 */
+  const [hoverSkill, setHoverSkill] = useState<number | null>(null);
   /** 已点选但尚未确认释放的技能下标；再次点击同一技能才确认（防止误触直接释放） */
   const [pendingSkill, setPendingSkill] = useState<number | null>(null);
   const [auto, setAuto] = useState(settings.autoBattle);
@@ -1349,8 +1351,15 @@ export function BattleScreen() {
   };
 
   const inputActor = inputState ? views[inputState.actorId] : undefined;
-  const activeSkill = inputState ? inputState.skills[pendingSkill ?? descIndex] ?? inputState.skills[0] : undefined;
-  const activeSkillIndex = inputState ? pendingSkill ?? descIndex : 0;
+  const previewIndex = inputState
+    ? targetMode
+      ? targetMode.skillIndex
+      : hoverSkill !== null && inputState.skills[hoverSkill]
+        ? hoverSkill
+        : pendingSkill ?? descIndex
+    : 0;
+  const activeSkill = inputState ? inputState.skills[previewIndex] ?? inputState.skills[0] : undefined;
+  const activeSkillIndex = inputState ? previewIndex : 0;
   const showInput = phase === 'input' && !!inputState;
   const hintText = targetMode
     ? targetMode.side === 'enemy'
@@ -1610,6 +1619,11 @@ export function BattleScreen() {
                     aria-disabled={disabled || undefined}
                     data-testid={`skill-${i}`}
                     data-cd={cd}
+                    data-preview={hoverSkill === i && !disabled ? 'on' : undefined}
+                    onMouseEnter={() => setHoverSkill(i)}
+                    onMouseLeave={() => setHoverSkill((h) => (h === i ? null : h))}
+                    onFocus={() => setHoverSkill(i)}
+                    onBlur={() => setHoverSkill((h) => (h === i ? null : h))}
                     onClick={() => onSkillClick(i)}
                   >
                     <span className="sb-icon" style={{ ['--cd-deg' as string]: `${cdDeg}deg` }}>

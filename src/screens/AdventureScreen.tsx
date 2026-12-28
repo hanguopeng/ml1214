@@ -534,7 +534,7 @@ export function AdventureScreen() {
             <div className="cb-name">星塔 · 30 层试炼</div>
             <div className="cb-sub">不耗体力 · 每周一重置</div>
             <div className="cb-desc">
-              逐层挑战 30 层星塔，每层每周首通发放金币、灵露与符文粉尘；历史最高层决定解锁进度。通关第 30 层解锁塔顶周常计分关。
+              逐层挑战 30 层星塔（无等级门槛，按历史最高层逐层解锁），每层每周首通发放金币、灵露与符文粉尘；BOSS 层（5 的倍数）提前发放下一层档位奖励。通关第 30 层解锁塔顶周常计分关。
             </div>
             <div className="cb-art">
               <Sprite speciesId="moyao" scale={4} />

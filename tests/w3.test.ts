@@ -692,12 +692,14 @@ describe('战斗定义注册表与星塔数据完整性', () => {
     expect(getTowerFloor(31)).toBeUndefined();
   });
 
-  it('BOSS 层奖励 ×1.5 倍率', () => {
+  it('BOSS 层按下一层档位发放（提前拿下一档，且下一层不回落）', () => {
     const normal = towerFloorReward(4);
     const boss = towerFloorReward(5);
+    const next = towerFloorReward(6);
     expect(normal.gold).toBe(700 + 4 * 220);
-    expect(boss.gold).toBe(Math.round((700 + 5 * 220) * 1.5));
-    expect(boss.runeDust).toBe(Math.round((5 + 5 * 1.5) * 1.5));
+    expect(boss.gold).toBe(700 + 6 * 220);
+    expect(boss.runeDust).toBe(Math.round(5 + 6 * 1.5));
+    expect(boss).toEqual(next);
   });
 
   it('getBattleDef 覆盖 story / dungeon / tower / weekly', () => {

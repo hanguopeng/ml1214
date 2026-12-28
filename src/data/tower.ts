@@ -13,21 +13,23 @@ export interface TowerFloorReward {
 
 /**
  * 第 floor 层的奖励（1~30）。
+ * 2026-12-25 体验与系统优化：BOSS 层（5 的倍数）改为按「下一层档位」发放（提前拿到下一档奖励），
+ * 既保留 BOSS 溢价，又避免旧公式（BOSS 层 ×1.5）导致 BOSS 层之后一层金币/粉尘反而回落。
  * 说明：本文件保持轻量（只含奖励公式与周常定义），会被 store 打进首屏包；
  * 30 层敌人波次等重数据在 `towerFloors.ts`，只由懒加载页面 / 战斗定义使用。
  */
 export function towerFloorReward(floor: number): TowerFloorReward {
   const f = Math.max(1, Math.min(30, Math.floor(floor)));
   const boss = f % 5 === 0;
-  const mul = boss ? 1.5 : 1;
+  const r = boss ? Math.min(30, f + 1) : f;
   return {
-    gold: Math.round((700 + f * 220) * mul),
-    runeDust: Math.round((5 + f * 1.5) * mul),
-    potionSmall: 1 + Math.floor(f / 6),
-    potionMedium: f >= 5 ? 1 + Math.floor((f - 5) / 8) : 0,
-    potionLarge: f >= 15 ? 1 + Math.floor((f - 15) / 10) : 0,
-    playerExp: 20 + f * 6,
-    unitExp: 120 + f * 60,
+    gold: 700 + r * 220,
+    runeDust: Math.round(5 + r * 1.5),
+    potionSmall: 1 + Math.floor(r / 6),
+    potionMedium: r >= 5 ? 1 + Math.floor((r - 5) / 8) : 0,
+    potionLarge: r >= 15 ? 1 + Math.floor((r - 15) / 10) : 0,
+    playerExp: 20 + r * 6,
+    unitExp: 120 + r * 60,
   };
 }
 
@@ -53,7 +55,7 @@ export const WEEKLY_SCORE_TIERS: WeeklyTierDef[] = [
   { score: 50000, label: '四档 · 星渊', reward: { gold: 12000, runeDust: 60, potionLarge: 1 } },
 ];
 
-/** 周常计分 BOSS：单 BOSS 高血量（hpScale 4 → 约 5.9 万生命），8 回合限时内尽量输出 */
+/** 周常计分 BOSS：单 BOSS 高血量（hpScale 3.8 → 约 5.6 万生命），8 回合限时内尽量输出 */
 export const WEEKLY_BOSS: EnemySpec = {
   speciesId: 'moyao',
   star: 6,

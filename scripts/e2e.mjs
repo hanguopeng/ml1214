@@ -178,6 +178,13 @@ try {
       undefined,
       { timeout: 3000 }
     );
+    // 体验优化：桌面悬停预览技能说明（只切换说明，不选中、不弹确认提示）
+    const descBefore = await page.locator('.battle-desc').innerText();
+    await page.locator('[data-testid="skill-1"]').hover();
+    await page.waitForSelector('[data-testid="skill-1"][data-preview="on"]', { timeout: 2000 });
+    const descHover = await page.locator('.battle-desc').innerText();
+    expect(descHover !== descBefore, `悬停技能应切换说明: ${descBefore} -> ${descHover}`);
+    expect((await page.locator('[data-testid="skill-confirm-tip"]').count()) === 0, '悬停不应弹出确认提示');
     await shot('04-battle-input.png');
     const skillCount = await page.locator('.skill-btn').count();
     expect(skillCount >= 2, `技能按钮数量异常: ${skillCount}`);
