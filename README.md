@@ -29,7 +29,7 @@ npm run hd:gate      # HD 美术原型评估：尺寸 / 首帧解码耗时 / 三
 ```
 
 - 构建产物 `dist/` 为纯静态文件，`base: './'`，可直接丢到任意静态托管（Nginx / OSS / GitHub Pages / Vercel / 子路径均可）。
-- 首屏入口已按屏幕拆分懒加载：首屏 JS（gzip）约 126.1 KB（上限 140 KB，余 13.9 KB），全部 JS（gzip）约 195.4 KB（上限 200 KB，余 4.6 KB），React/Zustand 独立 `vendor` chunk，各页面与弹窗按需加载（音频合成器实现、Onboarding 弹窗、灵兽档案 `data/lore.ts` 与 HD 原型数据 `art/sprites-hd.json` 也改为懒加载，见 §7 音频与「按需加载」）；体积阈值见 `budget.json`，由 `scripts/check-budget.mjs` 在构建后校验（W2 D5 起 `enforce: true`，超限即失败并阻断 CI；2026-12-23 负责人决定先放宽首屏余量：首屏 JS 125→140、首屏 JS+CSS 155→170、全部 JS 180→200，后续优化时再收紧）。**全部 JS 余量仅 4.6 KB：下一批新增数据前必须先把 `data/contracts.ts` 或其它首屏数据改为懒加载 / 压缩。**
+- 首屏入口已按屏幕拆分懒加载：首屏 JS（gzip）约 126.1 KB（上限 200 KB，余 73.9 KB），全部 JS（gzip）约 195.4 KB（上限 280 KB，余 84.6 KB），React/Zustand 独立 `vendor` chunk，各页面与弹窗按需加载（音频合成器实现、Onboarding 弹窗、灵兽档案 `data/lore.ts` 与 HD 原型数据 `art/sprites-hd.json` 也改为懒加载，见 §7 音频与「按需加载」）；体积阈值见 `budget.json`，由 `scripts/check-budget.mjs` 在构建后校验（W2 D5 起 `enforce: true`，超限即失败并阻断 CI；2026-12-23 负责人决定先放宽首屏余量：首屏 JS 125→140、首屏 JS+CSS 155→170、全部 JS 180→200；**2026-12-28 负责人决定再次增加首屏容量：首屏 JS 140→200、首屏 JS+CSS 170→250、全部 JS 200→280，理由是部署到服务器后统一从服务器拉取信息、总归要走读取中加载条**，后续优化时再收紧）。
 - 字体只加载 woff2（`src/styles/fonts.css` 直接声明 `@font-face`，不走 fontsource 默认 CSS 的 woff 回退），省去约 1.47 MB 冗余字体文件。
 - 生产环境会注册 `sw.js`：构建时由 Vite 插件生成 `dist/sw-manifest.json`（列出全部 hashed 资源 + 构建版本），并把本次构建哈希注入 `dist/sw.js`（使 `sw.js` 字节随发版变化，触发浏览器更新检测）；安装时据此预缓存并绑定缓存名 `starbond-<构建版本>`，页面导航网络优先、失败回退 `index.html` 缓存，静态资源缓存优先并后台回填（`ignoreVary` 匹配，兼容带 `Vary: Origin` 的静态服务），激活时清理旧 `starbond-*` 缓存，支持离线游玩与「添加到主屏幕」；已有控制器的页面在新版本 SW 接管后显示非阻塞提示「发现新版本，刷新后生效」（`sw-update-prompt`，首次安装不提示，切回前台主动检查更新）。
 - 存档保存在浏览器 `localStorage`（键 `starbond-save-v1`，备份键 `starbond-save-v1-backup`），带版本迁移链（`src/game/save/migrations.ts`，当前 `CURRENT_SAVE_VERSION = 2`，v1→v2 补齐 W3 新字段）：低版本存档迁移前先备份；JSON 损坏或结构非法时备份原档并从初始状态重开；遇到高于当前版本的存档（降级运行）会备份并锁定写入、提示更新；设置页支持导出 / 导入存档 JSON 与重置存档。
@@ -245,7 +245,7 @@ src/
 - **可访问性**：`a11y.css` 处理 `prefers-reduced-motion`（压缩动画时长、不隐藏 `.fx-layer` 以免影响战斗事件等待）、`:focus-visible` 2px 焦点环、`prefers-contrast: more` 对比度提升；`index.html` 提供 `<noscript>` 提示。
 - **存档兼容**：`persist` 走 `src/game/save/` 的 `SaveStorage`（`load/save/clear`，接口已预留 `sync` 供 P2 云存档），版本号为 `CURRENT_SAVE_VERSION`，迁移链 `MIGRATIONS[n]` 负责 n→n+1；`merge` 逐字段合并并为旧存档补齐默认值（设置、统计、每日 `counters/claimed`、成就、图鉴里程碑、符文方案），同时修复不变量（队伍只保留存在的灵兽且最多 4 人、悬空符文主人置空）。低版本迁移前自动备份到 `starbond-save-v1-backup`；损坏存档备份后从初始状态重开并 toast 提示；高版本存档（降级运行）备份并锁定写入、提示更新。设置页可导出 / 导入 `starbond-save` 格式 JSON（导入前自动备份当前存档，版本更高时拒绝导入）。
 - **埋点与诊断**：`src/game/telemetry.ts` 记录 13 个漏斗事件（`session_start / onboard / onboarding_step / tutorial_done / battle_start / battle_win / battle_control_toggle / summon_first / stage_1_4 / dungeon_1 / starup_first / rune_equip_first / d1_return`，其中 `onboarding_step` 的 `step` 在引导页为 `view / submit`，在首页 6 步引导链点击「去完成」时为 `tutorial_1 … tutorial_6`），统一字段 `ts / saveVersion / contentVersion / buildHash / sessionId`，不记昵称；事件存 `starbond-telemetry-v1`（环形 500 条），错误存 `starbond-errlog`（环形 30 条、单条 ≤2 KB），会话信息存 `starbond-session-v1`；所有写入失败（隐私模式 / 配额）静默忽略。构建期 `define` 注入 `__APP_VERSION__ / __CONTENT_VERSION__（内容改版手动 +1）/ __BUILD_HASH__`。
-- **体积预算**：`budget.json` 定义首屏 JS（gzip ≤140 KB）、首屏 JS+CSS（≤170 KB）、全部 JS（≤200 KB）、CSS（≤32 KB）、最大懒加载 chunk（≤60 KB）与图片 / `sprites.json` / woff2 的 raw 上限（2026-12-23 负责人决定先放宽首屏余量，后续优化时再收紧）；`scripts/check-budget.mjs` 解析 `dist/index.html` 的入口与 `modulepreload` 计算首屏体积，W2 D5 起 `enforce: true`（超限即失败，CI 使用 `npm run budget:strict`），W1 阶段为 warn 模式（仅告警）。
+- **体积预算**：`budget.json` 定义首屏 JS（gzip ≤200 KB）、首屏 JS+CSS（≤250 KB）、全部 JS（≤280 KB）、CSS（≤32 KB）、最大懒加载 chunk（≤60 KB）与图片 / `sprites.json` / woff2 的 raw 上限（2026-12-23 负责人决定先放宽首屏余量 140 / 170 / 200；**2026-12-28 负责人决定再次增加首屏容量：140→200、170→250、200→280，理由是部署到服务器后统一从服务器拉取信息、总归要走读取中加载条，后续优化时再收紧**）；`scripts/check-budget.mjs` 解析 `dist/index.html` 的入口与 `modulepreload` 计算首屏体积，W2 D5 起 `enforce: true`（超限即失败，CI 使用 `npm run budget:strict`），W1 阶段为 warn 模式（仅告警）。
 - **离线能力**：`sw.js` 读取 `sw-manifest.json` 预缓存全部 hashed 资源，缓存名绑定构建版本，激活时清理旧缓存；`caches.match` 使用 `ignoreVary: true` 以兼容带 `Vary: Origin` 的静态服务（否则 `crossorigin` 模块脚本会全部 miss）；构建时把 `BUILD_HASH` 注入 `dist/sw.js`（`public/sw.js` 的 `__STARBOND_BUILD_HASH__` 占位符），使每次发版的 `sw.js` 字节变化、触发新版本安装；`main.tsx` 在已有 controller 的页面检测到 `controllerchange` / `reg.waiting` 后显示 `SwUpdatePrompt`（`sw-update-prompt` / `sw-update-reload`），首次安装不提示；原生壳（`window.Capacitor`）内跳过 SW 注册。
 - **调试句柄**：`window.__starbond = { game: useGame, ui: useUi }`，供自动化测试读写存档状态。
 
@@ -298,7 +298,7 @@ python scripts/build_battle_bg.py  # 把 art-source/backgrounds/*.png 处理为 
 - 增加更多灵兽、套装与章节：灵兽在 `src/data/species.ts`（并补 `scripts/build_sprites.py` 立绘、档案文本追加到 `src/data/lore.ts`——`species.ts` 已不再写 `lore` 字段以节省首屏）、关卡在 `src/data/stages.ts`，新增无需改引擎；任务/每日/成就/里程碑分别在 `src/data/missions.ts`、`daily.ts`、`achievements.ts`、`collection.ts`。
 - 接入后端：当前存档在 localStorage，`src/game/save/` 已抽象出 `SaveStorage`（含预留的 `sync`）与 `SaveEnvelope / SaveMeta`，可在此之上接入云存档；埋点目前仅本地环形缓存 + 手动导出诊断 JSON，后续可加批量上报。
 - 增加公会、竞技场 PVP 等长线玩法，可复用现有引擎与 `simulate.ts` 做数值验证；符文定向重铸 / 分解 / 锁定已在 W3 落地，可继续扩展套装重铸或重铸保底。
-- P1 第一批「省电模式 + 资源本」（`a83b5b5`）、**内容扩容第一批「2 套新符文 + 4 只新灵兽 + 第 6 章」**（`88f0cbe`）、**P1 技能升级 + 首屏瘦身**（`09e52fc`）与 **P1 HD 原型**（本次提交，评估用，正式 gate 待人工盲测）已完成；按 `docs/ROADMAP_REVIEW.md` D6 / D11 / D12，后续 P1 为 HD 美术正式 gate 盲测、Android Capacitor 壳（各有前置门槛）。**2026-12-25 试玩修复（`bfec2f5`）与闭环验收（`CONTENT_VERSION = '8'`）已完成**：按试玩报告验收线重校准关卡/秘境/星塔倍率（`sc` / `towerScale` 乘法叠加）、初始队改为全员 Lv.5+ 且 24 件符文、战斗顶部新增实时回合数 `battle-turn`，新增 `tests/acceptance.test.ts`（n=40）。**全部 JS 余量仅 4.6 KB（195.4/200）、首屏 JS 余量 13.9 KB（126.1/140）**：下一批内容/功能动手前必须先把新数据或精灵拆到懒加载 chunk（参考 `towerFloors.ts` / `data/lore.ts` / `art/hd.ts`，优先处理 `data/contracts.ts` 的 `store.ts` 引用链），不要继续往首屏数据（`species.ts` / `stages.ts` / `contracts.ts` / `sprites.json`）里堆。
+- P1 第一批「省电模式 + 资源本」（`a83b5b5`）、**内容扩容第一批「2 套新符文 + 4 只新灵兽 + 第 6 章」**（`88f0cbe`）、**P1 技能升级 + 首屏瘦身**（`09e52fc`）与 **P1 HD 原型**（本次提交，评估用，正式 gate 待人工盲测）已完成；按 `docs/ROADMAP_REVIEW.md` D6 / D11 / D12，后续 P1 为 HD 美术正式 gate 盲测、Android Capacitor 壳（各有前置门槛）。**2026-12-25 试玩修复（`bfec2f5`）与闭环验收（`CONTENT_VERSION = '8'`）已完成**：按试玩报告验收线重校准关卡/秘境/星塔倍率（`sc` / `towerScale` 乘法叠加）、初始队改为全员 Lv.5+ 且 24 件符文、战斗顶部新增实时回合数 `battle-turn`，新增 `tests/acceptance.test.ts`（n=40）。**预算上限已于 2026-12-28 再次放宽（首屏 JS 200 KB / 首屏 JS+CSS 250 KB / 全部 JS 280 KB；当前首屏 JS 126.1/200，余 73.9 KB；全部 JS 195.4/280，余 84.6 KB）**：部署到服务器后统一从服务器拉取、会走读取中加载条，首屏容量不再是阻塞；新页面 / 重数据仍建议放懒加载 chunk（参考 `towerFloors.ts` / `data/lore.ts` / `art/hd.ts`）。
 
 
 ## 八、2026-12-25 试玩修复（P0/P1 清单）
@@ -355,5 +355,12 @@ python scripts/build_battle_bg.py  # 把 art-source/backgrounds/*.png 处理为 
 - **经济**：首次签订按物种初始星级 1500+1 / 3000+1 / 6000+2 / 12000+3（金币 + 契约石），切换 50%，重置退 30% 金币不退石。
 - **UI**：详情页星契契约面板（3 分支卡、签订 / 切换 / 重置、tier 2 预览）与觉醒面板（条件 ✓/✗、效果、消耗、觉醒按钮）；技能描述即时同步；已觉醒头像金色光环脉冲 +「已觉醒」标签；觉醒成功弹窗光环演出（`awaken-modal`）；**专属立绘待后续集中投入美术资源**。
 - **数值闸门**：`tests/contract.test.ts`（28 项，n=40）——毕业队 6-4 基线 40% → 单一契约方向最高 53%（≤70%）、契约 + 觉醒（6★ 成员）最高 65%（≤85%）、满级觉醒队最高 95%（≤95%）、15 层均 ≤100%。
-- **回归**：`npm run verify:all` 全绿（249 单测 / 24 文件、e2e 32/32、离线 8/8、预算 9 项 PASS；首屏 JS 126.1/140 KB 余 13.9、全部 JS 195.4/200 KB 余 4.6）；**全部 JS 余量仅 4.6 KB**，下一批内容前必须先拆懒加载。
+- **回归**：`npm run verify:all` 全绿（249 单测 / 24 文件、e2e 32/32、离线 8/8、预算 9 项 PASS；**同日预算再放宽为 200 / 250 / 280 后**：首屏 JS 126.1/200 KB 余 73.9、全部 JS 195.4/280 KB 余 84.6）；详见第十三节。
 - 详见 `docs/CONTRACT_DESIGN.md` 与 `docs/HANDOVER.md` §1.16。
+
+## 十三、2026-12-28 预算放宽（首屏容量）
+
+- **决定**：负责人指示「首屏可增加容量，因为如果部署到服务器，会统一从服务器拉取信息，总归是要走读取中加载条的」→ `budget.json` 三项上限放宽：`firstScreenJsGzipKb` 140→**200**、`firstScreenTotalGzipKb` 170→**250**、`allJsGzipKb` 200→**280**（其余 6 项不变，`enforce: true` 仍为 fail 模式）。
+- **放宽后余量**：首屏 JS 126.1/200 KB（余 73.9 KB）、首屏 JS+CSS 146.0/250 KB（余 104.0 KB）、全部 JS 195.4/280 KB（余 84.6 KB）。
+- **不变的原则**：新页面 / 重数据仍建议放懒加载 chunk（`App.tsx` 已按屏幕 / 弹窗 `React.lazy`）；后续优化或收紧预算时以 `npm run budget` 实测为准。
+- 回归：`npm run verify` 全绿（typecheck + 249 单测 + build + 预算 9 项 PASS）。

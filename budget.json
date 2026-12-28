@@ -1,9 +1,9 @@
 {
   "enforce": true,
-  "note": "W2 D5 起预算门禁转 fail（enforce=true）；W1 阶段为 warn（enforce=false）。2026-12-23 负责人决定放宽首屏余量（首屏 JS 125→140、首屏 JS+CSS 155→170、全部 JS 180→200），后续优化时再收紧",
-  "firstScreenJsGzipKb": 140,
-  "firstScreenTotalGzipKb": 170,
-  "allJsGzipKb": 200,
+  "note": "W2 D5 起预算门禁转 fail（enforce=true）；W1 阶段为 warn（enforce=false）。2026-12-23 负责人决定放宽首屏余量（首屏 JS 125→140、首屏 JS+CSS 155→170、全部 JS 180→200）；2026-12-28 负责人决定再次增加首屏容量（部署到服务器后统一从服务器拉取、会走读取中加载条：首屏 JS 140→200、首屏 JS+CSS 170→250、全部 JS 200→280），后续优化时再收紧",
+  "firstScreenJsGzipKb": 200,
+  "firstScreenTotalGzipKb": 250,
+  "allJsGzipKb": 280,
   "cssGzipKb": 32,
   "maxLazyChunkGzipKb": 60,
   "singleImageKb": 250,
